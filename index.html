@@ -338,6 +338,19 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
 .rchip{font-size:12.5px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--card-border);color:var(--text);cursor:pointer;font-family:var(--disp);}
 .rchip.on{background:var(--accent-solid);color:#15171d;border-color:var(--accent-solid);font-weight:600;}
 .rchip.flag.on{background:var(--red);border-color:var(--red);color:#fff;}
+.rstreak{font-size:14px;color:#fca5a5;font-weight:600;}
+.rbadges{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:18px;}
+.rtrack-prog{font-size:11px;color:var(--text-muted);margin-bottom:8px;letter-spacing:.02em;}
+.reha-note{display:flex;align-items:center;gap:12px;border-radius:16px;padding:15px 16px;margin-bottom:12px;font-size:13.5px;line-height:1.4;}
+.reha-note div{flex:1;} .reha-note span{color:var(--text-muted);font-size:12.5px;}
+.reha-note .btn{flex:none;padding:8px 14px;font-size:12px;}
+.reha-note.promo{background:rgba(167,139,250,.13);border:1px solid rgba(167,139,250,.45);}
+.reha-note.gate{background:rgba(245,158,11,.11);border:1px solid rgba(245,158,11,.42);}
+.reha-note.demo{background:rgba(200,205,220,.08);border:1px solid var(--card-border);}
+.rtrend-l{font-size:11px;color:var(--text-muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;display:flex;justify-content:space-between;}
+.rtrend-l span{text-transform:none;letter-spacing:0;opacity:.7;}
+.rtrend{display:flex;align-items:flex-end;gap:3px;height:24px;}
+.rtrend i{flex:1;min-width:4px;border-radius:3px;transition:height .3s;}
 </style>
 </head>
 <body>
@@ -799,13 +812,54 @@ function currentLevelEx(track){
   const st=S.reha_tracks.tracks[track.id]; const lvl=Math.min(4,Math.max(1,st?st.level:1));
   return (track.levels[lvl-1]||track.levels[0]).ex;
 }
-function rehaToggle(id){ const t=rehaToday(); if(t.items[id]) delete t.items[id]; else t.items[id]=true; saveRehaToday(); haptic(20); flashConfirm(); renderReha(); }
-function rehaCount(id,d,target){ const t=rehaToday(); const cur=t.counters[id]||0; t.counters[id]=Math.max(0,Math.min(target,cur+d)); saveRehaToday(); haptic(15); renderReha(); }
+/* — XP · Ränge · Streak · Sessions — */
+const REHA_RANKS=[
+  {min:0,name:'Rookie',icon:'🏀'},{min:400,name:'Starter',icon:'👟'},{min:1000,name:'All-Star',icon:'⭐'},
+  {min:2500,name:'MVP',icon:'🏅'},{min:5000,name:'Champion',icon:'🏆'},{min:8000,name:'Hall of Fame',icon:'🎖️'},{min:12000,name:'GOAT',icon:'🐐'},
+];
+function rehaRankFor(xp){ let r=REHA_RANKS[0],nxt=null; for(let i=0;i<REHA_RANKS.length;i++){ if(xp>=REHA_RANKS[i].min){ r=REHA_RANKS[i]; nxt=REHA_RANKS[i+1]||null; } } return {rank:r,next:nxt}; }
+const REHA_BADGES={streak3:['🔥','Streak 3'],streak7:['🔥','Streak 7'],streak14:['🔥','Streak 14'],streak30:['🔥','Streak 30'],perfectday:['🌟','Perfekter Tag'],quadpop:['💪','Quad-Pop']};
+const REHA_EX_PREFIX={ext:'extension',quad:'quad',feet:'feet',flex:'flexion',hip:'hip',gait:'gait'};
+function trackOfEx(id){ return REHA_EX_PREFIX[String(id).split('_')[0]]||null; }
+function fmtDate(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function rehaBumpSession(exId){
+  const tid=trackOfEx(exId); if(!tid||!S.reha_tracks||!S.reha_tracks.tracks||!S.reha_tracks.tracks[tid]) return;
+  const st=S.reha_tracks.tracks[tid];
+  if(st.lastDay!==TODAY){ st.lastDay=TODAY; st.sessions=(st.sessions||0)+1; upsert('reha_tracks',S.reha_tracks); }
+}
+function computeRehaDayXp(state){
+  let xp=0,total=0,done=0;
+  (S.reha_plan||REHA_LIB).tracks.forEach(track=>{ currentLevelEx(track).forEach(ex=>{ total++;
+    if(ex.type==='counter'){ const c=(state.counters||{})[ex.id]||0; xp+=c*15; if(c>=ex.target) done++; }
+    else if((state.items||{})[ex.id]){ xp+=ex.prio?20:10; done++; }
+  }); });
+  total++; if(state.logged){ xp+=25; done++; }
+  const perfect=total>0&&done>=total; if(perfect) xp+=50;
+  return {xp,total,done,perfect};
+}
+function updateRehaXp(){
+  if(!S.reha_xp) S.reha_xp={xp:0,streak:0,lastDay:null,badges:[],days:{}};
+  if(!S.reha_xp.days) S.reha_xp.days={};
+  const today=computeRehaDayXp(rehaToday());
+  S.reha_xp.days[TODAY]=today.xp;
+  let total=0; for(const k in S.reha_xp.days) total+=S.reha_xp.days[k]; S.reha_xp.xp=total;
+  let streak=0; const d=new Date(TODAY+'T12:00:00');
+  while((S.reha_xp.days[fmtDate(d)]||0)>=60){ streak++; d.setDate(d.getDate()-1); }
+  S.reha_xp.streak=streak; S.reha_xp.lastDay=TODAY;
+  const b=new Set(S.reha_xp.badges||[]);
+  if(streak>=3)b.add('streak3'); if(streak>=7)b.add('streak7'); if(streak>=14)b.add('streak14'); if(streak>=30)b.add('streak30');
+  if(today.perfect)b.add('perfectday');
+  if(((rehaToday().log||{}).quad_pop)==='ja')b.add('quadpop');
+  S.reha_xp.badges=[...b];
+  upsert('reha_xp',S.reha_xp);
+}
+function rehaToggle(id){ const t=rehaToday(); if(t.items[id]) delete t.items[id]; else { t.items[id]=true; rehaBumpSession(id); } saveRehaToday(); updateRehaXp(); haptic(20); flashConfirm(); renderReha(); }
+function rehaCount(id,d,target){ const t=rehaToday(); const cur=t.counters[id]||0; const nv=Math.max(0,Math.min(target,cur+d)); t.counters[id]=nv; if(nv>0) rehaBumpSession(id); saveRehaToday(); updateRehaXp(); haptic(15); renderReha(); }
 function rehaDiff(id,val){ const t=rehaToday(); t.difficulty[id]=(t.difficulty[id]===val?null:val); saveRehaToday(); renderReha(); }
 function rehaToggleHow(id){ const el=document.getElementById('how-'+id); if(el) el.style.display=(el.style.display==='block'?'none':'block'); }
-function rehaLog(field,val){ const t=rehaToday(); t.log[field]=val; saveRehaToday(); renderReha(); }
+function rehaLog(field,val){ const t=rehaToday(); t.log[field]=val; rehaPastCache=null; saveRehaToday(); renderReha(); }
 function rehaFlag(f){ const t=rehaToday(); t.flags[f]=!t.flags[f]; saveRehaToday(); haptic(30); renderReha(); }
-function rehaSaveLog(){ const t=rehaToday(); t.logged=true; t.ts=new Date().toISOString(); saveRehaToday(); haptic([120,60,120]); flashConfirm(); renderReha(); }
+function rehaSaveLog(){ const t=rehaToday(); t.logged=true; t.ts=new Date().toISOString(); rehaPastCache=null; saveRehaToday(); updateRehaXp(); evaluateTracks(); haptic([120,60,120]); flashConfirm(); renderReha(); }
 function rehaFmtT(s){ return `${Math.floor(s/60)}:${String(Math.max(0,s%60)).padStart(2,'0')}`; }
 let rehaTimer={id:null,int:null,rem:0};
 function rehaTimerToggle(id,secs){
@@ -816,10 +870,101 @@ function rehaTimerToggle(id,secs){
     rehaTimer.rem--;
     const el=document.getElementById('tmr-'+id); if(el) el.textContent=rehaFmtT(rehaTimer.rem);
     if(rehaTimer.rem<=0){ clearInterval(rehaTimer.int); const tid=rehaTimer.id; rehaTimer={id:null,int:null,rem:0};
-      const t=rehaToday(); t.items[tid]=true; saveRehaToday(); haptic([200,100,200]); flashConfirm(); renderReha(); }
+      const t=rehaToday(); t.items[tid]=true; rehaBumpSession(tid); saveRehaToday(); updateRehaXp(); haptic([200,100,200]); flashConfirm(); renderReha(); }
   },1000);
   renderReha();
 }
+/* — Phase 2: 14-Tage-Trends — */
+let rehaPastCache=null;
+async function gatherRehaPast(n){
+  if(rehaPastCache) return rehaPastCache;
+  const base=new Date(TODAY+'T12:00:00'); const keys=[];
+  for(let i=1;i<n;i++){ const d=new Date(base); d.setDate(base.getDate()-i); keys.push(fmtDate(d)); }
+  let vals;
+  try{ vals=await Promise.all(keys.map(k=>dbRead(`reha_${k}`))); }catch(e){ vals=keys.map(()=>null); }
+  rehaPastCache=keys.map((k,i)=>({date:k,data:vals[i]||null}));
+  return rehaPastCache;
+}
+async function rehaHistoryChron(n){
+  const past=await gatherRehaPast(n);
+  return [...past.slice().reverse(), {date:TODAY,data:S.reha_today}];
+}
+async function loadRehaTrends(){
+  const el=document.getElementById('reha-trends'); if(!el) return;
+  let chron; try{ chron=await rehaHistoryChron(14); }catch(e){ el.innerHTML='<h3>Fortschritt · 14 Tage</h3><div class="muted-line">Konnte Verlauf nicht laden.</div>'; return; }
+  const bar=(h,col)=>`<i style="height:${h}px;background:${col}"></i>`;
+  const qpBar=v=>({ja:bar(22,'#10b981'),schwach:bar(14,'#f59e0b'),nein:bar(7,'#ef4444')}[v]||bar(4,'rgba(255,255,255,.1)'));
+  const etBar=v=>({besser:bar(22,'#10b981'),gleich:bar(13,'rgba(200,205,220,.5)'),schlechter:bar(7,'#ef4444')}[v]||bar(4,'rgba(255,255,255,.1)'));
+  const qp=chron.map(d=>qpBar(d.data&&d.data.log&&d.data.log.quad_pop)).join('');
+  const et=chron.map(d=>etBar(d.data&&d.data.log&&d.data.log.ext_trend)).join('');
+  const logged=chron.filter(d=>d.data&&d.data.logged);
+  const anyBesser=logged.some(d=>d.data.log&&d.data.log.ext_trend==='besser');
+  const warn=(logged.length>=10&&!anyBesser)?`<div class="reha-red" style="margin-top:14px;">⚠️ Seit zwei Wochen kein Fortschritt in der Streckung — beim Arzt ansprechen (Stichwort Cyclops-Läsion).</div>`:'';
+  el.innerHTML=`<h3>Fortschritt · 14 Tage</h3>
+    <div class="rtrend-l">Quad-Pop <span>ält. → heute</span></div><div class="rtrend">${qp}</div>
+    <div class="rtrend-l" style="margin-top:14px;">Streckung <span>ält. → heute</span></div><div class="rtrend">${et}</div>${warn}`;
+}
+/* — Phase 4: adaptive Level-Freischaltung — */
+let rehaPendingNotices=[];
+function rehaDismissNotice(i){ rehaPendingNotices.splice(i,1); renderReha(); }
+function rehaExIdsByTrack(){ const m={}; (S.reha_plan||REHA_LIB).tracks.forEach(t=>{ const s=new Set(); t.levels.forEach(l=>l.ex.forEach(e=>s.add(e.id))); m[t.id]=s; }); return m; }
+async function evaluateTracks(){
+  if(!S.reha_tracks||!S.reha_tracks.tracks||!S.reha_plan) return;
+  if(!S.reha_tracks.gates) S.reha_tracks.gates={physio:false,arzt:false};
+  if(!S.reha_tracks.history) S.reha_tracks.history=[];
+  let H; try{ H=await rehaHistoryChron(14); }catch(e){ return; }
+  const last7=H.slice(-7), last3=H.slice(-3);
+  const symptomFlag=d=>{ const l=d.data&&d.data.log; return !!(l&&((l.swelling>=2)||(l.pain>=5)||(l.ext_trend==='schlechter'))); };
+  const noSymptom7=!last7.some(symptomFlag);
+  const symptomCount7=last7.filter(symptomFlag).length;
+  const hasLog3=last3.some(d=>d.data&&d.data.logged);
+  const cnt=(arr,f)=>arr.filter(f).length;
+  const crit={
+    extension: cnt(last7,d=>d.data&&d.data.log&&d.data.log.ext_trend&&d.data.log.ext_trend!=='schlechter')>=6,
+    quad: cnt(last7,d=>d.data&&d.data.log&&d.data.log.quad_pop==='ja')>=5,
+    feet:true, flexion:noSymptom7, hip:true,
+    gait: cnt(last7,d=>d.data&&d.data.log&&['sauber','leicht'].includes(d.data.log.gait))>=6,
+  };
+  const exIds=rehaExIdsByTrack();
+  const schwerDays=(tid,arr)=>cnt(arr,d=>{ const df=d.data&&d.data.difficulty; return df&&Object.keys(df).some(k=>exIds[tid].has(k)&&df[k]==='schwer'); });
+  const wk=weeksPostOp();
+  const now=new Date(TODAY+'T12:00:00');
+  const withinDays=(ds,n)=>ds?((now-new Date(ds+'T12:00:00'))/86400000)<n:false;
+  const hist=S.reha_tracks.history;
+  let totalPromos7=cnt(hist,h=>h.reason==='promotion'&&withinDays(h.date,7));
+  const notices=[];
+  S.reha_plan.tracks.forEach(track=>{
+    const st=S.reha_tracks.tracks[track.id]; if(!st) return;
+    // Rückstufung
+    if((schwerDays(track.id,last3)>=3 || symptomCount7>=3) && st.level>1){
+      const from=st.level; st.level--; st.sessions=0; st.demotedAt=TODAY;
+      hist.push({date:TODAY,track:track.id,from,to:st.level,reason:'demotion'});
+      notices.push({track:track.id,type:'demotion',level:st.level}); return;
+    }
+    if(symptomCount7>=3) return;                 // Symptom-Bremse
+    if(withinDays(st.demotedAt,14)) return;       // 14-Tage-Sperre nach Rückstufung
+    const nextLevel=track.levels[st.level]; if(!nextLevel) return; // Max erreicht
+    const u=nextLevel.unlock;
+    if(wk<u.minWeek) return;                      // biologische Untergrenze — nie umgehbar
+    if(cnt(hist,h=>h.reason==='promotion'&&h.track===track.id&&withinDays(h.date,7))>=1) return; // max 1/Track/Woche
+    if(!hasLog3) return;                          // keine Daten, keine Entscheidung
+    const perfReady=(st.sessions||0)>=u.reqSessions && schwerDays(track.id,last3)===0 && noSymptom7 && crit[track.id]===true;
+    const timeReady=wk>=u.stdWeek;
+    if(u.gate==='physio' && !S.reha_tracks.gates.physio){ if(timeReady||perfReady) notices.push({track:track.id,type:'gate',gate:'physio',level:st.level+1}); return; }
+    if(u.gate==='arzt' && !S.reha_tracks.gates.arzt){ if(timeReady||perfReady) notices.push({track:track.id,type:'gate',gate:'arzt',level:st.level+1}); return; }
+    if((timeReady||perfReady) && totalPromos7<2){  // max 2 Beförderungen/Woche gesamt
+      const from=st.level; st.level++; st.sessions=0; st.since=TODAY; st.unlockedBy=(perfReady&&!timeReady)?'leistung':'zeit';
+      hist.push({date:TODAY,track:track.id,from,to:st.level,reason:'promotion',by:st.unlockedBy});
+      totalPromos7++; S.reha_tracks.lastPromotion=TODAY;
+      notices.push({track:track.id,type:'promotion',level:st.level,by:st.unlockedBy});
+    }
+  });
+  S.reha_tracks.history=hist.slice(-50); S.reha_tracks.lastEval=TODAY;
+  upsert('reha_tracks',S.reha_tracks);
+  if(notices.length){ rehaPendingNotices=notices.concat(rehaPendingNotices); renderReha(); }
+}
+function rehaSetGate(g,on){ if(!S.reha_tracks.gates) S.reha_tracks.gates={physio:false,arzt:false}; S.reha_tracks.gates[g]=on; upsert('reha_tracks',S.reha_tracks); evaluateTracks(); renderSettings(); }
+function rehaManualDemote(tid){ const st=S.reha_tracks.tracks[tid]; if(!st||st.level<=1) return; st.level--; st.sessions=0; st.demotedAt=TODAY; (S.reha_tracks.history=S.reha_tracks.history||[]).push({date:TODAY,track:tid,from:st.level+1,to:st.level,reason:'manuell'}); upsert('reha_tracks',S.reha_tracks); renderSettings(); }
 function renderReha(){
   const wrap=document.getElementById('pb-reha'); if(!wrap) return;
   if(!S.reha_plan) S.reha_plan=REHA_LIB;
@@ -836,6 +981,18 @@ function renderReha(){
   });
   total++; if(t.logged) done++;
   const pct=total?Math.round(done/total*100):0;
+  if(!S.reha_xp) S.reha_xp={xp:0,streak:0,lastDay:null,badges:[],days:{}};
+  const xpTot=S.reha_xp.xp||0; const {rank,next}=rehaRankFor(xpTot);
+  const xpPct=next?Math.max(0,Math.min(100,Math.round((xpTot-rank.min)/((next.min-rank.min)||1)*100))):100;
+  const badges=(S.reha_xp.badges||[]).filter(b=>REHA_BADGES[b]);
+  const badgeRow=badges.length?`<div class="rbadges">${badges.map(b=>`<span title="${REHA_BADGES[b][1]}">${REHA_BADGES[b][0]}</span>`).join('')}</div>`:'';
+  let noticesHtml='';
+  rehaPendingNotices.forEach((n,i)=>{
+    const trName=((S.reha_plan.tracks.find(x=>x.id===n.track))||{}).name||n.track;
+    if(n.type==='promotion') noticesHtml+=`<div class="reha-note promo"><div>🎉 <b>${trName} → Level ${n.level}</b><br><span>Freigeschaltet ${n.by==='leistung'?'über Leistung — früher als geplant':'nach Plan'}.</span></div><button class="btn" onclick="rehaDismissNotice(${i})">Verstanden</button></div>`;
+    else if(n.type==='gate') noticesHtml+=`<div class="reha-note gate"><div>🔓 <b>${trName} → Level ${n.level} bereit</b><br><span>Bedingungen erfüllt. Hol dir die ${n.gate==='arzt'?'Arzt':'Physio'}-Freigabe und schalte sie in Settings frei.</span></div><button class="btn" onclick="rehaDismissNotice(${i})">Später</button></div>`;
+    else if(n.type==='demotion') noticesHtml+=`<div class="reha-note demo"><div>↩️ <b>${trName} → Level ${n.level}</b><br><span>Kein Rückschritt, nur Dosierung. Weiter geht's.</span></div><button class="btn" onclick="rehaDismissNotice(${i})">Ok</button></div>`;
+  });
   let banner='';
   if(t.flags&&(t.flags.wade||t.flags.fieber)){
     const parts=[]; if(t.flags.wade) parts.push('Wade warm/rot/hart'); if(t.flags.fieber) parts.push('Fieber');
@@ -843,7 +1000,11 @@ function renderReha(){
   }
   let tracksHtml='';
   S.reha_plan.tracks.forEach(track=>{
-    const st=S.reha_tracks.tracks[track.id]||{level:1};
+    const st=S.reha_tracks.tracks[track.id]||{level:1,sessions:0};
+    const nextLevel=track.levels[st.level];
+    let prog;
+    if(nextLevel){ const u=nextLevel.unlock; const g=u.gate==='physio'?' · 🔒 Physio':u.gate==='arzt'?' · 🔒 Arzt':''; prog=`<div class="rtrack-prog">Nächstes Level: ${st.sessions||0}/${u.reqSessions} Einheiten · ab Woche ${u.minWeek}${g}</div>`; }
+    else prog=`<div class="rtrack-prog">Höchstes Level erreicht 🏆</div>`;
     let rows='';
     currentLevelEx(track).forEach(ex=>{
       const diff=t.difficulty[ex.id];
@@ -869,16 +1030,18 @@ function renderReha(){
     });
     tracksHtml+=`<div class="card rtrack">
       <div class="rtrack-h"><span class="ri">${track.icon}</span><span class="rn">${track.name}</span><span class="rlvl">Lv ${st.level}</span></div>
-      ${rows}</div>`;
+      ${prog}${rows}</div>`;
   });
   const chip=(field,val,label,active)=>`<span class="rchip${active?' on':''}" onclick="rehaLog('${field}','${val}')">${label}</span>`;
   const numChip=(field,val,active)=>`<span class="rchip${active?' on':''}" onclick="rehaLog('${field}',${val})">${val}</span>`;
   wrap.innerHTML=`
     <div class="card rhead">
-      <div class="rhead-top"><span>🦵 Reha</span><span class="rhead-wk">Woche ${wk} nach OP</span></div>
-      <div class="rbar"><i style="width:${pct}%"></i></div>
-      <div class="rhead-sub">${done}/${total} heute erledigt</div>
+      <div class="rhead-top"><span>${rank.icon} ${rank.name}</span><span class="rstreak">🔥 ${S.reha_xp.streak||0}</span></div>
+      <div class="rbar"><i style="width:${xpPct}%"></i></div>
+      <div class="rhead-sub">${xpTot} XP${next?` · noch ${next.min-xpTot} bis ${next.name}`:' · Max-Rang 🐐'} &nbsp;·&nbsp; Woche ${wk} · ${done}/${total} heute</div>
+      ${badgeRow}
     </div>
+    ${noticesHtml}
     ${banner}
     ${tracksHtml}
     <div class="card">
@@ -898,7 +1061,8 @@ function renderReha(){
       <textarea class="note" style="min-height:60px;margin-top:14px;" placeholder="Notiz zum Knie…" onchange="rehaLog('note',this.value)">${(log.note||'').replace(/</g,'&lt;')}</textarea>
       <button class="btn primary" style="width:100%;margin-top:12px;" onclick="rehaSaveLog()">${t.logged?'Knie-Check aktualisieren ✓':'Knie-Check eintragen'}</button>
     </div>
-    <div class="muted-line" style="font-size:11px;padding:6px 0 4px;">XP · Ränge · adaptive Freischaltung folgen in den nächsten Phasen.</div>`;
+    <div class="card" id="reha-trends"><h3>Fortschritt · 14 Tage</h3><div class="muted-line" style="padding:8px 0;">Lädt…</div></div>`;
+  loadRehaTrends();
 }
 async function renderGesundheit(){
   const wrap=document.getElementById('pb-gesundheit');
@@ -1293,6 +1457,9 @@ function renderSettings(){
   const c=getCfg();
   const voiceOn = localStorage.getItem('jarvis_voice')!=='0';
   jarvisVoiceOn=voiceOn;
+  const rt=S.reha_tracks||defaultRehaTracks(); const gates=rt.gates||{physio:false,arzt:false};
+  const trackRows=(S.reha_plan||REHA_LIB).tracks.map(tr=>{ const st=rt.tracks[tr.id]||{level:1}; return `<div class="habit-toggle"><span class="ht-name">${tr.icon} ${tr.name} · Lv ${st.level}</span><button class="btn" style="padding:6px 12px;font-size:12px;" ${st.level<=1?'disabled':''} onclick="rehaManualDemote('${tr.id}')">Level −</button></div>`; }).join('');
+  const histRows=((rt.history||[]).slice(-6).reverse().map(h=>{ const nm=((S.reha_plan||REHA_LIB).tracks.find(x=>x.id===h.track)||{}).name||h.track; const r=({promotion:'Aufstieg',demotion:'Rückstufung',manuell:'manuell'})[h.reason]||h.reason; return `<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);padding:5px 0;"><span>${(h.date||'').slice(5)} · ${nm}</span><span>${h.from}→${h.to} · ${r}</span></div>`; }).join(''))||'<div class="muted-line" style="padding:4px 0;">Noch keine Level-Änderungen.</div>';
   wrap.innerHTML=`
     <div class="card"><h3>Supabase</h3>
       <div class="field"><label>Project URL</label><input type="url" id="sb-url" placeholder="https://xxxx.supabase.co" value="${c.url||''}"></div>
@@ -1303,6 +1470,13 @@ function renderSettings(){
     <div class="card"><h3>Jarvis</h3>
       <div class="habit-toggle"><span class="ht-name">Antworten vorlesen</span><span class="tog${voiceOn?' on':''}" onclick="toggleVoice()"></span></div>
       <div style="font-size:12px;color:var(--text-muted);margin-top:8px;line-height:1.4;">Stimme „ash" — gleich im Text- und Live-Modus. Live-Gespräch über den 🎧-Button im Chat.</div>
+    </div>
+    <div class="card"><h3>Reha-Freigaben</h3>
+      <div class="habit-toggle"><span class="ht-name">🔓 Physio-Freigabe erteilt</span><span class="tog${gates.physio?' on':''}" onclick="rehaSetGate('physio',${!gates.physio})"></span></div>
+      <div class="habit-toggle"><span class="ht-name">🔓 Arzt-Freigabe erteilt</span><span class="tog${gates.arzt?' on':''}" onclick="rehaSetGate('arzt',${!gates.arzt})"></span></div>
+      <div style="font-size:11px;color:var(--text-muted);margin:10px 0 4px;line-height:1.45;">Gate-Level (🔒) schalten erst nach echter Freigabe von Physio/Arzt frei. Zurückstufen darfst du dich jederzeit selbst.</div>
+      <div style="margin-top:8px;">${trackRows}</div>
+      <h3 style="margin:18px 0 8px;">Level-Verlauf</h3>${histRows}
     </div>
     <div class="card"><h3>App</h3>
       <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">Samuel Dashboard · Orb Edition<br>Daten synchron über Supabase (app_state, health_data).</div>
@@ -1436,6 +1610,10 @@ async function init(){
     if(!woPlan) upsert('wo_plan', DEFAULT_PLAN);
     flushPendingSync();
   }
+  if(!S.reha_plan) S.reha_plan=REHA_LIB;
+  if(!S.reha_tracks||!S.reha_tracks.tracks) S.reha_tracks=defaultRehaTracks();
+  updateRehaXp();       // XP/Streak/Rang aus gespeicherten Tagen neu berechnen
+  evaluateTracks();     // adaptive Level-Freischaltung einmal beim Laden prüfen
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 init();
