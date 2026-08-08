@@ -1390,8 +1390,35 @@ function confirmSet(){
     if(!rec||kg>rec.kg||(kg>=rec.kg&&reps>rec.reps)){ S.wo_records[ex.name]={ kg, reps, date:TODAY }; upsert('wo_records', S.wo_records); } }
   saveSession(); haptic(20); flashConfirm(); closeSetModal(); renderWorkout();
 }
+function parseRepRange(reps){ const m=String(reps).match(/(\d+)\s*[-–]\s*(\d+)/); if(m) return {min:+m[1],max:+m[2]}; const s=String(reps).match(/^\s*(\d+)\s*$/); if(s) return {min:+s[1],max:+s[1]}; return null; }
+function wIncr(kg){ return kg<10?1.25:2.5; }
+// Adaptive Progression (Doppelprogression): oben im Rep-Bereich ODER mit Reserve (RIR≥2) → mehr Gewicht.
+// Sonst Ziel-Gewicht an das tatsächlich genutzte angleichen. Reha-/Zeit-/BW-Übungen bleiben unverändert.
+function progressPlanEntry(pe, ex){
+  if(!pe || pe.bw) return null;
+  const nonBw=(ex.sets||[]).filter(s=>s!=null&&!s.bw&&s.kg>0);
+  if(!nonBw.length) return null;
+  const topKg=Math.max(...nonBw.map(s=>s.kg));
+  const atTop=nonBw.filter(s=>s.kg===topKg);
+  const topReps=Math.max(...atTop.map(s=>typeof s.reps==='number'?s.reps:0));
+  const rirs=atTop.map(s=>s.rir).filter(v=>v!=null&&v!=='').map(Number);
+  const minRir=rirs.length?Math.min(...rirs):null;
+  const range=parseRepRange(pe.reps);
+  const hitTop = !!(range && topReps>=range.max);
+  const feltEasy = minRir!=null && minRir>=2;
+  if((hitTop && (minRir==null || minRir>=1)) || feltEasy){
+    const nk=Math.round((topKg+wIncr(topKg))*4)/4;
+    if(nk!==pe.kg){ pe.kg=nk; return {type:'up',kg:nk}; }
+    return null;
+  }
+  if(topKg!==pe.kg){ pe.kg=topKg; return {type:'match',kg:topKg}; }
+  return null;
+}
 async function finishWorkout(){
   const split=S.wo_current; const exs=S.wo_session.exercises||[];
+  // Adaptive Progression: nächstes Ziel-Gewicht aus RIR + Reps ableiten und in wo_plan (Supabase) zurückschreiben
+  const progressed=[];
+  if(WP&&WP[split]){ let upd=false; exs.forEach(ex=>{ const pe=WP[split].find(p=>p.id===ex.planId); const ch=progressPlanEntry(pe,ex); if(ch){ upd=true; if(ch.type==='up') progressed.push(`${ex.name}: ${ch.kg}kg`); } }); if(upd) await upsert('wo_plan', WP); }
   const lines=[`🏋️ ${split.toUpperCase()} — ${TODAY}`];
   exs.forEach((ex,i)=>{ const logged=(ex.sets||[]).filter(s=>s!=null);
     const sum=logged.map(s=>`${s.bw?'BW':s.kg+'kg'}${s.reps==='F'?'Fail':'×'+s.reps}${(s.rir!=null&&s.rir!=='')?` (RIR${s.rir})`:''}`).join(' / ');
@@ -1399,6 +1426,7 @@ async function finishWorkout(){
     if(ex.note) lines.push(`   ↳ ${ex.note}`);
   });
   if(S.wo_session.sessionNote) lines.push(`Session: ${S.wo_session.sessionNote}`);
+  if(progressed.length) lines.push(`📈 Nächstes Mal: ${progressed.join(' · ')}`);
   try{ const rt=S.reha_today; if(rt&&rt.logged&&rt.log){ const l=rt.log; const rounds=Object.entries(rt.counters||{}).filter(([k])=>k.indexOf('ext_')===0).reduce((a,[,v])=>a+(v||0),0); lines.push(`🦵 Reha: Streckung ${l.ext_trend||'—'} · Schwellung ${l.swelling??'—'} · Schmerz ${l.pain??'—'}${rounds?` · ${rounds} Streck-Runden`:''}`); } }catch(e){}
   const text=lines.join('\n');
   try{ await navigator.clipboard.writeText(text); }catch(e){}
@@ -1408,10 +1436,9 @@ async function finishWorkout(){
   await upsert('gym_streak', newStreak);
   const rot=SPLIT_ROTATION; const ci=rot.indexOf(split); S.wo_last=split; S.wo_current=rot[((ci<0?0:ci)+1)%rot.length];
   localStorage.setItem('wo_last_date', TODAY); await upsert('wo_last', S.wo_last); await upsert('wo_current', S.wo_current);
-  if(WP&&WP[split]){ let upd=false; exs.forEach(ex=>{ if(ex.bw) return; const lg=(ex.sets||[]).filter(s=>s!=null&&!s.bw&&s.kg>0); if(!lg.length) return; const mx=Math.max(...lg.map(s=>s.kg)); const pe=WP[split].find(p=>p.id===ex.planId); if(pe&&mx!==pe.kg){ pe.kg=mx; upd=true; } }); if(upd) await upsert('wo_plan', WP); }
   await upsert(`wo_session_${TODAY}`, { ...JSON.parse(JSON.stringify(S.wo_session)), done:true, ts:new Date().toISOString() });
   S.wo_session={};
-  const fb=document.getElementById('wo-finish-fb'); if(fb){ fb.style.display='block'; fb.textContent=`✓ Log kopiert · Streak ${newStreak} · nächstes: ${S.wo_current}`; }
+  const fb=document.getElementById('wo-finish-fb'); if(fb){ fb.style.display='block'; fb.textContent=`✓ Log kopiert · Streak ${newStreak}${progressed.length?` · ${progressed.length}× hochgestuft`:''} · nächstes: ${S.wo_current}`; }
   haptic([200,100,200]); flashConfirm();
   setTimeout(renderWorkout, 1600);
 }
@@ -1733,8 +1760,11 @@ async function init(){
     S.reha_xp = rehaXp || {xp:0,streak:0,lastDay:null,badges:[]}; if(!rehaXp) upsert('reha_xp', S.reha_xp);
     S.reha_today = rehaTodayData || {};
     S.wo_records=woRecords||{};
-    // Migration v3: alter Pull/Push/Legs-Plan (_v<3) → Upper/Lower ersetzen; ungültige Split-Namen umziehen
-    if(!woPlan || (woPlan._v||1) < 3){ WP=DEFAULT_PLAN; upsert('wo_plan', DEFAULT_PLAN); } else { WP=woPlan; }
+    // wo_plan = Supabase ist die Quelle der Wahrheit. DEFAULT_PLAN im Code ist NUR ein Platzhalter-Seed,
+    // wenn Supabase leer/inkompatibel ist. KEIN Überschreiben bei Versions-Bumps → von Claude Cowork
+    // editierte Pläne bleiben erhalten. Bearbeiten: einfach wo_plan in Supabase schreiben (siehe Blueprint-Doc).
+    const planOk = woPlan && SPLIT_ROTATION.some(s=>Array.isArray(woPlan[s]));
+    if(planOk){ WP=woPlan; } else { WP=DEFAULT_PLAN; upsert('wo_plan', DEFAULT_PLAN); }
     if(!SPLIT_ROTATION.includes(S.wo_current)){ S.wo_current='Lower A'; upsert('wo_current','Lower A'); }
     if(!SPLIT_ROTATION.includes(S.wo_last)){ S.wo_last='Upper B'; upsert('wo_last','Upper B'); }
     flushPendingSync();
