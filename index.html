@@ -351,6 +351,10 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
 .rtrend-l span{text-transform:none;letter-spacing:0;opacity:.7;}
 .rtrend{display:flex;align-items:flex-end;gap:3px;height:24px;}
 .rtrend i{flex:1;min-width:4px;border-radius:3px;transition:height .3s;}
+/* workout notes / RIR */
+.sm-lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-muted);text-align:center;margin:2px 0 8px;}
+.ex-note-btn{margin-top:12px;background:none;border:1px dashed var(--card-border);color:var(--text-muted);font-family:var(--disp);font-size:12px;padding:8px 12px;border-radius:11px;cursor:pointer;width:100%;}
+.ex-note-disp{margin-top:12px;font-size:13px;color:var(--text-muted);background:rgba(255,255,255,.03);border-radius:11px;padding:10px 12px;cursor:pointer;line-height:1.4;}
 </style>
 </head>
 <body>
@@ -491,9 +495,12 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
       </div>
       <div class="sm-chips" id="sm-wchips"></div>
       <div class="sm-chips" id="sm-rchips"></div>
+      <div class="sm-lbl">Intensität · RIR</div>
+      <div class="sm-chips" id="sm-rirchips"></div>
       <div class="sm-actions">
         <button class="btn" style="flex:1" onclick="closeSetModal()">Abbrechen</button>
-        <button class="btn primary" style="flex:2" onclick="confirmSet()">Satz speichern</button>
+        <button class="btn" id="sm-del" style="flex:1;display:none;border-color:rgba(239,68,68,.4);color:#fca5a5;" onclick="deleteSet()">Löschen</button>
+        <button class="btn primary" style="flex:2" onclick="confirmSet()">Speichern</button>
       </div>
     </div>
   </div>
@@ -514,7 +521,7 @@ const TODAY = (() => {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 })();
 let S = {
-  routine:{}, wo_last:'Pull', wo_current:'Push', wo_session:{},
+  routine:{}, wo_last:'Upper B', wo_current:'Lower A', wo_session:{},
   h75:{start:null,days:{}}, water:0, post:false,
   mood:{energy:5,mood:5}, notes:'', evening:{}, tracking:{}, all_todos:[],
   reha_today:{}, reha_tracks:null, reha_plan:null, reha_xp:{xp:0,streak:0,lastDay:null,badges:[]},
@@ -656,34 +663,70 @@ function defaultRehaTracks(){
   const t={}; REHA_LIB.tracks.forEach(tr=>{ t[tr.id]={level:1,sessions:0,since:TODAY,demotedAt:null,unlockedBy:null}; });
   return { _v:1, tracks:t, gates:{physio:false,arzt:false}, lastPromotion:null, history:[] };
 }
+// Upper/Lower-Split v3 — Beintage zuerst, reha-kompatibel. Platzhalter-Gewichte, Samuel testet ein → finishWorkout zieht nach.
+const SPLIT_ROTATION = ['Lower A','Upper A','Athletik','Lower B','Upper B'];
+const SPLIT_LABEL = {'Lower A':'Lo A','Upper A':'Up A','Athletik':'Ath','Lower B':'Lo B','Upper B':'Up B'};
+const SPLIT_COLOR = {'Lower A':'var(--green)','Lower B':'var(--green)','Upper A':'var(--accent-solid)','Upper B':'var(--accent-solid)','Athletik':'#a98cf0'};
 const DEFAULT_PLAN = {
-  Pull:[
-    {id:'pull_1', name:'Weighted Pull-ups',   kg:10,   bw:false, sets:4, reps:'3–4',   optional:false},
-    {id:'pull_2', name:'BW Pull-ups Finisher',kg:0,    bw:true,  sets:1, reps:'Failure',optional:false},
-    {id:'pull_3', name:'Unilateral High Row', kg:42.5, bw:false, sets:3, reps:'8–10',  optional:false},
-    {id:'pull_4', name:'Low Row Machine',     kg:65,   bw:false, sets:3, reps:'8–10',  optional:false},
-    {id:'pull_5', name:'Rear Delt Maschine',  kg:26,   bw:false, sets:2, reps:'12–15', optional:false},
-    {id:'pull_6', name:'Face Pulls (Kabel)',  kg:7.5,  bw:false, sets:2, reps:'15',    optional:false},
-    {id:'pull_7', name:'Bizeps Curl',         kg:10,   bw:false, sets:2, reps:'10–12', optional:true},
-    {id:'pull_8', name:'Wrist Curls',         kg:5,    bw:false, sets:2, reps:'15',    optional:true},
+  _v: 3,
+  'Lower A':[
+    {id:'la_1',  name:'Quad Set + TKE Band',                 kg:0,    bw:true,  sets:2, reps:'12',     optional:false},
+    {id:'la_2',  name:'Glute Bridge + Clamshell',            kg:0,    bw:true,  sets:2, reps:'15',     optional:false},
+    {id:'la_3',  name:'Beinpresse beidbeinig (0–60°)',       kg:40,   bw:false, sets:4, reps:'12',     optional:false},
+    {id:'la_4',  name:'Box Sit-to-Stand',                    kg:0,    bw:true,  sets:3, reps:'10',     optional:false},
+    {id:'la_5',  name:'Wandsitz mit Ball',                   kg:0,    bw:true,  sets:3, reps:'30s',    optional:false},
+    {id:'la_6',  name:'Adduktoren Maschine',                 kg:20,   bw:false, sets:3, reps:'15',     optional:false},
+    {id:'la_7',  name:'Wadenheben beidbeinig',               kg:30,   bw:false, sets:3, reps:'15',     optional:false},
+    {id:'la_8',  name:'Tibialis Raises',                     kg:0,    bw:true,  sets:3, reps:'15',     optional:false},
+    {id:'la_9',  name:'Dead Bug',                            kg:0,    bw:true,  sets:3, reps:'10/S',   optional:false},
+    {id:'la_10', name:'Side Plank (Beine gestreckt)',        kg:0,    bw:true,  sets:3, reps:'30s',    optional:false},
+    {id:'la_11', name:'Pallof Press (Stand)',                kg:10,   bw:false, sets:3, reps:'12/S',   optional:false},
+    {id:'la_12', name:'Hängende Knee Raises',                kg:0,    bw:true,  sets:3, reps:'12',     optional:false},
+    {id:'la_13', name:'🦵 Streckblock (warm)',               kg:0,    bw:true,  sets:1, reps:'15 Min', optional:false},
   ],
-  Push:[
-    {id:'push_1', name:'Weighted Dips',       kg:15,   bw:false, sets:3, reps:'6–8',   optional:false},
-    {id:'push_2', name:'Fly Machine',         kg:75,   bw:false, sets:2, reps:'12',    optional:false},
-    {id:'push_3', name:'Cable Flat Press',    kg:15,   bw:false, sets:2, reps:'10–12', optional:false},
-    {id:'push_4', name:'Landmine Press',      kg:15,   bw:false, sets:2, reps:'10–12', optional:false},
-    {id:'push_5', name:'Pike Push-ups',       kg:0,    bw:true,  sets:2, reps:'8–10',  optional:false},
-    {id:'push_6', name:'Side Raises (Kabel)', kg:3.75, bw:false, sets:2, reps:'15',    optional:false},
-    {id:'push_7', name:'Tricep Extension',    kg:8.75, bw:false, sets:2, reps:'12',    optional:false},
+  'Upper A':[
+    {id:'ua_1', name:'Prep: Pull-Apart, Scapula, Dead Hang', kg:0,    bw:true,  sets:2, reps:'15',     optional:false},
+    {id:'ua_2', name:'Dips (BW / assistiert)',               kg:0,    bw:true,  sets:3, reps:'6–10',   optional:false},
+    {id:'ua_3', name:'Chest-Supported Row',                  kg:25,   bw:false, sets:3, reps:'8–10',   optional:false},
+    {id:'ua_4', name:'Kabeldrücken einarmig (parallel)',     kg:15,   bw:false, sets:3, reps:'10/S',   optional:false},
+    {id:'ua_5', name:'Kabelrudern einarmig',                 kg:20,   bw:false, sets:3, reps:'10/S',   optional:false},
+    {id:'ua_6', name:'Fly Maschine',                         kg:49.5, bw:false, sets:2, reps:'12',     optional:false},
+    {id:'ua_7', name:'Pallof Press (Stand)',                 kg:10,   bw:false, sets:3, reps:'12/S',   optional:false},
+    {id:'ua_8', name:'Suitcase Hold (stehend)',              kg:20,   bw:false, sets:3, reps:'30s/S',  optional:false},
+    {id:'ua_9', name:'Face Pulls',                           kg:7.5,  bw:false, sets:2, reps:'15',     optional:false},
+    {id:'ua_10',name:'🦵 Streckungsrunde',                   kg:0,    bw:true,  sets:1, reps:'10 Min', optional:false},
   ],
-  Legs:[
-    {id:'legs_1', name:'Hyperextensions',     kg:8,    bw:false, sets:3, reps:'12–15', optional:false},
-    {id:'legs_2', name:'Hamstring Curls',     kg:30,   bw:false, sets:3, reps:'10–12', optional:false},
-    {id:'legs_3', name:'Leg Extensions',      kg:25,   bw:false, sets:2, reps:'12–15', optional:false},
-    {id:'legs_4', name:'Adduktoren Maschine', kg:0,    bw:false, sets:2, reps:'15',    optional:false},
-    {id:'legs_5', name:'TKE mit Band',        kg:0,    bw:false, sets:3, reps:'15',    optional:false},
-    {id:'legs_6', name:'Hanging Leg Raises',  kg:0,    bw:true,  sets:3, reps:'Failure',optional:false},
-    {id:'legs_7', name:'Weighted Crunches',   kg:12,   bw:false, sets:2, reps:'15–20', optional:false},
+  'Athletik':[
+    {id:'at_1', name:'Mobility-Flow (knieschonend)',         kg:0, bw:true, sets:1, reps:'15 Min',    optional:false},
+    {id:'at_2', name:'Core-Zirkel',                          kg:0, bw:true, sets:3, reps:'Runde',     optional:false},
+    {id:'at_3', name:'Fahrrad ruhig (Sattel hoch)',          kg:0, bw:true, sets:1, reps:'25–35 Min', optional:false},
+    {id:'at_4', name:'🦵 Streckungsrunde',                   kg:0, bw:true, sets:1, reps:'12 Min',    optional:false},
+  ],
+  'Lower B':[
+    {id:'lb_1',  name:'Hüft-Mobility (sitzend/liegend)',     kg:0,  bw:true,  sets:1, reps:'6 Min',  optional:false},
+    {id:'lb_2',  name:'Gewichtsverlagerung Zweibeinstand',   kg:0,  bw:true,  sets:3, reps:'45s',    optional:false},
+    {id:'lb_3',  name:'Glute Bridge langsam (3-3-3)',        kg:0,  bw:true,  sets:3, reps:'12',     optional:false},
+    {id:'lb_4',  name:'Hüftabduktion Seitlage (Band)',       kg:0,  bw:true,  sets:3, reps:'15/S',   optional:false},
+    {id:'lb_5',  name:'Beinpresse leicht, langsam (3-3)',    kg:25, bw:false, sets:3, reps:'15',     optional:false},
+    {id:'lb_6',  name:'Adduktoren Maschine',                 kg:20, bw:false, sets:3, reps:'15',     optional:false},
+    {id:'lb_7',  name:'Wadenheben langsam',                  kg:30, bw:false, sets:3, reps:'15',     optional:false},
+    {id:'lb_8',  name:'Bird Dog (dicke Matte)',              kg:0,  bw:true,  sets:3, reps:'10/S',   optional:false},
+    {id:'lb_9',  name:'Pallof Press + Side Plank',           kg:10, bw:false, sets:3, reps:'12',     optional:false},
+    {id:'lb_10', name:'Suitcase Hold (stehend)',             kg:20, bw:false, sets:3, reps:'30s/S',  optional:false},
+    {id:'lb_11', name:'🦵 Streckung + Beugung',              kg:0,  bw:true,  sets:1, reps:'15 Min', optional:false},
+  ],
+  'Upper B':[
+    {id:'ub_1', name:'Prep: BWS-Rotation, Außenrot., Hang',  kg:0,    bw:true,  sets:2, reps:'15',     optional:false},
+    {id:'ub_2', name:'Klimmzüge (BW / assistiert)',          kg:0,    bw:true,  sets:4, reps:'5–8',    optional:false},
+    {id:'ub_3', name:'Landmine Press einarmig',              kg:15,   bw:false, sets:3, reps:'10/S',   optional:false},
+    {id:'ub_4', name:'Latzug eng / Unilateral High Row',     kg:42.5, bw:false, sets:3, reps:'10',     optional:false},
+    {id:'ub_5', name:'Schulterdrücken sitzend (KH)',         kg:12.5, bw:false, sets:3, reps:'8–10',   optional:false},
+    {id:'ub_6', name:'Seitheben',                            kg:3.75, bw:false, sets:2, reps:'15',     optional:false},
+    {id:'ub_7', name:'Rear Delt Maschine',                   kg:26,   bw:false, sets:2, reps:'15',     optional:false},
+    {id:'ub_8', name:'Kabel-Chop sitzend',                   kg:10,   bw:false, sets:3, reps:'12/S',   optional:false},
+    {id:'ub_9', name:'Kabel-Lift sitzend',                   kg:10,   bw:false, sets:3, reps:'12/S',   optional:false},
+    {id:'ub_10',name:'Handblock (Finger-Ext + Wrist Curls)', kg:0,    bw:true,  sets:1, reps:'5 Min',  optional:false},
+    {id:'ub_11',name:'🦵 Streckungsrunde',                   kg:0,    bw:true,  sets:1, reps:'10 Min', optional:false},
   ],
 };
 const H75_TASKS = [
@@ -1213,7 +1256,7 @@ function addSet(ei){ const ex=S.wo_session.exercises[ei]; if(!ex) return; ex.set
 function renderWorkout(){
   const wrap=document.getElementById('pb-workout'); if(!wrap) return;
   ensureSession();
-  const split=S.wo_current; const rot=['Pull','Push','Legs'];
+  const split=S.wo_current; const rot=SPLIT_ROTATION;
   const sub=document.getElementById('wo-rotation-sub'); if(sub) sub.textContent=`${split} · Tag`;
   const exs=S.wo_session.exercises||[];
   let cards='';
@@ -1228,30 +1271,42 @@ function renderWorkout(){
       const isPR=on&&!sd.bw&&rec&&sd.kg>(rec.kg||0);
       const kg=on?(sd.bw?'BW':sd.kg):(ex.bw?'BW':(ex.targetKg??'?'));
       const reps=on?(sd.reps==='F'?'Fail':'×'+sd.reps):(ex.targetReps?'×'+ex.targetReps:'—');
+      const rirTxt = on&&sd.rir!=null&&sd.rir!=='' ? ` · RIR${sd.rir}` : '';
       tiles+=`<button class="set-tile${on?' logged':''}" onclick="openSetModal(${ei},${s})">
         <div class="st-num">S${s+1}${isPR?' 🏆':''}</div>
         <div class="st-kg">${kg}${on&&!sd.bw?'<span>kg</span>':''}</div>
-        <div class="st-reps">${reps}</div></button>`;
+        <div class="st-reps">${reps}${rirTxt}</div></button>`;
     }
     tiles+=`<button class="set-tile add" onclick="addSet(${ei})">+</button>`;
     const ringC=125.66, ringOff=sc>0?ringC-(logged/sc)*ringC:ringC;
     const ringCol=allDone?'var(--green)':'var(--accent-solid)';
+    const noteRow = ex.note
+      ? `<div class="ex-note-disp" onclick="editExNote(${ei})">📝 ${ex.note.replace(/</g,'&lt;')}</div>`
+      : `<button class="ex-note-btn" onclick="editExNote(${ei})">＋ Notiz</button>`;
     cards+=`<div class="ex-card${allDone?' done':''}">
       <div class="ex-top">
         <div class="ex-ring"><svg width="46" height="46"><circle cx="23" cy="23" r="20" fill="none" stroke="rgba(190,195,215,.12)" stroke-width="4"/><circle cx="23" cy="23" r="20" fill="none" stroke="${ringCol}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${ringC}" stroke-dashoffset="${ringOff.toFixed(1)}" transform="rotate(-90 23 23)"/></svg><span>${allDone?'✓':logged+'/'+sc}</span></div>
-        <div style="flex:1;min-width:0;"><div class="exn">${ex.name}</div><div class="exm">${ex.targetKg??'—'} kg · ${ex.targetReps||'—'} · ${sc}×</div></div>
+        <div style="flex:1;min-width:0;"><div class="exn" onpointerdown="exPressStart(${ei})" onpointerup="exPressEnd()" onpointerleave="exPressEnd()" onpointercancel="exPressEnd()">${ex.name}</div><div class="exm">${ex.targetKg??'—'} kg · ${ex.targetReps||'—'} · ${sc}× · <span style="opacity:.7;">lang drücken = entfernen</span></div></div>
       </div>
-      <div class="tile-row">${tiles}</div></div>`;
+      <div class="tile-row">${tiles}</div>
+      ${noteRow}</div>`;
   });
   wrap.innerHTML=`
-    <div class="card" style="display:flex;gap:8px;justify-content:center;">
-      ${rot.map(sp=>`<button class="btn${sp===split?' primary':''}" style="flex:1;padding:11px 0;" onclick="switchSplit('${sp}')">${sp}</button>`).join('')}
+    <div class="card" style="display:flex;gap:6px;justify-content:center;">
+      ${rot.map(sp=>`<button class="btn${sp===split?' primary':''}" style="flex:1;padding:11px 0;font-size:13px;" onclick="switchSplit('${sp}')">${SPLIT_LABEL[sp]||sp}</button>`).join('')}
     </div>
     ${cards}
     <button class="btn" style="width:100%;margin-bottom:12px;" onclick="addExtraExercise()">+ Weitere Übung</button>
+    <textarea class="note" id="wo-session-note" placeholder="Session-Notiz (wie lief's, Knie, Energie…)" oninput="woSessionNote(this.value)" style="min-height:58px;margin-bottom:12px;">${(S.wo_session.sessionNote||'').replace(/</g,'&lt;')}</textarea>
     <button class="btn primary" style="width:100%" onclick="finishWorkout()">Workout abschließen</button>
     <div id="wo-finish-fb" class="muted-line" style="display:none;color:var(--green);">✓ Log kopiert · Streak +1</div>`;
 }
+function editExNote(ei){ const ex=S.wo_session.exercises[ei]; if(!ex) return; const v=prompt('Notiz zur Übung:', ex.note||''); if(v!==null){ ex.note=v.trim(); saveSession(); renderWorkout(); } }
+let exPressT=null;
+function exPressStart(ei){ clearTimeout(exPressT); exPressT=setTimeout(()=>{ const ex=S.wo_session.exercises[ei]; if(ex && confirm(`„${ex.name}" aus dieser Session entfernen?`)){ S.wo_session.exercises.splice(ei,1); haptic(30); saveSession(); renderWorkout(); } }, 600); }
+function exPressEnd(){ clearTimeout(exPressT); }
+let woNoteTimer=null;
+function woSessionNote(v){ S.wo_session.sessionNote=v; clearTimeout(woNoteTimer); woNoteTimer=setTimeout(saveSession,600); }
 function addExtraExercise(){
   const name=prompt('Name der Übung:'); if(!name||!name.trim()) return;
   S.wo_session.exercises.push({ planId:null, name:name.trim(), targetKg:0, targetSets:3, targetReps:'—', bw:true, setCount:3, sets:[], note:'', sessionMod:null });
@@ -1266,10 +1321,25 @@ function openSetModal(ei,si){
   if(sd!=null){ bw=!!sd.bw; kg=sd.kg||0; } else if(prev!=null&&!prev.bw){ kg=prev.kg||0; bw=false; } else { kg=ex.targetKg||0; bw=!!ex.bw; }
   const rTarget=String(ex.targetReps||'10').split('–')[0].replace(/\D/g,'');
   let reps=sd!=null?(sd.reps==='F'?'F':(sd.reps||10)):(parseInt(rTarget)||10);
-  setModal={ ei, si, kg, reps, bw };
+  setModal={ ei, si, kg, reps, bw, rir:(sd!=null?(sd.rir??null):null) };
   document.getElementById('sm-title').textContent=`${ex.name} · Satz ${si+1}`;
-  smUpdateW(); smUpdateR(); smChipsW(ex); smChipsR();
+  smUpdateW(); smUpdateR(); smChipsW(ex); smChipsR(); smChipsRir();
+  const del=document.getElementById('sm-del'); if(del) del.style.display=(sd!=null)?'block':'none';
   document.getElementById('set-modal').classList.add('open');
+}
+function smChipsRir(){
+  const cc=document.getElementById('sm-rirchips'); if(!cc) return; cc.innerHTML='';
+  [['0','0'],['1','1'],['2','2'],['3','3'],['4+','4'],['—','']].forEach(([lbl,val])=>{
+    const b=document.createElement('button'); b.className='chip'+(String(setModal.rir??'')===String(val)?' active':''); b.textContent=lbl;
+    b.onclick=()=>{ cc.querySelectorAll('.chip').forEach(c=>c.classList.remove('active')); b.classList.add('active'); setModal.rir=(val===''?null:val); };
+    cc.appendChild(b);
+  });
+}
+function deleteSet(){
+  const {ei,si}=setModal; const ex=S.wo_session.exercises[ei]; if(!ex||!ex.sets){ closeSetModal(); return; }
+  ex.sets[si]=null;
+  if(si===(ex.setCount-1) && (ex.setCount||1)>1){ ex.setCount--; ex.sets.length=Math.min(ex.sets.length,ex.setCount); }
+  saveSession(); haptic(20); closeSetModal(); renderWorkout();
 }
 function closeSetModal(){ document.getElementById('set-modal').classList.remove('open'); }
 function smUpdateW(){ const e=document.getElementById('sm-weight'); if(e) e.innerHTML=setModal.bw?'BW':`${setModal.kg}<span style="font-size:14px;color:var(--text-muted);"> kg</span>`; }
@@ -1296,8 +1366,8 @@ function smChipsR(){
     cc.appendChild(b); });
 }
 function confirmSet(){
-  const {ei,si,kg,reps,bw}=setModal; const ex=S.wo_session.exercises[ei]; if(!ex.sets) ex.sets=[];
-  ex.sets[si]={ kg, reps, bw, rir:null };
+  const {ei,si,kg,reps,bw,rir}=setModal; const ex=S.wo_session.exercises[ei]; if(!ex.sets) ex.sets=[];
+  ex.sets[si]={ kg, reps, bw, rir:(rir??null) };
   if(!bw&&reps!=='F'){ if(!S.wo_records) S.wo_records={}; const rec=S.wo_records[ex.name];
     if(!rec||kg>rec.kg||(kg>=rec.kg&&reps>rec.reps)){ S.wo_records[ex.name]={ kg, reps, date:TODAY }; upsert('wo_records', S.wo_records); } }
   saveSession(); haptic(20); flashConfirm(); closeSetModal(); renderWorkout();
@@ -1306,15 +1376,19 @@ async function finishWorkout(){
   const split=S.wo_current; const exs=S.wo_session.exercises||[];
   const lines=[`🏋️ ${split.toUpperCase()} — ${TODAY}`];
   exs.forEach((ex,i)=>{ const logged=(ex.sets||[]).filter(s=>s!=null);
-    const sum=logged.map(s=>`${s.bw?'BW':s.kg+'kg'}${s.reps==='F'?'Fail':'×'+s.reps}`).join(' / ');
-    lines.push(`${i+1}. ${ex.name}: ${sum||'—'}`); });
+    const sum=logged.map(s=>`${s.bw?'BW':s.kg+'kg'}${s.reps==='F'?'Fail':'×'+s.reps}${(s.rir!=null&&s.rir!=='')?` (RIR${s.rir})`:''}`).join(' / ');
+    lines.push(`${i+1}. ${ex.name}: ${sum||'—'}`);
+    if(ex.note) lines.push(`   ↳ ${ex.note}`);
+  });
+  if(S.wo_session.sessionNote) lines.push(`Session: ${S.wo_session.sessionNote}`);
+  try{ const rt=S.reha_today; if(rt&&rt.logged&&rt.log){ const l=rt.log; const rounds=Object.entries(rt.counters||{}).filter(([k])=>k.indexOf('ext_')===0).reduce((a,[,v])=>a+(v||0),0); lines.push(`🦵 Reha: Streckung ${l.ext_trend||'—'} · Schwellung ${l.swelling??'—'} · Schmerz ${l.pain??'—'}${rounds?` · ${rounds} Streck-Runden`:''}`); } }catch(e){}
   const text=lines.join('\n');
   try{ await navigator.clipboard.writeText(text); }catch(e){}
   const prevDate=localStorage.getItem('wo_last_date'); const prevStreak=await dbRead('gym_streak')||0;
   const yest=new Date(); yest.setDate(yest.getDate()-1);
   const newStreak=prevDate===TODAY?prevStreak:prevDate===yest.toISOString().split('T')[0]?prevStreak+1:1;
   await upsert('gym_streak', newStreak);
-  const rot=['Pull','Push','Legs']; S.wo_last=split; S.wo_current=rot[(rot.indexOf(split)+1)%3];
+  const rot=SPLIT_ROTATION; const ci=rot.indexOf(split); S.wo_last=split; S.wo_current=rot[((ci<0?0:ci)+1)%rot.length];
   localStorage.setItem('wo_last_date', TODAY); await upsert('wo_last', S.wo_last); await upsert('wo_current', S.wo_current);
   if(WP&&WP[split]){ let upd=false; exs.forEach(ex=>{ if(ex.bw) return; const lg=(ex.sets||[]).filter(s=>s!=null&&!s.bw&&s.kg>0); if(!lg.length) return; const mx=Math.max(...lg.map(s=>s.kg)); const pe=WP[split].find(p=>p.id===ex.planId); if(pe&&mx!==pe.kg){ pe.kg=mx; upd=true; } }); if(upd) await upsert('wo_plan', WP); }
   await upsert(`wo_session_${TODAY}`, { ...JSON.parse(JSON.stringify(S.wo_session)), done:true, ts:new Date().toISOString() });
@@ -1597,7 +1671,7 @@ async function init(){
       dbRead('all_todos'), dbRead('wo_plan'), dbRead('wo_records'), dbRead('supp_state'),
       dbRead('reha_plan'), dbRead('reha_tracks'), dbRead('reha_xp'), dbRead(`reha_${TODAY}`),
     ]);
-    S.routine=routine||{}; S.wo_last=woLast||'Pull'; S.wo_current=woCurr||'Push'; S.wo_session=woSess||{};
+    S.routine=routine||{}; S.wo_last=woLast||'Upper B'; S.wo_current=woCurr||'Lower A'; S.wo_session=woSess||{};
     S.h75=h75||{start:null,days:{}}; S.water=water||0; S.post=post||false;
     S.mood=mood||{energy:5,mood:5}; S.notes=notes||''; S.evening=evening||{}; S.tracking=tracking||{};
     S.all_todos=allTodos||[];
@@ -1606,8 +1680,11 @@ async function init(){
     S.reha_tracks = (rehaTracks && rehaTracks.tracks) ? rehaTracks : defaultRehaTracks(); if(!rehaTracks||!rehaTracks.tracks) upsert('reha_tracks', S.reha_tracks);
     S.reha_xp = rehaXp || {xp:0,streak:0,lastDay:null,badges:[]}; if(!rehaXp) upsert('reha_xp', S.reha_xp);
     S.reha_today = rehaTodayData || {};
-    WP=woPlan||null; S.wo_records=woRecords||{};
-    if(!woPlan) upsert('wo_plan', DEFAULT_PLAN);
+    S.wo_records=woRecords||{};
+    // Migration v3: alter Pull/Push/Legs-Plan (_v<3) → Upper/Lower ersetzen; ungültige Split-Namen umziehen
+    if(!woPlan || (woPlan._v||1) < 3){ WP=DEFAULT_PLAN; upsert('wo_plan', DEFAULT_PLAN); } else { WP=woPlan; }
+    if(!SPLIT_ROTATION.includes(S.wo_current)){ S.wo_current='Lower A'; upsert('wo_current','Lower A'); }
+    if(!SPLIT_ROTATION.includes(S.wo_last)){ S.wo_last='Upper B'; upsert('wo_last','Upper B'); }
     flushPendingSync();
   }
   if(!S.reha_plan) S.reha_plan=REHA_LIB;
