@@ -298,6 +298,46 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
 .chip{background:rgba(255,255,255,.05);border:1px solid var(--card-border);border-radius:10px;padding:7px 11px;font-family:var(--disp);font-size:13px;color:var(--text);cursor:pointer;}
 .chip.active{background:var(--accent-solid);color:#15171d;border-color:var(--accent-solid);font-weight:600;}
 .sm-actions{display:flex;gap:10px;margin-top:14px;}
+
+/* ===== REHA TAB ===== */
+.rhead .rhead-top{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--disp);font-weight:600;font-size:19px;}
+.rhead .rhead-wk{font-size:12px;color:var(--text-muted);letter-spacing:.04em;}
+.rbar{height:9px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden;margin:12px 0 7px;}
+.rbar i{display:block;height:100%;background:linear-gradient(90deg,#a78bfa,var(--accent-solid));border-radius:6px;transition:width .5s ease;}
+.rhead-sub{font-size:12px;color:var(--text-muted);letter-spacing:.03em;}
+.reha-red{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);border-radius:16px;padding:15px 17px;font-size:13.5px;color:#fecaca;margin-bottom:14px;line-height:1.45;}
+.rtrack-h{display:flex;align-items:center;gap:10px;margin-bottom:4px;}
+.rtrack-h .ri{font-size:19px;}
+.rtrack-h .rn{font-family:var(--disp);font-weight:600;font-size:15px;}
+.rtrack-h .rlvl{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--accent-solid);background:rgba(200,205,220,.1);padding:3px 9px;border-radius:7px;}
+.rex{display:flex;align-items:flex-start;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.05);}
+.rex:last-child{border-bottom:none;}
+.rex-main{flex:1;min-width:0;cursor:pointer;}
+.rex-name{font-size:14.5px;display:flex;align-items:center;gap:8px;line-height:1.25;}
+.rex-name .prio{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none;box-shadow:0 0 8px var(--red);}
+.rex-dose{font-size:12px;color:var(--text-muted);margin-top:3px;}
+.rex-how{display:none;font-size:12.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;padding:9px 11px;background:rgba(255,255,255,.03);border-radius:11px;}
+.rex.done .rex-name{color:var(--text-muted);}
+.rdiffs{display:flex;gap:6px;margin-top:9px;}
+.rdiff{font-size:10px;padding:3px 9px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--card-border);color:var(--text-muted);cursor:pointer;font-family:var(--disp);letter-spacing:.02em;}
+.rdiff.on.leicht{background:rgba(16,185,129,.18);border-color:rgba(16,185,129,.5);color:#6ee7b7;}
+.rdiff.on.passend{background:rgba(200,205,220,.16);border-color:var(--accent);color:var(--accent-solid);}
+.rdiff.on.schwer{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.5);color:#fcd34d;}
+.rbox{width:27px;height:27px;border-radius:8px;border:1.5px solid var(--card-border);flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.2s;margin-top:1px;}
+.rbox svg{width:15px;height:15px;stroke:#0a0a0c;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.rbox.on{background:var(--accent-solid);border-color:var(--accent-solid);box-shadow:0 0 14px rgba(200,210,240,.45);}
+.rcount{display:flex;align-items:center;gap:8px;flex:none;}
+.rcount b{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.06);border:1px solid var(--card-border);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--accent);cursor:pointer;}
+.rcount b:active{transform:scale(.9);}
+.rcount .v{font-family:var(--disp);font-weight:600;font-size:14px;min-width:38px;text-align:center;}
+.rcount .v.full{color:var(--green);}
+.rtimer .rtbtn{min-width:54px;height:34px;padding:0 11px;border-radius:11px;border:1px solid var(--card-border);background:rgba(255,255,255,.05);color:var(--text);font-family:var(--disp);font-weight:600;font-size:14px;cursor:pointer;}
+.rtimer .rtbtn.run{background:var(--green);border-color:var(--green);color:#04140d;}
+.rlog-l{font-size:11px;color:var(--text-muted);letter-spacing:.06em;margin:14px 0 7px;text-transform:uppercase;}
+.rchips{display:flex;flex-wrap:wrap;gap:6px;}
+.rchip{font-size:12.5px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--card-border);color:var(--text);cursor:pointer;font-family:var(--disp);}
+.rchip.on{background:var(--accent-solid);color:#15171d;border-color:var(--accent-solid);font-weight:600;}
+.rchip.flag.on{background:var(--red);border-color:var(--red);color:#fff;}
 </style>
 </head>
 <body>
@@ -326,6 +366,7 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
     <div class="scrim"></div>
     <div class="jw-taborb" data-tab="gesundheit"><svg viewBox="0 0 24 24"><path d="M3 12h4l2 5 3-10 2 5h4"/></svg><span class="lbl">Gesundheit</span></div>
     <div class="jw-taborb" data-tab="morgen"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="4"/><path d="M12 4v3M5 8l1.5 1.5M19 8l-1.5 1.5M3 18h18M7 18a5 5 0 0 1 10 0"/></svg><span class="lbl">Morgen</span></div>
+    <div class="jw-taborb" data-tab="reha"><svg viewBox="0 0 24 24"><path d="M9 3v6"/><circle cx="9" cy="11" r="1.7"/><path d="M9 13l4 3 3 5"/></svg><span class="lbl">Reha</span></div>
     <div class="jw-taborb" data-tab="workout"><svg viewBox="0 0 24 24"><path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/></svg><span class="lbl">Workout</span></div>
     <div class="jw-taborb" data-tab="plan"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9l1.5 1.5L13 7M9 15l1.5 1.5L13 13"/></svg><span class="lbl">Plan</span></div>
     <div class="jw-taborb" data-tab="tracking"><svg viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg><span class="lbl">Tracking</span></div>
@@ -347,6 +388,14 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
     <div class="p-head"><div class="p-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="4"/><path d="M12 4v3M3 18h18M7 18a5 5 0 0 1 10 0"/></svg></div>
       <div><h2>Morgen</h2><div class="p-sub">Routine & Deep Work</div></div></div>
     <div class="p-body"><div id="pb-morgen"><div class="muted-line">Lädt…</div></div></div>
+    <div class="jw-back" data-back><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></div>
+  </div>
+
+  <div class="jw-panel" id="tab-reha">
+    <div class="p-fog"><i></i><i></i></div>
+    <div class="p-head"><div class="p-ic"><svg viewBox="0 0 24 24"><path d="M9 3v6"/><circle cx="9" cy="11" r="1.7"/><path d="M9 13l4 3 3 5"/></svg></div>
+      <div><h2>Reha</h2><div class="p-sub">Knie · Track-Level-System</div></div></div>
+    <div class="p-body"><div id="pb-reha"><div class="muted-line">Lädt…</div></div></div>
     <div class="jw-back" data-back><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></div>
   </div>
 
@@ -455,7 +504,7 @@ let S = {
   routine:{}, wo_last:'Pull', wo_current:'Push', wo_session:{},
   h75:{start:null,days:{}}, water:0, post:false,
   mood:{energy:5,mood:5}, notes:'', evening:{}, tracking:{}, all_todos:[],
-  reha:{}, reha_log:{ ext:'', flex:'', pain:0, swell:0 },
+  reha_today:{}, reha_tracks:null, reha_plan:null, reha_xp:{xp:0,streak:0,lastDay:null,badges:[]},
 };
 let WP = null;
 function getPlan(){ return WP || DEFAULT_PLAN; }
@@ -471,25 +520,128 @@ const ROUTINE = [
   {em:'🧠', tx:'Deep Work Block 2',     ht:'90 min',            type:'timer', duration:90},
   {em:'🦵', tx:'Knie-Streckung',        ht:'10–15 Min · Reha',  type:'check'},
 ];
-// Reha-Modul (Knie / VKB) — OP 16.06.2026
-const REHA_EXERCISES = [
-  "Streckung passiv (Heel Prop) — 10–15 Min, halten",
-  "Prone Hang (ab Woche 2)",
-  "Quad-Sets — 3×10–15",
-  "Patella-Mobilisation",
-  "Sprunggelenk-Pumpen",
-  "Heel Slides (Beugung, schmerzfrei)",
-  "Straight Leg Raise (wenn ohne Lag)",
-  "Waden-Dehnung",
-  "Hochlagern + Kühlen"
-];
+// Reha-Modul (Knie / VKB) — OP 16.06.2026 · Track-/Level-System (siehe Blueprint)
 const OP_DATE = new Date(2026,5,16);
 function rehaDay(){ return Math.max(0, Math.floor((new Date() - OP_DATE)/86400000)); }
-function rehaPhase(d){
-  if(d < 28) return "Phase 1 · Streckung & Quad";
-  if(d < 84) return "Phase 2 · Flexion & Kraft";
-  if(d < 140) return "Phase 3 · Laufen anbahnen";
-  return "Phase 4–5 · Richtung Sport";
+function weeksPostOp(){ return Math.max(0, Math.floor((new Date(TODAY) - OP_DATE)/(7*86400000))); }
+// Übungsbibliothek: 6 Tracks × 4 Level. Wird als 'reha_plan' in Supabase geseedet → durch Cowork-Routine editierbar.
+const REHA_LIB = {
+  _v:1,
+  tracks:[
+    { id:'extension', icon:'📐', name:'Streckung', crit:'Streckung nicht schlechter (6/7 Tage)', levels:[
+      { unlock:{minWeek:0,stdWeek:0,gate:'none',reqSessions:0}, ex:[
+        {id:'ext_1_1',name:'Waden-/Hamstring-Dehnung',dose:'2 × 45 s',prio:false,type:'check',how:'Handtuch um den Fußballen, Fuß zu dir ziehen, Bein gestreckt. Opener vor jeder Runde.'},
+        {id:'ext_1_2',name:'Prone Hang',dose:'10 Min',prio:true,type:'timer',timer:600,how:'Bauchlage, Unterschenkel hängt frei. Fallen lassen, atmen, halten statt pulsen. Dumpf ja, stechend nein.'},
+        {id:'ext_1_3',name:'Streck-Runden über den Tag',dose:'2 × 12 Min',prio:false,type:'counter',target:2,how:'Beim Fernsehen. Kein Aufwand, größter Hebel.'} ]},
+      { unlock:{minWeek:6,stdWeek:8,gate:'none',reqSessions:10}, ex:[
+        {id:'ext_2_1',name:'Prone Hang',dose:'8 Min',prio:true,type:'timer',timer:480,how:'Wie L1, kürzer.'},
+        {id:'ext_2_2',name:'Aktive Endstreckung im Sitzen',dose:'3 × 10 × 5 s',prio:true,type:'check',how:'Langsitz, Ferse auf einer Rolle, Knie aktiv nach unten durchdrücken und halten. Übergang passiv → aktiv.'},
+        {id:'ext_2_3',name:'Stehendes TKE',dose:'3 × 30 s',prio:false,type:'check',how:'Fuß fest, Bein in den Boden strecken, Knie nach hinten durchdrücken. Hand an der Wand.'},
+        {id:'ext_2_4',name:'Streck-Runden',dose:'2 × 10 Min',prio:false,type:'counter',target:2,how:''} ]},
+      { unlock:{minWeek:10,stdWeek:12,gate:'none',reqSessions:14}, ex:[
+        {id:'ext_3_1',name:'Prone Hang',dose:'5 Min',prio:false,type:'timer',timer:300,how:'Nur noch Erhaltung.'},
+        {id:'ext_3_2',name:'Stehende Lockouts im Seitenvergleich',dose:'3 × 12',prio:false,type:'check',how:'Beidbeinig stehen, beide Knie gleichzeitig maximal durchstrecken, 3 s halten. Im Spiegel prüfen.'},
+        {id:'ext_3_3',name:'Streck-Runden',dose:'1 × 12 Min',prio:false,type:'counter',target:1,how:''} ]},
+      { unlock:{minWeek:16,stdWeek:20,gate:'none',reqSessions:20}, ex:[
+        {id:'ext_4_1',name:'Prone Hang',dose:'3×/Woche · 5 Min',prio:false,type:'timer',timer:300,how:'Erhaltungsdosis.'},
+        {id:'ext_4_2',name:'Seitenvergleich-Check',dose:'täglich 30 s',prio:false,type:'check',how:'Im Stand oder Langsitz, rein visuell.'} ]},
+    ]},
+    { id:'quad', icon:'💪', name:'Ansteuerung (Quad)', crit:'Quad-Pop „ja" (5/7 Tage)', levels:[
+      { unlock:{minWeek:0,stdWeek:0,gate:'none',reqSessions:0}, ex:[
+        {id:'quad_1_1',name:'Quad Set mit Biofeedback',dose:'10 × 10 s',prio:true,type:'check',how:'Erst 2 Wdh. gesundes Bein: Hand auf den inneren Oberschenkel, hinschauen, den Pop registrieren. Dann rechts. Ziel ist der Pop, nicht die Kraft.'},
+        {id:'quad_1_2',name:'Short Arc Quads',dose:'3 × 10',prio:false,type:'check',how:'Handtuchrolle unters Knie, nur die Ferse anheben bis das Knie gerade ist, oben 2 s halten.'},
+        {id:'quad_1_3',name:'Long Arc Quads (ohne Gewicht)',dose:'3 × 10',prio:false,type:'check',how:'Sitzend ausstrecken und halten. Zittern ist Ansteuerung, kein Warnsignal.'},
+        {id:'quad_1_4',name:'Straight Leg Raise',dose:'3 × 10',prio:false,type:'check',how:'Erst Quad anspannen, dann heben. Gibt das Knie beim Heben nach → zurück zu Quad Sets.'} ]},
+      { unlock:{minWeek:8,stdWeek:10,gate:'none',reqSessions:12}, ex:[
+        {id:'quad_2_1',name:'Quad Set mit Biofeedback',dose:'5 × 10 s',prio:true,type:'check',how:'Als Aufwärmen, Dosis halbiert.'},
+        {id:'quad_2_2',name:'Short Arc Quads mit Manschette',dose:'3 × 12',prio:false,type:'check',how:'1–2 kg am Sprunggelenk. Nur SAQ mit Gewicht — Long Arc bleibt ohne.'},
+        {id:'quad_2_3',name:'Long Arc Quads (ohne Gewicht)',dose:'3 × 12',prio:false,type:'check',how:'Mit 3 s Halten oben.'},
+        {id:'quad_2_4',name:'SLR mit Tempo',dose:'3 × 12',prio:false,type:'check',how:'2 s hoch, 3 s runter.'},
+        {id:'quad_2_5',name:'Wandsitz flach',dose:'3 × 30 s',prio:false,type:'check',how:'Bis ~45°, Ball zwischen den Knien.'} ]},
+      { unlock:{minWeek:11,stdWeek:13,gate:'none',reqSessions:14}, ex:[
+        {id:'quad_3_1',name:'Short Arc Quads mit Manschette',dose:'3 × 15',prio:false,type:'check',how:'2–3 kg.'},
+        {id:'quad_3_2',name:'Spanische Kniebeuge mit Band',dose:'3 × 12',prio:false,type:'check',how:'Band hinter den Knien an festem Punkt, zurücklehnen, beidbeinig beugen bis ~60°. Quadlastig, transplantatschonend.'},
+        {id:'quad_3_3',name:'Wandsitz',dose:'3 × 45 s',prio:false,type:'check',how:''},
+        {id:'quad_3_4',name:'Long Arc Quads mit leichtem Band',dose:'3 × 12',prio:false,type:'check',how:'Nur 90°→45°, nicht in die Endstreckung unter Widerstand.'} ]},
+      { unlock:{minWeek:12,stdWeek:16,gate:'physio',reqSessions:14}, ex:[
+        {id:'quad_4_1',name:'Step-down exzentrisch',dose:'3 × 8',prio:false,type:'check',how:'Niedrige Stufe, langsam ablassen.'},
+        {id:'quad_4_2',name:'Einbeinige Spanische Kniebeuge',dose:'3 × 10',prio:false,type:'check',how:''},
+        {id:'quad_4_3',name:'Split Squat Körpergewicht',dose:'3 × 10',prio:false,type:'check',how:''},
+        {id:'quad_4_4',name:'Erhaltung: SAQ',dose:'2 × 15',prio:false,type:'check',how:''} ]},
+    ]},
+    { id:'feet', icon:'🦶', name:'Füße & Sprunggelenk', crit:'Übung 5/7 Tage', levels:[
+      { unlock:{minWeek:0,stdWeek:0,gate:'none',reqSessions:0}, ex:[
+        {id:'feet_1_1',name:'Zehen spreizen',dose:'2 × 15',prio:false,type:'check',how:''},
+        {id:'feet_1_2',name:'Zehen-Yoga',dose:'2 × 10/Seite',prio:false,type:'check',how:'Großer Zeh hoch, andere unten — und umgekehrt.'},
+        {id:'feet_1_3',name:'Short Foot',dose:'3 × 20 s',prio:false,type:'check',how:'Fußgewölbe aufbauen, ohne die Zehen zu krallen.'},
+        {id:'feet_1_4',name:'Sprunggelenk-Kreise',dose:'2 × 10/Richtung',prio:false,type:'check',how:''},
+        {id:'feet_1_5',name:'Zehenstand beidbeinig',dose:'2 × 15',prio:false,type:'check',how:''} ]},
+      { unlock:{minWeek:6,stdWeek:8,gate:'none',reqSessions:10}, ex:[
+        {id:'feet_2_1',name:'Fußblock L1 (Aufwärmen)',dose:'verkürzt',prio:false,type:'check',how:''},
+        {id:'feet_2_2',name:'Wadenheben beidbeinig, langsam',dose:'3 × 15',prio:false,type:'check',how:'Tempo 3 s / 3 s.'},
+        {id:'feet_2_3',name:'Tibialis Raises',dose:'3 × 15',prio:false,type:'check',how:'Rücken an der Wand, Fußspitzen heben.'},
+        {id:'feet_2_4',name:'Knie-zur-Wand Mobility',dose:'3 × 10/Seite',prio:false,type:'check',how:'Seitenvergleich.'} ]},
+      { unlock:{minWeek:9,stdWeek:11,gate:'physio',reqSessions:12}, ex:[
+        {id:'feet_3_1',name:'Einbeinstand, fester Boden, Augen auf',dose:'3 × 45 s',prio:false,type:'check',how:''},
+        {id:'feet_3_2',name:'Zehenstand einbeinig, langsam',dose:'3 × 10',prio:false,type:'check',how:''},
+        {id:'feet_3_3',name:'Tibialis Raises einbeinig',dose:'3 × 12',prio:false,type:'check',how:''} ]},
+      { unlock:{minWeek:14,stdWeek:18,gate:'physio',reqSessions:14}, ex:[
+        {id:'feet_4_1',name:'Einbeinstand, Augen zu',dose:'3 × 30 s',prio:false,type:'check',how:''},
+        {id:'feet_4_2',name:'Einbeinstand auf weicher Unterlage',dose:'3 × 45 s',prio:false,type:'check',how:''},
+        {id:'feet_4_3',name:'Einbeinstand mit Ballwürfen',dose:'3 × 30 s',prio:false,type:'check',how:'Gegen die Wand.'} ]},
+    ]},
+    { id:'flexion', icon:'🔄', name:'Beugung', crit:'Übung 5/7 Tage, kein Symptom-Flag', levels:[
+      { unlock:{minWeek:0,stdWeek:0,gate:'none',reqSessions:0}, ex:[
+        {id:'flex_1_1',name:'Heel Slides',dose:'2 × 15',prio:false,type:'check',how:'Ferse Richtung Po, unten 3 s halten.'} ]},
+      { unlock:{minWeek:6,stdWeek:8,gate:'none',reqSessions:10}, ex:[
+        {id:'flex_2_1',name:'Heel Slides mit Handtuchzug',dose:'2 × 15',prio:false,type:'check',how:'Handtuch um den Fuß, sanft in den Endgrad ziehen.'},
+        {id:'flex_2_2',name:'Endgrad-Halten',dose:'3 × 30 s',prio:false,type:'check',how:'In der tiefsten angenehmen Beugung hängen lassen.'} ]},
+      { unlock:{minWeek:10,stdWeek:12,gate:'none',reqSessions:12}, ex:[
+        {id:'flex_3_1',name:'Wall Slides',dose:'3 × 15',prio:false,type:'check',how:'Rückenlage, Fuß an der Wand, Ferse nach unten gleiten lassen.'},
+        {id:'flex_3_2',name:'Fersensitz-Annäherung',dose:'3 × 30 s',prio:false,type:'check',how:'Vierfüßler auf dicker Matte, langsam Richtung Fersen. Nur so weit wie schmerzfrei.'} ]},
+      { unlock:{minWeek:14,stdWeek:16,gate:'none',reqSessions:14}, ex:[
+        {id:'flex_4_1',name:'Heel Slides (Erhaltung)',dose:'1 × 15 täglich',prio:false,type:'check',how:''},
+        {id:'flex_4_2',name:'Fersensitz',dose:'2×/Woche',prio:false,type:'check',how:''} ]},
+    ]},
+    { id:'hip', icon:'🍑', name:'Hüfte & Rumpf', crit:'Übung 4/7 Tage', levels:[
+      { unlock:{minWeek:0,stdWeek:0,gate:'none',reqSessions:0}, ex:[
+        {id:'hip_1_1',name:'Glute Bridge beidbeinig',dose:'2 × 15',prio:false,type:'check',how:''},
+        {id:'hip_1_2',name:'Clamshell',dose:'2 × 15/Seite',prio:false,type:'check',how:''},
+        {id:'hip_1_3',name:'Dead Bug',dose:'2 × 10/Seite',prio:false,type:'check',how:''} ]},
+      { unlock:{minWeek:6,stdWeek:8,gate:'none',reqSessions:10}, ex:[
+        {id:'hip_2_1',name:'Glute Bridge (Tempo 3-3-3)',dose:'3 × 12',prio:false,type:'check',how:''},
+        {id:'hip_2_2',name:'Hüftabduktion Seitlage (Band)',dose:'3 × 15/Seite',prio:false,type:'check',how:''},
+        {id:'hip_2_3',name:'Side Plank, Beine gestreckt',dose:'3 × 30 s',prio:false,type:'check',how:'Füße gestapelt, Knie berührt den Boden nie.'},
+        {id:'hip_2_4',name:'Bird Dog (dicke Matte)',dose:'3 × 10/Seite',prio:false,type:'check',how:''} ]},
+      { unlock:{minWeek:10,stdWeek:12,gate:'physio',reqSessions:12}, ex:[
+        {id:'hip_3_1',name:'Glute Bridge einbeinig',dose:'3 × 12/Seite',prio:false,type:'check',how:''},
+        {id:'hip_3_2',name:'Pallof Press mit Band (Stand)',dose:'3 × 12/Seite',prio:false,type:'check',how:''},
+        {id:'hip_3_3',name:'Side Plank mit Hüftheben',dose:'3 × 12/Seite',prio:false,type:'check',how:''} ]},
+      { unlock:{minWeek:14,stdWeek:18,gate:'physio',reqSessions:14}, ex:[
+        {id:'hip_4_1',name:'Hip Airplane',dose:'3 × 8/Seite',prio:false,type:'check',how:''},
+        {id:'hip_4_2',name:'Copenhagen Plank (Kniestütze)',dose:'3 × 20 s/Seite',prio:false,type:'check',how:''},
+        {id:'hip_4_3',name:'Einbeiniges Kreuzheben (ohne Gewicht)',dose:'3 × 10/Seite',prio:false,type:'check',how:''} ]},
+    ]},
+    { id:'gait', icon:'🚶', name:'Gangbild', crit:'Gang ≥ „leicht hinkend" (6/7 Tage)', levels:[
+      { unlock:{minWeek:0,stdWeek:0,gate:'none',reqSessions:0}, ex:[
+        {id:'gait_1_1',name:'Gangbild-Drill',dose:'2 × 3 Min',prio:false,type:'check',how:'Langsam gehen, bewusst: Ferse zuerst, Knie beim Abstoßen ganz durchstrecken, gleich lange Schritte.'},
+        {id:'gait_1_2',name:'Gewichtsverlagerung im Stand',dose:'3 × 45 s',prio:false,type:'check',how:'Gewicht langsam aufs rechte Bein und halten.'} ]},
+      { unlock:{minWeek:7,stdWeek:9,gate:'none',reqSessions:10}, ex:[
+        {id:'gait_2_1',name:'Gehen am Stück (ebener Boden)',dose:'15 Min',prio:false,type:'check',how:'Auf gleichmäßige Schrittlänge achten.'},
+        {id:'gait_2_2',name:'Treppe aufwärts, Wechselschritt',dose:'3 × 10 Stufen',prio:false,type:'check',how:'Kein Nachstellen.'},
+        {id:'gait_2_3',name:'Rückwärtsgehen',dose:'3 × 20 Schritte',prio:false,type:'check',how:'Trainiert Quad-Kontrolle, gelenkschonend.'} ]},
+      { unlock:{minWeek:10,stdWeek:12,gate:'physio',reqSessions:12}, ex:[
+        {id:'gait_3_1',name:'Treppe abwärts, Wechselschritt',dose:'3 × 10 Stufen',prio:false,type:'check',how:'Langsam, kontrolliert ablassen.'},
+        {id:'gait_3_2',name:'Zügiges Gehen',dose:'25 Min',prio:false,type:'check',how:''},
+        {id:'gait_3_3',name:'Step-down von niedriger Stufe',dose:'3 × 8',prio:false,type:'check',how:''} ]},
+      { unlock:{minWeek:20,stdWeek:22,gate:'arzt',reqSessions:14}, ex:[
+        {id:'gait_4_1',name:'Gehen-Traben im Wechsel',dose:'nach Arzt-Vorgabe',prio:false,type:'check',how:'Nur nach ärztlicher Freigabe und mit vorgegebenem Aufbau.'} ]},
+    ]},
+  ]
+};
+function defaultRehaTracks(){
+  const t={}; REHA_LIB.tracks.forEach(tr=>{ t[tr.id]={level:1,sessions:0,since:TODAY,demotedAt:null,unlockedBy:null}; });
+  return { _v:1, tracks:t, gates:{physio:false,arzt:false}, lastPromotion:null, history:[] };
 }
 const DEFAULT_PLAN = {
   Pull:[
@@ -634,58 +786,125 @@ function ringTile(value, label, frac, color){
     <circle class="fg" cx="35" cy="35" r="28" fill="none" stroke-width="7" stroke-dasharray="${C}" stroke-dashoffset="${off.toFixed(1)}" style="stroke:${color||'var(--accent-solid)'}"/></svg>
     <div class="rv">${value}</div><div class="rl">${label}</div></div>`;
 }
-/* ── Reha-Modul (Knie / VKB) ── */
-function toggleReha(idx){
-  S.reha[idx] = !S.reha[idx];
-  upsert(`reha_${TODAY}`, S.reha);
-  haptic(20); flashConfirm(); renderGesundheit();
+/* ── Reha-Tab (Knie / VKB) · Track-Level-System ── */
+function rehaToday(){
+  let t=S.reha_today;
+  if(!t||typeof t!=='object'||!t.items){ t={items:{},counters:{},difficulty:{},ext_rounds:0,log:{},flags:{},logged:false,ts:null}; }
+  t.items=t.items||{}; t.counters=t.counters||{}; t.difficulty=t.difficulty||{}; t.log=t.log||{}; t.flags=t.flags||{};
+  S.reha_today=t; return t;
 }
-function setRehaLog(field, val){
-  S.reha_log[field] = val;
-  upsert(`reha_log_${TODAY}`, S.reha_log);
-  flashConfirm(); renderGesundheit();
+function saveRehaToday(){ upsert(`reha_${TODAY}`, S.reha_today); }
+function currentLevelEx(track){
+  if(!S.reha_tracks||!S.reha_tracks.tracks) S.reha_tracks=defaultRehaTracks();
+  const st=S.reha_tracks.tracks[track.id]; const lvl=Math.min(4,Math.max(1,st?st.level:1));
+  return (track.levels[lvl-1]||track.levels[0]).ex;
 }
-function rehaBlockHtml(){
+function rehaToggle(id){ const t=rehaToday(); if(t.items[id]) delete t.items[id]; else t.items[id]=true; saveRehaToday(); haptic(20); flashConfirm(); renderReha(); }
+function rehaCount(id,d,target){ const t=rehaToday(); const cur=t.counters[id]||0; t.counters[id]=Math.max(0,Math.min(target,cur+d)); saveRehaToday(); haptic(15); renderReha(); }
+function rehaDiff(id,val){ const t=rehaToday(); t.difficulty[id]=(t.difficulty[id]===val?null:val); saveRehaToday(); renderReha(); }
+function rehaToggleHow(id){ const el=document.getElementById('how-'+id); if(el) el.style.display=(el.style.display==='block'?'none':'block'); }
+function rehaLog(field,val){ const t=rehaToday(); t.log[field]=val; saveRehaToday(); renderReha(); }
+function rehaFlag(f){ const t=rehaToday(); t.flags[f]=!t.flags[f]; saveRehaToday(); haptic(30); renderReha(); }
+function rehaSaveLog(){ const t=rehaToday(); t.logged=true; t.ts=new Date().toISOString(); saveRehaToday(); haptic([120,60,120]); flashConfirm(); renderReha(); }
+function rehaFmtT(s){ return `${Math.floor(s/60)}:${String(Math.max(0,s%60)).padStart(2,'0')}`; }
+let rehaTimer={id:null,int:null,rem:0};
+function rehaTimerToggle(id,secs){
+  if(rehaTimer.id===id){ clearInterval(rehaTimer.int); rehaTimer={id:null,int:null,rem:0}; renderReha(); return; }
+  clearInterval(rehaTimer.int);
+  rehaTimer={id,int:null,rem:secs};
+  rehaTimer.int=setInterval(()=>{
+    rehaTimer.rem--;
+    const el=document.getElementById('tmr-'+id); if(el) el.textContent=rehaFmtT(rehaTimer.rem);
+    if(rehaTimer.rem<=0){ clearInterval(rehaTimer.int); const tid=rehaTimer.id; rehaTimer={id:null,int:null,rem:0};
+      const t=rehaToday(); t.items[tid]=true; saveRehaToday(); haptic([200,100,200]); flashConfirm(); renderReha(); }
+  },1000);
+  renderReha();
+}
+function renderReha(){
+  const wrap=document.getElementById('pb-reha'); if(!wrap) return;
+  if(!S.reha_plan) S.reha_plan=REHA_LIB;
+  if(!S.reha_tracks||!S.reha_tracks.tracks) S.reha_tracks=defaultRehaTracks();
+  const t=rehaToday(); const log=t.log||{};
   const checkSvg='<svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>';
-  const day=rehaDay(), phase=rehaPhase(day);
-  const done=REHA_EXERCISES.filter((_,i)=>S.reha[i]).length;
-  const log=S.reha_log||{ext:'',flex:'',pain:0,swell:0};
-  let items='';
-  REHA_EXERCISES.forEach((tx,i)=>{
-    const on=!!S.reha[i];
-    items+=`<div class="chk${on?' done':''}" onclick="toggleReha(${i})"><span class="box">${checkSvg}</span><span class="ct">${tx}</span></div>`;
+  const wk=weeksPostOp()+1; // laufende Woche für Anzeige (Woche 1 = OP-Woche); Gate-Logik nutzt weeksPostOp() direkt
+  let total=0, done=0;
+  S.reha_plan.tracks.forEach(track=>{
+    currentLevelEx(track).forEach(ex=>{ total++;
+      if(ex.type==='counter'){ if((t.counters[ex.id]||0)>=ex.target) done++; }
+      else if(t.items[ex.id]) done++;
+    });
   });
-  // Buttons-Helfer
-  const pill=(active,onclick,label)=>`<button class="btn${active?' primary':''}" style="padding:8px 11px;font-size:12px;" onclick="${onclick}">${label}</button>`;
-  const flexBtns=[60,75,90,95,100,110,120].map(v=>pill(log.flex===v, `setRehaLog('flex',${v})`, v+'°')).join('');
-  const extBtns=[['voll','voll'],['fast','fast'],['Defizit','defizit']].map(([lbl,val])=>pill(log.ext===val, `setRehaLog('ext','${val}')`, lbl)).join('');
-  const swellBtns=[['keine',0],['leicht',1],['mittel',2],['stark',3]].map(([lbl,val])=>pill(log.swell===val, `setRehaLog('swell',${val})`, lbl)).join('');
-  let painBtns=''; for(let p=0;p<=10;p++){ painBtns+=pill(log.pain===p, `setRehaLog('pain',${p})`, p); }
-  return `
-    <div class="card" style="border-color:rgba(190,195,215,.22);">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;">
-        <div style="font-family:var(--disp);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-muted);font-weight:600;">🦵 Reha · ${done}/${REHA_EXERCISES.length}</div>
-      </div>
-      <div style="font-family:var(--disp);font-size:15px;font-weight:600;color:var(--accent-solid);margin-bottom:14px;">Tag ${day} nach OP — ${phase}</div>
-      ${items}
+  total++; if(t.logged) done++;
+  const pct=total?Math.round(done/total*100):0;
+  let banner='';
+  if(t.flags&&(t.flags.wade||t.flags.fieber)){
+    const parts=[]; if(t.flags.wade) parts.push('Wade warm/rot/hart'); if(t.flags.fieber) parts.push('Fieber');
+    banner=`<div class="reha-red">🩺 ${parts.join(' + ')} gemeldet — bitte heute ärztlich abklären lassen (Thrombose-/Infekt-Verdacht). Heute nur ruhige Streckung &amp; Ansteuerung, keine Belastung.</div>`;
+  }
+  let tracksHtml='';
+  S.reha_plan.tracks.forEach(track=>{
+    const st=S.reha_tracks.tracks[track.id]||{level:1};
+    let rows='';
+    currentLevelEx(track).forEach(ex=>{
+      const diff=t.difficulty[ex.id];
+      const diffChips=['leicht','passend','schwer'].map(d=>`<span class="rdiff${diff===d?' on '+d:''}" onclick="event.stopPropagation();rehaDiff('${ex.id}','${d}')">${d}</span>`).join('');
+      let control, doneCls;
+      if(ex.type==='counter'){
+        const c=t.counters[ex.id]||0; const full=c>=ex.target; doneCls=full?' done':'';
+        control=`<div class="rcount"><b onclick="event.stopPropagation();rehaCount('${ex.id}',-1,${ex.target})">−</b><span class="v${full?' full':''}">${c}/${ex.target}</span><b onclick="event.stopPropagation();rehaCount('${ex.id}',1,${ex.target})">+</b></div>`;
+      } else if(ex.type==='timer'){
+        const running=rehaTimer.id===ex.id; const on=!!t.items[ex.id]; doneCls=on?' done':'';
+        control=`<div class="rtimer"><button class="rtbtn${running?' run':''}" onclick="event.stopPropagation();rehaTimerToggle('${ex.id}',${ex.timer})">${running?('<span id="tmr-'+ex.id+'">'+rehaFmtT(rehaTimer.rem)+'</span>'):(on?'✓':'▶ '+Math.round(ex.timer/60))}</button></div>`;
+      } else {
+        const on=!!t.items[ex.id]; doneCls=on?' done':'';
+        control=`<span class="rbox${on?' on':''}" onclick="event.stopPropagation();rehaToggle('${ex.id}')">${on?checkSvg:''}</span>`;
+      }
+      rows+=`<div class="rex${doneCls}">
+        <div class="rex-main" onclick="rehaToggleHow('${ex.id}')">
+          <div class="rex-name">${ex.prio?'<i class="prio"></i>':''}${ex.name}</div>
+          <div class="rex-dose">${ex.dose}</div>
+          ${ex.how?`<div class="rex-how" id="how-${ex.id}">${ex.how}</div>`:''}
+          <div class="rdiffs">${diffChips}</div>
+        </div>${control}</div>`;
+    });
+    tracksHtml+=`<div class="card rtrack">
+      <div class="rtrack-h"><span class="ri">${track.icon}</span><span class="rn">${track.name}</span><span class="rlvl">Lv ${st.level}</span></div>
+      ${rows}</div>`;
+  });
+  const chip=(field,val,label,active)=>`<span class="rchip${active?' on':''}" onclick="rehaLog('${field}','${val}')">${label}</span>`;
+  const numChip=(field,val,active)=>`<span class="rchip${active?' on':''}" onclick="rehaLog('${field}',${val})">${val}</span>`;
+  wrap.innerHTML=`
+    <div class="card rhead">
+      <div class="rhead-top"><span>🦵 Reha</span><span class="rhead-wk">Woche ${wk} nach OP</span></div>
+      <div class="rbar"><i style="width:${pct}%"></i></div>
+      <div class="rhead-sub">${done}/${total} heute erledigt</div>
     </div>
-    <div class="card"><h3>Heutiger Status</h3>
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Beugung (°)</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">${flexBtns}</div>
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Streckung</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">${extBtns}</div>
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Schmerz (0–10)</div>
-      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px;">${painBtns}</div>
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Schwellung</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;">${swellBtns}</div>
-    </div>`;
+    ${banner}
+    ${tracksHtml}
+    <div class="card">
+      <h3>Knie-Check ${t.logged?'· ✓':''}</h3>
+      <div class="rlog-l">Quad-Pop im Seitenvergleich</div>
+      <div class="rchips">${chip('quad_pop','ja','ja',log.quad_pop==='ja')}${chip('quad_pop','schwach','schwach',log.quad_pop==='schwach')}${chip('quad_pop','nein','nein',log.quad_pop==='nein')}</div>
+      <div class="rlog-l">Streckung</div>
+      <div class="rchips">${chip('ext_trend','besser','besser',log.ext_trend==='besser')}${chip('ext_trend','gleich','gleich',log.ext_trend==='gleich')}${chip('ext_trend','schlechter','schlechter',log.ext_trend==='schlechter')}</div>
+      <div class="rlog-l">Gangbild</div>
+      <div class="rchips">${chip('gait','sauber','sauber',log.gait==='sauber')}${chip('gait','leicht','leicht hinkend',log.gait==='leicht')}${chip('gait','hinkend','hinkend',log.gait==='hinkend')}</div>
+      <div class="rlog-l">Schwellung</div>
+      <div class="rchips">${[0,1,2,3].map(v=>numChip('swelling',v,log.swelling===v)).join('')}</div>
+      <div class="rlog-l">Schmerz (0–10)</div>
+      <div class="rchips">${[0,1,2,3,4,5,6,7,8,9,10].map(v=>numChip('pain',v,log.pain===v)).join('')}</div>
+      <div class="rlog-l">Warnzeichen</div>
+      <div class="rchips"><span class="rchip flag${t.flags&&t.flags.wade?' on':''}" onclick="rehaFlag('wade')">Wade warm/rot/hart</span><span class="rchip flag${t.flags&&t.flags.fieber?' on':''}" onclick="rehaFlag('fieber')">Fieber</span></div>
+      <textarea class="note" style="min-height:60px;margin-top:14px;" placeholder="Notiz zum Knie…" onchange="rehaLog('note',this.value)">${(log.note||'').replace(/</g,'&lt;')}</textarea>
+      <button class="btn primary" style="width:100%;margin-top:12px;" onclick="rehaSaveLog()">${t.logged?'Knie-Check aktualisieren ✓':'Knie-Check eintragen'}</button>
+    </div>
+    <div class="muted-line" style="font-size:11px;padding:6px 0 4px;">XP · Ränge · adaptive Freischaltung folgen in den nächsten Phasen.</div>`;
 }
 async function renderGesundheit(){
   const wrap=document.getElementById('pb-gesundheit');
-  const reha=rehaBlockHtml();
   const c=getCfg();
-  if(!c.url||!c.key){ wrap.innerHTML=reha+'<div class="muted-line">Health-Daten: Supabase nicht verbunden (Settings).</div>'; return; }
-  wrap.innerHTML=reha+'<div class="muted-line">Lädt Gesundheitsdaten…</div>';
+  if(!c.url||!c.key){ wrap.innerHTML='<div class="muted-line">Health-Daten: Supabase nicht verbunden (Settings).</div>'; return; }
+  wrap.innerHTML='<div class="muted-line">Lädt Gesundheitsdaten…</div>';
   try{
     const today=new Date().toISOString().split('T')[0];
     const res=await fetch(`${c.url}/rest/v1/health_data?select=*&order=date.desc&limit=7`, { headers:{ 'apikey':c.key,'Authorization':`Bearer ${c.key}` } });
@@ -705,7 +924,7 @@ async function renderGesundheit(){
     const scoreCircC=2*Math.PI*54;
     const scoreOff = r.score==null?scoreCircC:scoreCircC-(r.score/100)*scoreCircC;
 
-    wrap.innerHTML = reha + `
+    wrap.innerHTML = `
       <div class="card" style="display:flex;align-items:center;gap:18px;">
         <div style="position:relative;width:128px;height:128px;flex:none;">
           <svg width="128" height="128" style="transform:rotate(-90deg);">
@@ -734,7 +953,7 @@ async function renderGesundheit(){
         <div style="position:relative;height:130px;"><canvas id="hr-chart"></canvas><div id="hr-chart-empty" style="display:none;text-align:center;color:var(--text-muted);font-size:13px;padding-top:48px;">Keine Puls-Timeline heute</div></div>
       </div>`;
     loadHRChart(today, c);
-  }catch(e){ wrap.innerHTML=reha+'<div class="muted-line">Health-Daten: Fehler beim Laden.</div>'; console.error(e); }
+  }catch(e){ wrap.innerHTML='<div class="muted-line">Health-Daten: Fehler beim Laden.</div>'; console.error(e); }
 }
 function renderSleepPhases(d){
   if(!d||!d.sleep_minutes) return '';
@@ -1091,7 +1310,7 @@ function renderSettings(){
 }
 
 const PANEL_RENDER = {
-  gesundheit: renderGesundheit, morgen: renderMorgen, workout: renderWorkout,
+  gesundheit: renderGesundheit, morgen: renderMorgen, reha: renderReha, workout: renderWorkout,
   plan: renderPlan, tracking: renderTracking, abend: renderAbend, settings: renderSettings,
 };
 
@@ -1197,18 +1416,22 @@ async function init(){
 
   const c=getCfg();
   if(c.url && c.key){
-    const [routine,woLast,woCurr,woSess,h75,water,post,mood,notes,evening,tracking,allTodos,woPlan,woRecords,suppState,reha,rehaLog] = await Promise.all([
+    const [routine,woLast,woCurr,woSess,h75,water,post,mood,notes,evening,tracking,allTodos,woPlan,woRecords,suppState,rehaPlan,rehaTracks,rehaXp,rehaTodayData] = await Promise.all([
       dbRead(`r_${TODAY}`), dbRead('wo_last'), dbRead('wo_current'), dbRead(`wo_session_${TODAY}`),
       dbRead('h75'), dbRead(`water_${TODAY}`), dbRead(`post_${TODAY}`), dbRead(`mood_${TODAY}`),
       dbRead(`journal_${TODAY}`), dbRead(`evening_${TODAY}`), dbRead(`tracking_${TODAY}`),
       dbRead('all_todos'), dbRead('wo_plan'), dbRead('wo_records'), dbRead('supp_state'),
-      dbRead(`reha_${TODAY}`), dbRead(`reha_log_${TODAY}`),
+      dbRead('reha_plan'), dbRead('reha_tracks'), dbRead('reha_xp'), dbRead(`reha_${TODAY}`),
     ]);
     S.routine=routine||{}; S.wo_last=woLast||'Pull'; S.wo_current=woCurr||'Push'; S.wo_session=woSess||{};
     S.h75=h75||{start:null,days:{}}; S.water=water||0; S.post=post||false;
     S.mood=mood||{energy:5,mood:5}; S.notes=notes||''; S.evening=evening||{}; S.tracking=tracking||{};
     S.all_todos=allTodos||[];
-    S.reha=reha||{}; S.reha_log=rehaLog||{ ext:'', flex:'', pain:0, swell:0 };
+    // Reha v3: Bibliothek + Tracks + XP Supabase-backed (seed beim ersten Start → durch Cowork editierbar)
+    S.reha_plan = (rehaPlan && rehaPlan.tracks) ? rehaPlan : REHA_LIB; if(!rehaPlan||!rehaPlan.tracks) upsert('reha_plan', REHA_LIB);
+    S.reha_tracks = (rehaTracks && rehaTracks.tracks) ? rehaTracks : defaultRehaTracks(); if(!rehaTracks||!rehaTracks.tracks) upsert('reha_tracks', S.reha_tracks);
+    S.reha_xp = rehaXp || {xp:0,streak:0,lastDay:null,badges:[]}; if(!rehaXp) upsert('reha_xp', S.reha_xp);
+    S.reha_today = rehaTodayData || {};
     WP=woPlan||null; S.wo_records=woRecords||{};
     if(!woPlan) upsert('wo_plan', DEFAULT_PLAN);
     flushPendingSync();
