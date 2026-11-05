@@ -1,4 +1,4 @@
-const CACHE = 'samuel-v3';
+const CACHE = 'samuel-v4';
 const ASSETS = ['/samuel-dashboard/', '/samuel-dashboard/index.html', '/samuel-dashboard/manifest.json', '/samuel-dashboard/sw.js', '/samuel-dashboard/icon.svg'];
 
 self.addEventListener('install', e => {

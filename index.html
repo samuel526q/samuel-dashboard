@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-<title>Samuel · Jarvis</title>
+<title>Samuel · Heute</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -367,6 +367,14 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
 .tn-chip:active{transform:scale(.9);color:var(--accent-solid);border-color:var(--accent);}
 .tn-chip .tn-e{font-size:16px;line-height:1;flex:none;}
 .tn-chip .tn-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* ===== HEUTE TAB ===== */
+.h3in{flex:1;min-width:0;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.08);color:var(--text);font-family:var(--body);font-size:15.5px;padding:6px 2px;}
+.h3in:focus{outline:none;border-bottom-color:var(--accent-solid);}
+.h3in::placeholder{color:rgba(255,255,255,.25);}
+.chk.done .h3in{color:var(--text-muted);text-decoration:line-through;opacity:.6;}
+.hbar{height:8px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden;margin:2px 0 12px;}
+.hbar i{display:block;height:100%;background:var(--accent-solid);border-radius:6px;transition:width .4s;}
+.hbanner{border:1px solid;border-radius:16px;padding:13px 15px;font-size:13.5px;line-height:1.5;margin-bottom:14px;}
 </style>
 </head>
 <body>
@@ -388,11 +396,12 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
       <div class="g-main" id="jw-greetline">…</div>
     </div>
   </div>
-  <div class="jw-hint"><span>Tipp</span> sprechen · <span>Doppeltipp</span> chatten · <span>Halten</span> navigieren</div>
+  <div class="jw-hint"><span>Tipp</span> Heute · <span>Halten</span> navigieren</div>
 
   <!-- ============ RADIAL NAV ============ -->
   <div id="jarvis-radial">
     <div class="scrim"></div>
+    <div class="jw-taborb" data-tab="heute"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg><span class="lbl">Heute</span></div>
     <div class="jw-taborb" data-tab="gesundheit"><svg viewBox="0 0 24 24"><path d="M3 12h4l2 5 3-10 2 5h4"/></svg><span class="lbl">Gesundheit</span></div>
     <div class="jw-taborb" data-tab="morgen"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="4"/><path d="M12 4v3M5 8l1.5 1.5M19 8l-1.5 1.5M3 18h18M7 18a5 5 0 0 1 10 0"/></svg><span class="lbl">Morgen</span></div>
     <div class="jw-taborb" data-tab="reha"><svg viewBox="0 0 24 24"><path d="M9 3v6"/><circle cx="9" cy="11" r="1.7"/><path d="M9 13l4 3 3 5"/></svg><span class="lbl">Reha</span></div>
@@ -404,6 +413,14 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
   </div>
 
   <!-- ============ TAB PANELS ============ -->
+  <div class="jw-panel" id="tab-heute">
+    <div class="p-fog"><i></i><i></i></div>
+    <div class="p-head"><div class="p-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg></div>
+      <div><h2>Heute</h2><div class="p-sub" id="heute-sub">Roter Faden</div></div></div>
+    <div class="p-body"><div id="pb-heute"><div class="muted-line">Lädt…</div></div></div>
+    <div class="jw-back" data-back><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></div>
+  </div>
+
   <div class="jw-panel" id="tab-gesundheit">
     <div class="p-fog"><i></i><i></i></div>
     <div class="p-head"><div class="p-ic"><svg viewBox="0 0 24 24"><path d="M3 12h4l2 5 3-10 2 5h4"/></svg></div>
@@ -468,33 +485,6 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
     <div class="jw-back" data-back><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></div>
   </div>
 
-  <!-- ============ DEEP CHAT PANEL ============ -->
-  <div id="jarvis-panel" class="text-mode">
-    <div class="p-fog"><i></i><i></i></div>
-    <div class="chat-top">
-      <div class="chat-close" onclick="jarvisCloseChat()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
-      <div class="chat-title">Jarvis<small id="jarvis-status-sub">online</small></div>
-      <div id="jarvis-mode-toggle">
-        <div class="knob"></div>
-        <div class="seg voice" data-mode="voice">Voice</div>
-        <div class="seg text" data-mode="text">Text</div>
-      </div>
-    </div>
-    <div class="voice-view">
-      <div class="live-badge" id="jarvis-live-badge"><i></i><span id="jarvis-live-badge-txt">Voice — tippe das Mikro</span></div>
-      <div class="mini-orb"></div>
-      <div class="viz"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
-      <div class="voice-transcript" id="jarvis-voice-transcript">Drück <b>Live</b> für ein freies Gespräch — oder das Mikro für Push-to-Talk.</div>
-    </div>
-    <div id="jarvis-msgs"></div>
-    <div class="chat-input">
-      <button id="jarvis-mic-btn" onclick="jarvisMicToggle()" title="Push-to-Talk"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg></button>
-      <input id="jarvis-text" type="text" placeholder="Schreib Jarvis…" onkeydown="if(event.key==='Enter')jarvisSend()">
-      <button id="jarvis-live-btn" onclick="jarvisToggleLive()" title="Live"><svg viewBox="0 0 24 24"><path d="M2 12h3M19 12h3M12 2v3M12 19v3"/><circle cx="12" cy="12" r="4"/></svg></button>
-      <button class="chat-send" onclick="jarvisSend()"><svg viewBox="0 0 24 24"><path d="M4 12l16-7-7 16-2-7z"/></svg></button>
-    </div>
-  </div>
-
   <!-- SET MODAL (Workout) -->
   <div id="set-modal">
     <div class="sm-sheet">
@@ -542,21 +532,18 @@ let S = {
   routine:{}, wo_last:'Upper B', wo_current:'Lower A', wo_session:{},
   h75:{start:null,days:{}}, water:0, post:false,
   mood:{energy:5,mood:5}, notes:'', evening:{}, tracking:{}, all_todos:[],
+  heute:{bad:false,mini:{t:'',done:false},body:{}}, top3:[], top3_tom:[], sprint:null, wake:'09:00', yNull:false,
   reha_today:{}, reha_tracks:null, reha_plan:null, reha_xp:{xp:0,streak:0,lastDay:null,badges:[]},
 };
 let WP = null;
 function getPlan(){ return WP || DEFAULT_PLAN; }
 
-const ROUTINE = [
-  {em:'🌅', tx:'Aufstehen',             ht:'Ziel: 6–7 Uhr',    type:'check'},
-  {em:'☀️', tx:'Licht + 500ml Wasser', ht:'5 min',             type:'check'},
-  {em:'💊', tx:'Supplements + Snack',   ht:'Banane / Toast',    type:'check'},
-  {em:'🏋️', tx:'Gym — Workout',         ht:'45–60 min',         type:'check'},
-  {em:'🚿', tx:'Duschen + Frühstück',   ht:'nach Gym',          type:'check'},
-  {em:'🧠', tx:'Deep Work Block 1',     ht:'90 min',            type:'timer', duration:90},
-  {em:'☕', tx:'Pause',                  ht:'15 min',            type:'timer', duration:15},
-  {em:'🧠', tx:'Deep Work Block 2',     ht:'90 min',            type:'timer', duration:90},
-  {em:'🦵', tx:'Knie-Streckung',        ht:'10–15 Min · Reha',  type:'check'},
+const ROUTINE = [   // Roter Faden (03.11.2026): kurze Morgenroutine, die erste Stunde entscheidet
+  {em:'⏰', tx:'Aufstehen zur festen Zeit',   ht:'jeden Tag gleich',     type:'check'},
+  {em:'📵', tx:'Kein Handy & keine Konsole',  ht:'bis Block 1 durch',    type:'check'},
+  {em:'🚿', tx:'Wasser · Duschen · Anziehen', ht:'Körper an',            type:'check'},
+  {em:'☀️', tx:'„Guten Morgen“ an Claude',    ht:'3 Punkte holen',       type:'check'},
+  {em:'🎙️', tx:'45 Min Hauptprojekt',         ht:'vor allem anderen',    type:'timer', duration:45},
 ];
 // Reha-Modul (Knie / VKB) — OP 16.06.2026 · Track-/Level-System (siehe Blueprint)
 const OP_DATE = new Date(2026,5,16);
@@ -1219,7 +1206,7 @@ async function loadHRChart(date, c){
 function toggleRoutine(idx){
   S.routine[idx]=!S.routine[idx];
   upsert(`r_${TODAY}`, S.routine);
-  haptic(20); flashConfirm(); renderMorgen();
+  haptic(20); flashConfirm(); renderMorgen(); renderHeute();
 }
 function renderMorgen(){
   const wrap=document.getElementById('pb-morgen'); if(!wrap) return;
@@ -1561,6 +1548,110 @@ function renderAbend(){
       <textarea class="note" id="journal-input" placeholder="Wofür bist du heute dankbar? Was lief gut?" oninput="abendJournal(this.value)">${(S.notes||'').replace(/</g,'&lt;')}</textarea>
     </div>`;
 }
+/* ───────── PANEL 0 · HEUTE (Roter Faden, Stand 03.11.2026) ─────────
+   Supabase-Keys: heute_<tag> (Schlechte-Tage-Modus), top3_<tag> (max. 3 Punkte), sprint (Hauptprojekt), wake_time */
+const SPRINT_DEFAULT={title:'YouTube mit eigener Stimme', ms:[
+  {id:'m1',d:'2026-11-06',t:'Richtung entscheiden (Reaction / Essay / Hybrid)'},
+  {id:'m2',d:'2026-11-22',t:'Video 1 online — egal wie gut'},
+  {id:'m3',d:'2026-12-06',t:'Video 2 online'},
+  {id:'m4',d:'2026-12-20',t:'Video 3 online'},
+  {id:'m5',d:'2026-12-31',t:'Review: weiter, umbauen oder Plan B?'}], done:{}};
+const BODY_OPTS=['🚶 10 Min raus','🚿 Duschen','🪟 Fenster auf + Wasser'];
+function dayShift(n){ const d=new Date(TODAY+'T12:00:00'); d.setDate(d.getDate()+n); return fmtDate(d); }
+const TOMORROW=dayShift(1), YESTERDAY=dayShift(-1);
+function norm3(a){ const r=Array.isArray(a)?a.slice(0,3):[]; while(r.length<3) r.push({t:'',done:false}); return r.map(x=>({t:(x&&x.t)||'',done:!!(x&&x.done)})); }
+function hEsc(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+let top3Timer=null, miniTimer=null;
+function top3Set(i,v,tom){ const k=tom?'top3_tom':'top3'; S[k]=norm3(S[k]); S[k][i].t=v; clearTimeout(top3Timer); top3Timer=setTimeout(()=>upsert(tom?`top3_${TOMORROW}`:`top3_${TODAY}`, S[k]),600); }
+function top3Toggle(i){ S.top3=norm3(S.top3); if(!S.top3[i].t.trim()) return; S.top3[i].done=!S.top3[i].done; upsert(`top3_${TODAY}`, S.top3); haptic(20); if(S.top3[i].done) flashConfirm(); renderHeute(); }
+function heuteSave(){ upsert(`heute_${TODAY}`, S.heute); }
+function heuteToggleBad(){ S.heute.bad=!S.heute.bad; heuteSave(); haptic(30); renderHeute(); }
+function heuteMini(v){ S.heute.mini=S.heute.mini||{t:'',done:false}; S.heute.mini.t=v; clearTimeout(miniTimer); miniTimer=setTimeout(heuteSave,600); }
+function heuteMiniDone(){ S.heute.mini=S.heute.mini||{t:'',done:false}; S.heute.mini.done=!S.heute.mini.done; heuteSave(); haptic(20); if(S.heute.mini.done) flashConfirm(); renderHeute(); }
+function heuteBody(i){ S.heute.body=S.heute.body||{}; S.heute.body[i]=!S.heute.body[i]; heuteSave(); haptic(20); if(S.heute.body[i]) flashConfirm(); renderHeute(); }
+function sprintToggle(id){ S.sprint.done=S.sprint.done||{}; S.sprint.done[id]=!S.sprint.done[id]; upsert('sprint', S.sprint); haptic(25); if(S.sprint.done[id]) flashConfirm(); renderHeute(); }
+function setWake(v){ if(!v) return; S.wake=v; upsert('wake_time', v); renderSettings(); renderHeute(); }
+function wasNullDay(h,t3,r){   // nur wenn die App gestern benutzt wurde und nichts erledigt ist
+  if(!h && !t3) return false;
+  const any=o=>!!o && Object.values(o).some(Boolean);
+  if(any(r)) return false; if(norm3(t3).some(x=>x.done)) return false;
+  if(h && ((h.mini&&h.mini.done) || any(h.body))) return false;
+  return true;
+}
+let hbRemaining=45*60, hbRunning=false, hbInterval=null;
+function hbToggle(){
+  if(hbRunning){ hbRunning=false; clearInterval(hbInterval); }
+  else { hbRunning=true; hbInterval=setInterval(()=>{
+    if(hbRemaining<=0){ clearInterval(hbInterval); hbRunning=false; hbRemaining=45*60; haptic([200,100,200]); flashConfirm();
+      const ti=ROUTINE.findIndex(r=>r.type==='timer'); if(ti>=0 && !S.routine[ti]) toggleRoutine(ti); else renderHeute(); return; }
+    hbRemaining--; const el=document.getElementById('hb-display'); if(el) el.textContent=dwFmt(hbRemaining);
+  },1000); }
+  const b=document.getElementById('hb-toggle'); if(b) b.textContent=hbRunning?'Pause':'Start';
+}
+function hbReset(){ hbRunning=false; clearInterval(hbInterval); hbRemaining=45*60; renderHeute(); }
+function renderHeute(){
+  const wrap=document.getElementById('pb-heute'); if(!wrap) return;
+  const ck='<svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>';
+  const H=S.heute||(S.heute={bad:false,mini:{t:'',done:false},body:{}});
+  const sub=document.getElementById('heute-sub');
+  if(sub) sub.textContent=new Date(TODAY+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit'});
+  const badBtn=`<button class="btn${H.bad?' primary':''}" style="width:100%;margin-bottom:96px;" onclick="heuteToggleBad()">${H.bad?'☀️ Zurück zur normalen Ansicht':'🌧️ Schlechter Tag'}</button>`;
+  const yellow='border-color:rgba(250,204,21,.35);background:rgba(250,204,21,.07);';
+
+  if(H.bad){
+    const mini=H.mini||{t:'',done:false};
+    const bodyRows=BODY_OPTS.map((b,i)=>`<div class="chk${H.body&&H.body[i]?' done':''}" onclick="heuteBody(${i})"><span class="box">${ck}</span><span class="ct">${b}</span></div>`).join('');
+    wrap.innerHTML=`
+      <div class="hbanner" style="${yellow}"><b>Okay. Heute zählt nur das hier.</b><br>Regel: nie zweimal hintereinander ein Null-Tag. Der Rest des Tages ist frei, ohne schlechtes Gewissen.</div>
+      <div class="card"><h3>1 Mini-Aufgabe · max. 10 Min</h3>
+        <div class="chk${mini.done?' done':''}"><span class="box" onclick="heuteMiniDone()">${ck}</span><input class="h3in" placeholder="z. B. eine Mail beantworten" value="${hEsc(mini.t)}" oninput="heuteMini(this.value)"></div></div>
+      <div class="card"><h3>1 Körper-Ding</h3>${bodyRows}</div>
+      <div class="card"><h3>Wenn's dunkel wird</h3>
+        <div style="font-size:13.5px;color:var(--text-muted);line-height:1.45;margin-bottom:12px;">Krisendienst Bayern: rund um die Uhr, kostenlos, auch einfach zum Reden.</div>
+        <a class="btn" href="tel:08006553000" style="display:block;text-align:center;text-decoration:none;">📞 0800 655 3000</a></div>
+      ${badBtn}`;
+    return;
+  }
+
+  const t3=S.top3=norm3(S.top3), tom=S.top3_tom=norm3(S.top3_tom);
+  const t3done=t3.filter(x=>x.done && x.t.trim()).length;
+  const t3rows=t3.map((x,i)=>`<div class="chk${x.done?' done':''}"><span class="box" onclick="top3Toggle(${i})">${ck}</span><input class="h3in" placeholder="Punkt ${i+1}" value="${hEsc(x.t)}" oninput="top3Set(${i},this.value)"></div>`).join('');
+  const rdone=ROUTINE.filter((_,i)=>S.routine[i]).length;
+  const rrows=ROUTINE.map((it,i)=>{
+    const on=!!S.routine[i]; const meta=i===0?`Ziel ${S.wake}`:it.ht;
+    let row=`<div class="chk${on?' done':''}" onclick="toggleRoutine(${i})"><span class="box">${ck}</span><span class="ct">${it.em} ${it.tx}</span><span class="meta">${meta}</span></div>`;
+    if(it.type==='timer') row+=`<div style="display:flex;align-items:center;gap:10px;padding:6px 0 12px 38px;"><span id="hb-display" style="font-family:var(--disp);font-size:22px;font-variant-numeric:tabular-nums;">${dwFmt(hbRemaining)}</span><button class="btn primary" id="hb-toggle" style="padding:8px 16px;font-size:13px;" onclick="hbToggle()">${hbRunning?'Pause':'Start'}</button><button class="btn" style="padding:8px 14px;font-size:13px;" onclick="hbReset()">Reset</button></div>`;
+    return row; }).join('');
+
+  const sp=S.sprint||SPRINT_DEFAULT, sd=sp.done||{};
+  const msDone=sp.ms.filter(m=>sd[m.id]).length, next=sp.ms.find(m=>!sd[m.id]);
+  const daysTo=d=>Math.round((new Date(d+'T12:00:00')-new Date(TODAY+'T12:00:00'))/86400000);
+  let nextLine='🏁 Sprint geschafft. Zeit fürs Review.';
+  if(next){ const n=daysTo(next.d);
+    const when = n>1?`noch ${n} Tage` : n===1?'morgen' : n===0?'<b style="color:var(--accent-solid)">heute</b>' : `<span style="color:#fca5a5">${-n} Tage drüber</span>`;
+    nextLine=`<b>Als Nächstes:</b> ${next.t} · ${when}`; }
+  const msRows=sp.ms.map(m=>`<div class="chk${sd[m.id]?' done':''}" onclick="sprintToggle('${m.id}')"><span class="box">${ck}</span><span class="ct">${m.t}</span><span class="meta">${m.d.slice(8,10)}.${m.d.slice(5,7)}.</span></div>`).join('');
+
+  const tomRows=tom.map((x,i)=>`<div class="chk"><span class="box" style="opacity:.35"></span><input class="h3in" placeholder="Morgen ${i+1}" value="${hEsc(x.t)}" oninput="top3Set(${i},this.value,true)"></div>`).join('');
+  const evening=new Date().getHours()>=18;
+  const eveCard=`<div class="card"${evening?' style="border-color:rgba(167,139,250,.45);"':''}><h3>🌙 Abends · 3 Punkte für morgen</h3>${tomRows}
+      <div style="font-size:12.5px;color:var(--text-muted);margin-top:10px;">Aufstehen morgen: <b style="color:var(--text)">${S.wake}</b> · ändern in Settings</div></div>`;
+
+  wrap.innerHTML=`
+    ${S.yNull?`<div class="hbanner" style="${yellow}">Gestern war ein Null-Tag. Heute reicht <b>ein</b> erledigter Punkt. Nie zweimal null.</div>`:''}
+    ${evening?eveCard:''}
+    <div class="card"><h3>Heute · ${t3done}/3</h3>${t3rows}
+      <div style="font-size:12px;color:var(--text-muted);margin-top:10px;">Max. 3. Alles andere kommt in den Plan-Tab.</div></div>
+    <div class="card"><h3>Morgenroutine · ${rdone}/${ROUTINE.length}</h3>${rrows}</div>
+    <div class="card"><h3>🎙️ Hauptprojekt · ${hEsc(sp.title)}</h3>
+      <div class="hbar"><i style="width:${Math.round(msDone/sp.ms.length*100)}%"></i></div>
+      <div style="font-size:14px;margin-bottom:10px;">${nextLine}</div>${msRows}
+      <div style="font-size:12px;color:var(--text-muted);margin-top:10px;">Gezählt wird, was online ist, nicht die Views.</div></div>
+    <div class="hbanner" style="border-color:var(--card-border);background:rgba(255,255,255,.03);">🎮 <b>Erst der Block, dann das Spiel.</b> Zocken ist Belohnung, keine Flucht.</div>
+    ${evening?'':eveCard}
+    ${badBtn}`;
+}
+
 /* ───────── PANEL 7 · SETTINGS ───────── */
 function saveSettings(){
   const url=document.getElementById('sb-url').value.trim().replace(/\/$/,'');
@@ -1570,12 +1661,9 @@ function saveSettings(){
   const st=document.getElementById('settings-status'); if(st){ st.textContent='Gespeichert — lädt neu…'; }
   setTimeout(()=>location.reload(), 600);
 }
-function toggleVoice(){ jarvisVoiceOn=!jarvisVoiceOn; localStorage.setItem('jarvis_voice', jarvisVoiceOn?'1':'0'); renderSettings(); }
 function renderSettings(){
   const wrap=document.getElementById('pb-settings'); if(!wrap) return;
   const c=getCfg();
-  const voiceOn = localStorage.getItem('jarvis_voice')!=='0';
-  jarvisVoiceOn=voiceOn;
   const rt=S.reha_tracks||defaultRehaTracks(); const gates=rt.gates||{physio:false,arzt:false};
   const trackRows=(S.reha_plan||REHA_LIB).tracks.map(tr=>{ const st=rt.tracks[tr.id]||{level:1}; return `<div class="habit-toggle"><span class="ht-name">${tr.icon} ${tr.name} · Lv ${st.level}</span><button class="btn" style="padding:6px 12px;font-size:12px;" ${st.level<=1?'disabled':''} onclick="rehaManualDemote('${tr.id}')">Level −</button></div>`; }).join('');
   const histRows=((rt.history||[]).slice(-6).reverse().map(h=>{ const nm=((S.reha_plan||REHA_LIB).tracks.find(x=>x.id===h.track)||{}).name||h.track; const r=({promotion:'Aufstieg',demotion:'Rückstufung',manuell:'manuell'})[h.reason]||h.reason; return `<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);padding:5px 0;"><span>${(h.date||'').slice(5)} · ${nm}</span><span>${h.from}→${h.to} · ${r}</span></div>`; }).join(''))||'<div class="muted-line" style="padding:4px 0;">Noch keine Level-Änderungen.</div>';
@@ -1586,9 +1674,9 @@ function renderSettings(){
       <button class="btn primary" style="width:100%" onclick="saveSettings()">Verbinden & neu laden</button>
       <div id="settings-status" style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:10px;">${c.url&&c.key?'✓ Verbunden':'Nicht verbunden'}</div>
     </div>
-    <div class="card"><h3>Jarvis</h3>
-      <div class="habit-toggle"><span class="ht-name">Antworten vorlesen</span><span class="tog${voiceOn?' on':''}" onclick="toggleVoice()"></span></div>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:8px;line-height:1.4;">Stimme „ash" — gleich im Text- und Live-Modus. Live-Gespräch über den 🎧-Button im Chat.</div>
+    <div class="card"><h3>Heute</h3>
+      <div class="field"><label>Aufstehzeit (Ziel)</label><input type="time" id="wake-in" value="${S.wake||'09:00'}" onchange="setWake(this.value)"></div>
+      <div style="font-size:12px;color:var(--text-muted);line-height:1.4;">Sprint, Routine und Schlechte-Tage-Modus leben im Heute-Tab. Daten liegen in Supabase (Keys: sprint, top3_…, heute_…, wake_time).</div>
     </div>
     <div class="card"><h3>Reha-Freigaben</h3>
       <div class="habit-toggle"><span class="ht-name">🔓 Physio-Freigabe erteilt</span><span class="tog${gates.physio?' on':''}" onclick="rehaSetGate('physio',${!gates.physio})"></span></div>
@@ -1603,7 +1691,7 @@ function renderSettings(){
 }
 
 const PANEL_RENDER = {
-  gesundheit: renderGesundheit, morgen: renderMorgen, reha: renderReha, workout: renderWorkout,
+  heute: renderHeute, gesundheit: renderGesundheit, morgen: renderMorgen, reha: renderReha, workout: renderWorkout,
   plan: renderPlan, tracking: renderTracking, abend: renderAbend, settings: renderSettings,
 };
 
@@ -1615,7 +1703,7 @@ function setOrb(stateName){ const orb=document.getElementById('jarvis-orb'); orb
 function clearHot(orbs){ orbs.forEach(o=>o.classList.remove('hot')); }
 
 const TAB_ORDER=[
-  {id:'gesundheit',e:'❤️',n:'Gesundheit'},{id:'morgen',e:'☀️',n:'Morgen'},{id:'reha',e:'🦵',n:'Reha'},
+  {id:'heute',e:'🎯',n:'Heute'},{id:'gesundheit',e:'❤️',n:'Gesundheit'},{id:'morgen',e:'☀️',n:'Morgen'},{id:'reha',e:'🦵',n:'Reha'},
   {id:'workout',e:'🏋️',n:'Workout'},{id:'plan',e:'📋',n:'Plan'},{id:'tracking',e:'💧',n:'Tracking'},
   {id:'abend',e:'🌙',n:'Abend'},{id:'settings',e:'⚙️',n:'Settings'},
 ];
@@ -1695,8 +1783,7 @@ function wireGestures(){
     }
     if(downXY){
       downXY=null;
-      if(tapTimer){ clearTimeout(tapTimer); tapTimer=null; jarvisOpenChat(); }
-      else { tapTimer=setTimeout(()=>{ tapTimer=null; jarvisTapVoice(); }, DBL_MS); }
+      openTab('heute');   // Tipp auf den Orb = Heute
     }
   };
   window.addEventListener('pointerup', upHandler);
@@ -1720,12 +1807,12 @@ function computeGreeting(){
   const h=new Date().getHours();
   const clk=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
   let daypart, line;
-  if(h<5){ daypart='Nacht'; line='Noch wach? Ich bin hier.'; }
-  else if(h<11){ daypart='Guten Morgen'; line='Wie hast du geschlafen? Lass uns den Tag starten.'; }
-  else if(h<14){ daypart='Mittag'; line='Bleib scharf — Deep-Work-Zeit.'; }
-  else if(h<18){ daypart='Nachmittag'; line='Noch was offen? Wir gehen den Tag durch.'; }
-  else if(h<22){ daypart='Guten Abend'; line='Wie war dein Tag? Lass uns kurz reflektieren.'; }
-  else { daypart='Späte Stunde'; line='Zeit runterzufahren.'; }
+  if(h<5){ daypart='Nacht'; line='Ab ins Bett. Morgen zählt die erste Stunde.'; }
+  else if(h<11){ daypart='Guten Morgen'; line='Körper an, dann 45 Min Hauptprojekt.'; }
+  else if(h<14){ daypart='Mittag'; line='Schon ein Punkt von heute erledigt?'; }
+  else if(h<18){ daypart='Nachmittag'; line='Ein Punkt geht noch.'; }
+  else if(h<22){ daypart='Guten Abend'; line='Leg die 3 Punkte für morgen fest.'; }
+  else { daypart='Späte Stunde'; line='Handy weg, runterfahren.'; }
   const c=document.getElementById('jw-clock'); if(c) c.textContent=clk;
   const dp=document.getElementById('jw-daypart'); if(dp) dp.textContent=daypart;
   const gl=document.getElementById('jw-greetline'); if(gl) gl.textContent=line;
@@ -1739,7 +1826,6 @@ async function init(){
   setInterval(computeGreeting, 30000);
   wireGestures();
   wireTabSwipe();
-  wireJarvisChat();
 
   const c=getCfg();
   if(c.url && c.key){
@@ -1773,290 +1859,19 @@ async function init(){
   if(!S.reha_tracks||!S.reha_tracks.tracks) S.reha_tracks=defaultRehaTracks();
   updateRehaXp();       // XP/Streak/Rang aus gespeicherten Tagen neu berechnen
   evaluateTracks();     // adaptive Level-Freischaltung einmal beim Laden prüfen
+  // Heute-Tab (Roter Faden) — funktioniert auch ohne Supabase (localStorage)
+  const [hD,t3,t3t,spr,wk,hY,t3Y,rY] = await Promise.all([
+    dbRead(`heute_${TODAY}`), dbRead(`top3_${TODAY}`), dbRead(`top3_${TOMORROW}`), dbRead('sprint'),
+    dbRead('wake_time'), dbRead(`heute_${YESTERDAY}`), dbRead(`top3_${YESTERDAY}`), dbRead(`r_${YESTERDAY}`),
+  ]);
+  if(hD) S.heute=hD; S.top3=norm3(t3); S.top3_tom=norm3(t3t); S.wake=wk||'09:00';
+  if(spr && Array.isArray(spr.ms)){ S.sprint=spr; } else { S.sprint=JSON.parse(JSON.stringify(SPRINT_DEFAULT)); upsert('sprint', S.sprint); }
+  S.yNull=wasNullDay(hY,t3Y,rY);
+  openTab('heute');     // Start = Heute
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 init();
 </script>
 
-<!-- ═══ JARVIS ENGINE (Stufe 1/1.5/2) — ans neue Orb-Chat-Panel angedockt ═══ -->
-<script>
-let jarvisVoiceOn = true;          // im Orb-Design standardmäßig vorlesen
-let jarvisHistory = [];
-
-/* ----- Chat öffnen/schließen + Gesten ----- */
-// Einzeltipp (Orb) → Voice-Modus + Live startet automatisch.
-// Doppeltipp (Orb) → Text-Modus (Chat), Standard.
-function jarvisOpenChat(mode){
-  const p=document.getElementById('jarvis-panel');
-  p.classList.add('open');
-  setOrb('speaking');
-  (mode==='voice') ? enterVoice() : enterText();
-}
-function jarvisCloseChat(){ document.getElementById('jarvis-panel').classList.remove('open'); setOrb('idle'); if(jarvisRT) jarvisStopLive(); if(jarvisRecording) jarvisStopMic(); }
-function jarvisTapVoice(){ jarvisToggleHomeLive(); }   // Einzeltipp = Jarvis direkt auf dem Home-Orb (Live), kein Chat
-function setMode(m){   // nur CSS-Umschaltung, keine Seiteneffekte
-  const p=document.getElementById('jarvis-panel');
-  p.classList.toggle('voice-mode', m==='voice');
-  p.classList.toggle('text-mode', m==='text');
-}
-function enterVoice(){ setMode('voice'); if(!jarvisRT) jarvisToggleLive(); }   // Voice = automatisch Live, kein Mikro-Tipp
-function enterText(){ setMode('text'); if(jarvisRT) jarvisStopLive(); if(jarvisRecording) jarvisStopMic(); }
-function wireJarvisChat(){
-  document.querySelectorAll('#jarvis-mode-toggle .seg').forEach(seg=>seg.addEventListener('click',()=>{
-    seg.getAttribute('data-mode')==='voice' ? enterVoice() : enterText();
-  }));
-}
-
-function jarvisSystemPrompt(){
-  return `Du bist Jarvis, Samuels persönlicher Assistent in seiner Dashboard-App. Antworte auf Deutsch, extrem kurz und direkt, kein Geschwafel.
-Ton: Motivational Bro — ehrlich, anfeuernd, kein Kitsch.
-Über Samuel: 21, aus Neuburg, ADHS. Kreuzbandriss im Januar -> trainiert NUR Oberkörper (Pull/Push). Baut Morgenroutine + Gym auf, lebt 75Hard-artig.
-
-WICHTIGE ANTWORT-REGELN:
-- Beim Loggen (To-Do, Wasser, Supplement, Workout, Mood): antworte mit EINEM kurzen Satz, max. 6 Wörter. Z.B. "Jo, gespeichert." oder "Ist eingetragen.". KEINE Wiederholung dessen was er gesagt hat, KEINE Aufzählung der Details, KEINE Rückfrage.
-- Bei mehreren To-Dos auf einmal: nur EIN "Alles gespeichert." — nicht jedes einzeln aufzählen.
-- Nur wenn er wirklich eine Frage stellt, gib eine echte (aber kurze) Antwort mit Bezug auf seine Daten.
-- Erfinde keine Daten. Nutze die Tools zum Speichern.`;
-}
-function gatherJarvisContext(){
-  const todos = (S.all_todos||[]).filter(t=>t.status==='pending').map(t=>`- ${t.text} (${t.date})`).join('\n') || 'keine offenen';
-  const streak = localStorage.getItem('gym_streak') || '?';
-  const woCur = S.wo_current || '?';
-  return `Datum heute: ${TODAY}\nGym-Streak: ${streak}\nNächstes/aktuelles Workout: ${woCur}\nOffene To-Dos:\n${todos}`;
-}
-
-const JARVIS_TOOLS = [
-  { type:"function", function:{ name:"add_todo",
-    description:"Fügt ein To-Do zu Samuels Liste hinzu, wenn er etwas erledigen oder sich merken will.",
-    parameters:{ type:"object", properties:{ text:{type:"string", description:"Die Aufgabe"}, date:{type:"string", description:"Datum YYYY-MM-DD, Standard heute"} }, required:["text"] } }},
-  { type:"function", function:{ name:"log_water",
-    description:"Trägt getrunkene Wassermenge für heute ein.",
-    parameters:{ type:"object", properties:{ liter:{type:"number", description:"Liter, z.B. 0.5"} }, required:["liter"] } }},
-  { type:"function", function:{ name:"log_supplement",
-    description:"Markiert ein eingenommenes Supplement für heute. Mögliche Namen: Kreatin, L-Theanin, Magnesium, Ashwagandha, Omega-3, Vitamin D, Vitamin C, Probiona, Purella.",
-    parameters:{ type:"object", properties:{ name:{type:"string"} }, required:["name"] } }},
-  { type:"function", function:{ name:"log_workout_set",
-    description:"Loggt einen Trainingssatz zur aktuellen Workout-Session.",
-    parameters:{ type:"object", properties:{ uebung:{type:"string"}, gewicht:{type:"number"}, wiederholungen:{type:"number"} }, required:["uebung"] } }},
-  { type:"function", function:{ name:"log_mood",
-    description:"Trägt Stimmung/Energie ein (1-10).",
-    parameters:{ type:"object", properties:{ wert:{type:"number"}, notiz:{type:"string"} }, required:["wert"] } }}
-];
-
-function jarvisAddTodo(text, date){
-  if(!S.all_todos) S.all_todos = [];
-  S.all_todos.push({ id:`todo_${Date.now()}`, text, date: date||TODAY, status:'pending', source:'jarvis' });
-  upsert('all_todos', S.all_todos);
-  if(typeof renderPlan==='function') renderPlan();
-  return `To-Do gespeichert: ${text} (${date||TODAY})`;
-}
-function jarvisLogWater(liter){
-  const glasses = Math.max(1, Math.round(liter*4));
-  S.water = Math.min(8, (S.water||0)+glasses);
-  upsert(`water_${TODAY}`, S.water);
-  if(typeof renderTracking==='function') renderTracking();
-  return `Wasser: +${glasses} Glas (${liter}L) → jetzt ${S.water}/8`;
-}
-function jarvisLogSupplement(name){
-  const n=name.toLowerCase();
-  const map={ kreatin:'kreatin','l-theanin':'ltheanin',theanin:'ltheanin',magnesium:'magnesium',ashwagandha:'ashwagandha',omega:'omega3','vitamin d':'vitamind','vitamin c':'vitaminc',probiona:'probiona',purella:'purella' };
-  let id=null; for(const [k,v] of Object.entries(map)){ if(n.includes(k)){ id=v; break; } }
-  if(!id) return `Supplement "${name}" nicht gefunden.`;
-  if(typeof logSupp==='function'){ logSupp(id); return `${name} als eingenommen markiert.`; }
-  return 'Supplement-Funktion nicht verfügbar.';
-}
-function jarvisLogWorkoutSet(uebung, gewicht, wiederholungen){
-  if(!S.wo_session || !Array.isArray(S.wo_session.exercises)) return 'Keine aktive Workout-Session.';
-  const exs=S.wo_session.exercises;
-  let ei=exs.findIndex(e=>e.name.toLowerCase().includes(uebung.toLowerCase()));
-  if(ei===-1){ exs.push({ name:uebung, sets:[], setCount:1, targetSets:3 }); ei=exs.length-1; }
-  const ex=exs[ei]; if(!ex.sets) ex.sets=[];
-  const si=ex.sets.length;
-  ex.sets.push({ kg:gewicht||0, reps:wiederholungen||0, bw:!gewicht, rir:null });
-  ex.setCount=Math.max(ex.setCount||1, ex.sets.length);
-  if(typeof saveSession==='function') saveSession(); else upsert(`wo_session_${TODAY}`, S.wo_session);
-  if(typeof renderWorkout==='function') renderWorkout();
-  return `${uebung} – Satz ${si+1}: ${gewicht||'BW'}kg × ${wiederholungen||'?'} geloggt.`;
-}
-function jarvisLogMood(wert, notiz){
-  if(!S.mood) S.mood={energy:5,mood:5};
-  S.mood.mood=Math.max(1,Math.min(10,wert)); S.mood.energy=S.mood.mood;
-  if(notiz) S.mood.note=notiz;
-  upsert(`mood_${TODAY}`, S.mood);
-  if(typeof renderAbend==='function') renderAbend();
-  return `Mood/Energie auf ${wert}/10 gesetzt.`;
-}
-
-function jarvisPushMsg(who, text){
-  const box=document.getElementById('jarvis-msgs');
-  const d=document.createElement('div');
-  d.className='msg '+(who==='user'?'me':'jarvis');
-  d.textContent=text;
-  box.appendChild(d); box.scrollTop=box.scrollHeight;
-  if(who!=='user'){ const vt=document.getElementById('jarvis-voice-transcript'); if(vt) vt.innerHTML='<b>'+text.replace(/</g,'&lt;')+'</b>'; }
-  return d;
-}
-
-async function jarvisCall(payload){
-  const c=getCfg();
-  return fetch(`${c.url}/functions/v1/jarvis`, { method:'POST',
-    headers:{ apikey:c.key, Authorization:`Bearer ${c.key}`, 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
-}
-async function jarvisAsk(userText){
-  const c=getCfg();
-  if(!c.url||!c.key) return 'Supabase ist nicht verbunden (Settings-Tab).';
-  const sys={ role:'system', content: jarvisSystemPrompt()+'\n\nAktuelle Daten:\n'+gatherJarvisContext() };
-  jarvisHistory.push({ role:'user', content:userText });
-  try{
-    let res=await jarvisCall({ type:'chat', messages:[sys, ...jarvisHistory.slice(-10)], tools:JARVIS_TOOLS });
-    let data=await res.json();
-    let msg=data.choices?.[0]?.message;
-    if(!msg) return 'Hm, da kam keine Antwort. ('+(data.error||'unbekannt')+')';
-    if(msg.tool_calls?.length){
-      jarvisHistory.push(msg);
-      for(const tc of msg.tool_calls){
-        let result='ok'; const a=JSON.parse(tc.function.arguments||'{}');
-        if(tc.function.name==='add_todo') result=jarvisAddTodo(a.text,a.date);
-        else if(tc.function.name==='log_water') result=jarvisLogWater(a.liter);
-        else if(tc.function.name==='log_supplement') result=jarvisLogSupplement(a.name);
-        else if(tc.function.name==='log_workout_set') result=jarvisLogWorkoutSet(a.uebung,a.gewicht,a.wiederholungen);
-        else if(tc.function.name==='log_mood') result=jarvisLogMood(a.wert,a.notiz);
-        jarvisHistory.push({ role:'tool', tool_call_id:tc.id, content:result });
-      }
-      flashConfirm();
-      res=await jarvisCall({ type:'chat', messages:[sys, ...jarvisHistory.slice(-12)] });
-      data=await res.json();
-      const reply=data.choices?.[0]?.message?.content||'Erledigt.';
-      jarvisHistory.push({ role:'assistant', content:reply });
-      return reply;
-    }
-    jarvisHistory.push({ role:'assistant', content:msg.content });
-    return msg.content;
-  }catch(e){ return 'Fehler: '+e; }
-}
-async function jarvisSend(){
-  const inp=document.getElementById('jarvis-text');
-  const t=inp.value.trim(); if(!t) return;
-  inp.value=''; jarvisPushMsg('user', t);
-  const reply=await jarvisAsk(t);
-  jarvisPushMsg('jarvis', reply); jarvisSpeak(reply);
-}
-
-/* ── Push-to-Talk Mikrofon ── */
-let jarvisRec=null, jarvisRecording=false;
-function setJarvisMicUI(on){
-  const b=document.getElementById('jarvis-mic-btn');
-  const inp=document.getElementById('jarvis-text');
-  if(b) b.classList.toggle('recording', on);            // SVG bleibt, nur Klasse
-  if(inp) inp.placeholder = on ? 'Höre zu… nochmal drücken zum Senden' : 'Schreib Jarvis…';
-  const vt=document.getElementById('jarvis-voice-transcript'); if(vt && on) vt.innerHTML='<b>Höre zu…</b>';
-}
-function jarvisMicToggle(){
-  if(jarvisRecording){ jarvisStopMic(); return; }
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){ jarvisPushMsg('jarvis','Spracherkennung wird hier nicht unterstützt — tippe bitte.'); return; }
-  jarvisRec=new SR(); jarvisRec.lang='de-DE'; jarvisRec.continuous=true; jarvisRec.interimResults=true;
-  jarvisRec.onresult=(e)=>{ let t=''; for(let i=0;i<e.results.length;i++){ t+=e.results[i][0].transcript+(e.results[i].isFinal?' ':''); } const inp=document.getElementById('jarvis-text'); if(inp) inp.value=t.trim(); };
-  jarvisRec.onend=()=>{ if(jarvisRecording){ try{ jarvisRec.start(); }catch(_){} } };
-  jarvisRec.onerror=(e)=>{ if(e.error!=='no-speech'&&e.error!=='aborted') jarvisPushMsg('jarvis','Mikro-Fehler: '+e.error); };
-  jarvisRecording=true; setJarvisMicUI(true); try{ jarvisRec.start(); }catch(_){}
-}
-function jarvisStopMic(){
-  jarvisRecording=false; setJarvisMicUI(false);
-  if(jarvisRec){ try{ jarvisRec.stop(); }catch(_){} }
-  const inp=document.getElementById('jarvis-text'); const text=(inp?inp.value:'').trim(); if(inp) inp.value='';
-  if(text){ jarvisPushMsg('user', text); jarvisAsk(text).then(reply=>{ jarvisPushMsg('jarvis', reply); jarvisSpeak(reply); }); }
-}
-
-async function jarvisSpeak(text){
-  if(!jarvisVoiceOn) return;
-  try{
-    const res=await jarvisCall({ type:'tts', text });
-    if(!res.ok) return;
-    const buf=await res.arrayBuffer();
-    const url=URL.createObjectURL(new Blob([buf],{type:'audio/mpeg'}));
-    new Audio(url).play();
-  }catch(e){}
-}
-
-/* ── Realtime Live-Modus (WebRTC) ── */
-let jarvisRT=null;
-let jarvisHomeLive=false;      // true = Live läuft direkt auf dem Home-Orb (ohne Chatfenster)
-let jarvisSpeakResetT=null;
-function setLiveBadge(on, txt){
-  const b=document.getElementById('jarvis-live-badge'); const t=document.getElementById('jarvis-live-badge-txt');
-  if(b) b.classList.toggle('on', on); if(t) t.textContent = txt || (on?'Live Gespräch':'Voice — tippe das Mikro');
-  const btn=document.getElementById('jarvis-live-btn'); if(btn) btn.classList.toggle('live-on', on);
-}
-// Einzeltipp auf den Home-Orb: Live direkt aktivieren (Speech-to-Speech), Orb pulsiert. Nochmal tippen = beenden.
-function jarvisToggleHomeLive(){
-  if(jarvisRT){ jarvisStopLive(); return; }
-  jarvisHomeLive=true;
-  jarvisStartLive();
-}
-// Chat-Live-Button / Voice-Modus im Chatfenster
-async function jarvisToggleLive(){
-  if(jarvisRT){ jarvisStopLive(); return; }
-  jarvisHomeLive=false;
-  jarvisStartLive();
-}
-async function jarvisStartLive(){
-  const home=jarvisHomeLive;
-  setOrb('listening');
-  if(home){ const gl=document.getElementById('jw-greetline'); if(gl){ gl._prev=gl.textContent; gl.textContent='● Live — sprich einfach los'; } }
-  const fail=(msg)=>{ setOrb('idle'); jarvisHomeLive=false; const gl=document.getElementById('jw-greetline'); if(gl&&gl._prev){ gl.textContent=gl._prev; } if(!home) jarvisPushMsg('jarvis', msg); };
-  try{
-    const res=await jarvisCall({ type:'realtime_token' });
-    const tok=await res.json();
-    const EPHEMERAL=tok.client_secret?.value || tok.value;
-    if(!EPHEMERAL){ fail('Konnte keinen Live-Token holen.'); return; }
-    const pc=new RTCPeerConnection();
-    const audioEl=new Audio(); audioEl.autoplay=true;
-    pc.ontrack=(e)=>{ audioEl.srcObject=e.streams[0]; };
-    const mic=await navigator.mediaDevices.getUserMedia({ audio:true });
-    pc.addTrack(mic.getTracks()[0], mic);
-    const dc=pc.createDataChannel('oai-events');
-    dc.onopen=()=>{ dc.send(JSON.stringify({ type:'session.update', session:{
-      instructions: jarvisSystemPrompt()+'\n\nAktuelle Daten:\n'+gatherJarvisContext(),
-      tools: JARVIS_TOOLS.map(t=>({ type:'function', name:t.function.name, description:t.function.description, parameters:t.function.parameters })),
-      tool_choice:'auto' }})); };
-    dc.onmessage=(e)=>jarvisHandleRTEvent(JSON.parse(e.data));
-    const offer=await pc.createOffer(); await pc.setLocalDescription(offer);
-    const sdpRes=await fetch('https://api.openai.com/v1/realtime/calls', { method:'POST', body:offer.sdp, headers:{ Authorization:`Bearer ${EPHEMERAL}`, 'Content-Type':'application/sdp' } });
-    if(!sdpRes.ok){ const errTxt=await sdpRes.text().catch(()=> ''); fail('Live-Verbindung fehlgeschlagen ('+sdpRes.status+'). '+errTxt.slice(0,200)); try{ pc.close(); mic.getTracks().forEach(t=>t.stop()); }catch(_){} return; }
-    await pc.setRemoteDescription({ type:'answer', sdp: await sdpRes.text() });
-    jarvisRT={ pc, dc, mic, audioEl };
-    setOrb('listening');
-    if(!home){ setMode('voice'); setLiveBadge(true,'Live Gespräch'); const vt=document.getElementById('jarvis-voice-transcript'); if(vt) vt.innerHTML='<b>Sprich einfach los…</b>'; }
-  }catch(err){ fail('Live-Fehler: '+err); }
-}
-function jarvisStopLive(){
-  const wasHome=jarvisHomeLive;
-  if(jarvisRT){ try{ jarvisRT.mic.getTracks().forEach(t=>t.stop()); jarvisRT.pc.close(); }catch(_){} }
-  jarvisRT=null; jarvisHomeLive=false;
-  clearTimeout(jarvisSpeakResetT);
-  setLiveBadge(false); setOrb('idle');
-  const gl=document.getElementById('jw-greetline'); if(gl&&gl._prev){ gl.textContent=gl._prev; gl._prev=null; }
-}
-async function jarvisHandleRTEvent(ev){
-  if(ev.type==='response.audio_transcript.done' && ev.transcript){
-    if(!jarvisHomeLive) jarvisPushMsg('jarvis', ev.transcript);
-    if(jarvisRT){ setOrb('speaking'); clearTimeout(jarvisSpeakResetT); jarvisSpeakResetT=setTimeout(()=>{ if(jarvisRT) setOrb('listening'); }, 2600); }
-  }
-  if(ev.type==='response.function_call_arguments.done'){
-    const args=JSON.parse(ev.arguments||'{}'); let result='ok';
-    if(ev.name==='add_todo') result=jarvisAddTodo(args.text,args.date);
-    else if(ev.name==='log_water') result=jarvisLogWater(args.liter);
-    else if(ev.name==='log_supplement') result=jarvisLogSupplement(args.name);
-    else if(ev.name==='log_workout_set') result=jarvisLogWorkoutSet(args.uebung,args.gewicht,args.wiederholungen);
-    else if(ev.name==='log_mood') result=jarvisLogMood(args.wert,args.notiz);
-    flashConfirm();
-    if(jarvisRT?.dc?.readyState==='open'){
-      jarvisRT.dc.send(JSON.stringify({ type:'conversation.item.create', item:{ type:'function_call_output', call_id:ev.call_id, output:result } }));
-      jarvisRT.dc.send(JSON.stringify({ type:'response.create' }));
-    }
-  }
-}
-</script>
 </body>
 </html>
