@@ -529,7 +529,7 @@ const TODAY = (() => {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 })();
 let S = {
-  routine:{}, wo_last:'Upper B', wo_current:'Lower A', wo_session:{},
+  routine:{}, mob:JSON.parse(localStorage.getItem(`mob_${TODAY}`)||'{}'), consist:JSON.parse(localStorage.getItem('consistency')||'{}'), wo_last:'Upper B', wo_current:'Lower A', wo_session:{},
   h75:{start:null,days:{}}, water:0, post:false,
   mood:{energy:5,mood:5}, notes:'', evening:{}, tracking:{}, all_todos:[],
   heute:{bad:false,mini:{t:'',done:false},body:{}}, top3:[], top3_tom:[], sprint:null, wake:'09:00', yNull:false,
@@ -1247,6 +1247,67 @@ function dwToggle(){
   },1000); }
   const b=document.getElementById('dw-toggle'); if(b) b.textContent=dwRunning?'Pause':'Start';
 }
+/* ───────── MORNING MOBILITY + CONSISTENCY ───────── */
+// Tägliche Mobility-Routine (~18 Min). Abhaken in mob_<tag>, Tagesstatus in 'consistency' {datum:{mob,wo}}.
+const MOB_ROUTINE = [
+  {b:'Mobilität', items:[['m1','Cat-Cow','10×'],['m2','90/90 Hüftwechsel','10×/Seite'],['m3',"World's Greatest Stretch",'5×/Seite'],['m4','Knie zur Wand (Sprunggelenk)','15×/Seite']]},
+  {b:'Knie & Beine', items:[['k1','Squat Fersen erhöht, 3 s runter','15×'],['k2','Step-Down Stufe (rechts langsam)','12×/Seite'],['k3','Glute Bridge, 2 s halten','20×'],['k4','Wandsitz','2× 45 s'],['k5','Tibialis Raises','20×']]},
+  {b:'Schulter & Rotatoren', items:[['s1','Band Pull-Aparts','20×'],['s2','Außenrotation Band','15×/Seite'],['s3','Wall Slides','12×'],['s4','Scapula Push-ups','15×']]},
+  {b:'Dehnen', items:[['d1','Hüftbeuger-Stretch kniend','40 s/Seite'],['d2','Hamstring-Stretch','30 s/Seite'],['d3','Türrahmen-Brust-Stretch','30 s']]},
+];
+const MOB_IDS = MOB_ROUTINE.flatMap(g=>g.items.map(i=>i[0]));
+function _dkey(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function _todayDate(){ const [y,m,d]=TODAY.split('-').map(Number); return new Date(y,m-1,d,12); }
+function mobDone(){ return MOB_IDS.every(id=>(S.mob||{})[id]); }
+function setConsist(field,val){
+  S.consist=S.consist||{}; const day=S.consist[TODAY]||{}; if(!!day[field]===!!val) return;
+  day[field]=!!val; S.consist[TODAY]=day; upsert('consistency', S.consist);
+}
+function toggleMob(id){
+  S.mob=S.mob||{}; S.mob[id]=!S.mob[id]; upsert(`mob_${TODAY}`, S.mob);
+  const was=!!((S.consist||{})[TODAY]||{}).mob; const now=mobDone(); setConsist('mob', now);
+  if(now&&!was){ haptic([200,100,200]); flashConfirm(); } else haptic(15);
+  renderWorkout();
+}
+function mobAll(){ S.mob=S.mob||{}; const all=!mobDone(); MOB_IDS.forEach(id=>S.mob[id]=all); upsert(`mob_${TODAY}`, S.mob); setConsist('mob', all); if(all){ haptic([200,100,200]); flashConfirm(); } renderWorkout(); }
+function consistStreak(){
+  const c=S.consist||{}; const d=_todayDate(); if(!(c[TODAY]||{}).mob) d.setDate(d.getDate()-1);
+  let n=0; for(let i=0;i<400;i++){ if((c[_dkey(d)]||{}).mob){ n++; d.setDate(d.getDate()-1); } else break; } return n;
+}
+function renderConsistency(){
+  const c=S.consist||{}; const keys=Object.keys(c).sort(); const first=keys[0]||TODAY;
+  const WD=['So','Mo','Di','Mi','Do','Fr','Sa']; let cells='';
+  for(let i=13;i>=0;i--){
+    const d=_todayDate(); d.setDate(d.getDate()-i); const k=_dkey(d); const v=c[k]||{}; const isT=k===TODAY;
+    let bg='rgba(190,195,215,.08)', bd='1px solid rgba(190,195,215,.12)', ic='';
+    if(v.mob&&v.wo){ bg='var(--green)'; ic='🏋'; }
+    else if(v.mob){ bg='rgba(16,185,129,.55)'; }
+    else if(isT){ bd='1px dashed rgba(190,195,215,.45)'; ic=v.wo?'🏋':''; }
+    else if(k>=first){ bg='rgba(239,68,68,.6)'; ic=v.wo?'🏋':''; }
+    cells+=`<div style="display:flex;flex-direction:column;align-items:center;gap:3px;"><div style="font-size:10px;color:var(--text-muted);">${WD[d.getDay()]}</div><div title="${k}" style="width:100%;aspect-ratio:1;border-radius:8px;background:${bg};border:${isT&&!v.mob?bd:'none'};display:flex;align-items:center;justify-content:center;font-size:12px;">${ic}</div></div>`;
+  }
+  const st=consistStreak();
+  return `<div class="card" style="padding:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;"><div style="font-weight:600;">Consistency</div><div style="font-size:13px;color:${st?'var(--green)':'var(--text-muted)'};">🔥 ${st} ${st===1?'Tag':'Tage'} am Stück</div></div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">${cells}</div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">Grün = Morgenroutine · Grün 🏋 = Routine + Workout · Rot = Routine fehlte</div></div>`;
+}
+function renderMobCard(){
+  const m=S.mob||{}; const done=MOB_IDS.filter(id=>m[id]).length; const all=done===MOB_IDS.length;
+  let body='';
+  MOB_ROUTINE.forEach(g=>{
+    body+=`<div style="font-size:12px;color:var(--text-muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.05em;">${g.b}</div>`;
+    g.items.forEach(([id,n,dose])=>{ const on=!!m[id];
+      body+=`<button onclick="toggleMob('${id}')" style="display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;color:inherit;padding:7px 0;text-align:left;font:inherit;cursor:pointer;">
+        <span style="width:22px;height:22px;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;${on?'background:var(--green);color:#fff;':'border:1.5px solid rgba(190,195,215,.35);'}">${on?'✓':''}</span>
+        <span style="flex:1;${on?'opacity:.5;text-decoration:line-through;':''}">${n}</span><span style="font-size:12px;color:var(--text-muted);">${dose}</span></button>`; });
+  });
+  return `<details class="card" style="padding:14px;" ${all?'':'open'}>
+    <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;"><span style="font-weight:600;">${all?'✓ ':''}Morgenroutine · ~18 Min</span><span style="font-size:13px;color:${all?'var(--green)':'var(--text-muted)'};">${done}/${MOB_IDS.length}</span></summary>
+    ${body}
+    <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">Schmerz bis 3/10 ok, wenn er am nächsten Tag weg ist.</div>
+    <button class="btn" style="width:100%;margin-top:10px;" onclick="mobAll()">${all?'Zurücksetzen':'Alles erledigt'}</button></details>`;
+}
 /* ───────── PANEL 3 · WORKOUT ───────── */
 function initWorkoutSession(){
   const split=S.wo_current; const plan=getPlan()[split]||[];
@@ -1297,6 +1358,8 @@ function renderWorkout(){
       ${noteRow}</div>`;
   });
   wrap.innerHTML=`
+    ${renderConsistency()}
+    ${renderMobCard()}
     <div class="card" style="display:flex;gap:6px;justify-content:center;">
       ${rot.map(sp=>`<button class="btn${sp===split?' primary':''}" style="flex:1;padding:11px 0;font-size:13px;" onclick="switchSplit('${sp}')">${SPLIT_LABEL[sp]||sp}</button>`).join('')}
     </div>
@@ -1421,6 +1484,7 @@ async function finishWorkout(){
   const yest=new Date(); yest.setDate(yest.getDate()-1);
   const newStreak=prevDate===TODAY?prevStreak:prevDate===yest.toISOString().split('T')[0]?prevStreak+1:1;
   await upsert('gym_streak', newStreak);
+  setConsist('wo', true);
   const rot=SPLIT_ROTATION; const ci=rot.indexOf(split); S.wo_last=split; S.wo_current=rot[((ci<0?0:ci)+1)%rot.length];
   localStorage.setItem('wo_last_date', TODAY); await upsert('wo_last', S.wo_last); await upsert('wo_current', S.wo_current);
   await upsert(`wo_session_${TODAY}`, { ...JSON.parse(JSON.stringify(S.wo_session)), done:true, ts:new Date().toISOString() });
@@ -1846,6 +1910,7 @@ async function init(){
     S.reha_xp = rehaXp || {xp:0,streak:0,lastDay:null,badges:[]}; if(!rehaXp) upsert('reha_xp', S.reha_xp);
     S.reha_today = rehaTodayData || {};
     S.wo_records=woRecords||{};
+    { const [mobT,cons]=await Promise.all([dbRead(`mob_${TODAY}`), dbRead('consistency')]); S.mob=mobT||{}; S.consist=cons||{}; }
     // wo_plan = Supabase ist die Quelle der Wahrheit. DEFAULT_PLAN im Code ist NUR ein Platzhalter-Seed,
     // wenn Supabase leer/inkompatibel ist. KEIN Überschreiben bei Versions-Bumps → von Claude Cowork
     // editierte Pläne bleiben erhalten. Bearbeiten: einfach wo_plan in Supabase schreiben (siehe Blueprint-Doc).
