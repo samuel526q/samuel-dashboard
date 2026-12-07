@@ -50,6 +50,8 @@ html,body{margin:0;padding:0;background:#050507;height:100%;overflow:hidden;}
 .jw-status .dots b{width:5px;height:5px;border-radius:50%;background:var(--accent-solid);display:block;}
 #sync-err-dot{width:6px;height:6px;border-radius:50%;background:var(--amber);display:none;box-shadow:0 0 8px var(--amber);}
 #sync-err-dot.visible{display:block;}
+#sync-err-msg{display:none;position:absolute;top:3px;right:22px;z-index:60;font-size:11px;line-height:1.4;color:var(--amber);background:rgba(0,0,0,.72);padding:2px 9px;border-radius:10px;cursor:pointer;}
+#sync-err-msg.visible{display:block;}
 
 /* ===== MAIN ORB SCREEN ===== */
 .jw-main{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;}
@@ -382,8 +384,9 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
 
   <div class="jw-fog"><i></i><i></i><i></i></div>
 
-  <!-- Sync-Status (unsichtbar, nur für setSyncError) -->
-  <i id="sync-err-dot" style="position:absolute;top:8px;right:10px;z-index:7;"></i>
+  <!-- Sync-Status: Punkt + Klartext, sichtbar sobald Supabase nicht schreibt -->
+  <i id="sync-err-dot" style="position:absolute;top:8px;right:10px;z-index:60;"></i>
+  <span id="sync-err-msg" onclick="openTab('settings')"></span>
 
   <!-- ============ MAIN ORB SCREEN ============ -->
   <div class="jw-main">
@@ -529,7 +532,7 @@ const TODAY = (() => {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 })();
 let S = {
-  routine:{}, mob:JSON.parse(localStorage.getItem(`mob_${TODAY}`)||'{}'), consist:JSON.parse(localStorage.getItem('consistency')||'{}'), wo_last:'Upper B', wo_current:'Lower A', wo_session:{},
+  routine:{}, mob:JSON.parse(localStorage.getItem(`mob_${TODAY}`)||'{}'), consist:JSON.parse(localStorage.getItem('consistency')||'{}'), wo_last:'Upper', wo_current:'Lower', wo_session:{},
   h75:{start:null,days:{}}, water:0, post:false,
   mood:{energy:5,mood:5}, notes:'', evening:{}, tracking:{}, all_todos:[],
   heute:{bad:false,mini:{t:'',done:false},body:{}}, top3:[], top3_tom:[], sprint:null, wake:'09:00', yNull:false,
@@ -668,70 +671,40 @@ function defaultRehaTracks(){
   const t={}; REHA_LIB.tracks.forEach(tr=>{ t[tr.id]={level:1,sessions:0,since:TODAY,demotedAt:null,unlockedBy:null}; });
   return { _v:1, tracks:t, gates:{physio:false,arzt:false}, lastPromotion:null, history:[] };
 }
-// Upper/Lower-Split v3 — Beintage zuerst, reha-kompatibel. Platzhalter-Gewichte, Samuel testet ein → finishWorkout zieht nach.
-const SPLIT_ROTATION = ['Lower A','Upper A','Athletik','Lower B','Upper B'];
-const SPLIT_LABEL = {'Lower A':'Lo A','Upper A':'Up A','Athletik':'Ath','Lower B':'Lo B','Upper B':'Up B'};
-const SPLIT_COLOR = {'Lower A':'var(--green)','Lower B':'var(--green)','Upper A':'var(--accent-solid)','Upper B':'var(--accent-solid)','Athletik':'#a98cf0'};
+// 3-Tage-Plan (07.12.2026): Fr Lower schwer · Mo Athletik · Mi Upper + Prehab. Platzhalter-Gewichte → finishWorkout gleicht an.
+const SPLIT_ROTATION = ['Lower','Athletik','Upper'];
+const SPLIT_LABEL = {'Lower':'Lower','Athletik':'Athletik','Upper':'Upper'};
+const SPLIT_COLOR = {'Lower':'var(--green)','Upper':'var(--accent-solid)','Athletik':'#a98cf0'};
 const DEFAULT_PLAN = {
-  _v: 3,
-  'Lower A':[
-    {id:'la_1',  name:'Quad Set + TKE Band',                 kg:0,    bw:true,  sets:2, reps:'12',     optional:false},
-    {id:'la_2',  name:'Glute Bridge + Clamshell',            kg:0,    bw:true,  sets:2, reps:'15',     optional:false},
-    {id:'la_3',  name:'Beinpresse beidbeinig (0–60°)',       kg:40,   bw:false, sets:4, reps:'12',     optional:false},
-    {id:'la_4',  name:'Box Sit-to-Stand',                    kg:0,    bw:true,  sets:3, reps:'10',     optional:false},
-    {id:'la_5',  name:'Wandsitz mit Ball',                   kg:0,    bw:true,  sets:3, reps:'30s',    optional:false},
-    {id:'la_6',  name:'Adduktoren Maschine',                 kg:20,   bw:false, sets:3, reps:'15',     optional:false},
-    {id:'la_7',  name:'Wadenheben beidbeinig',               kg:30,   bw:false, sets:3, reps:'15',     optional:false},
-    {id:'la_8',  name:'Tibialis Raises',                     kg:0,    bw:true,  sets:3, reps:'15',     optional:false},
-    {id:'la_9',  name:'Dead Bug',                            kg:0,    bw:true,  sets:3, reps:'10/S',   optional:false},
-    {id:'la_10', name:'Side Plank (Beine gestreckt)',        kg:0,    bw:true,  sets:3, reps:'30s',    optional:false},
-    {id:'la_11', name:'Pallof Press (Stand)',                kg:10,   bw:false, sets:3, reps:'12/S',   optional:false},
-    {id:'la_12', name:'Hängende Knee Raises',                kg:0,    bw:true,  sets:3, reps:'12',     optional:false},
-    {id:'la_13', name:'🦵 Streckblock (warm)',               kg:0,    bw:true,  sets:1, reps:'15 Min', optional:false},
-  ],
-  'Upper A':[
-    {id:'ua_1', name:'Prep: Pull-Apart, Scapula, Dead Hang', kg:0,    bw:true,  sets:2, reps:'15',     optional:false},
-    {id:'ua_2', name:'Dips (BW / assistiert)',               kg:0,    bw:true,  sets:3, reps:'6–10',   optional:false},
-    {id:'ua_3', name:'Chest-Supported Row',                  kg:25,   bw:false, sets:3, reps:'8–10',   optional:false},
-    {id:'ua_4', name:'Kabeldrücken einarmig (parallel)',     kg:15,   bw:false, sets:3, reps:'10/S',   optional:false},
-    {id:'ua_5', name:'Kabelrudern einarmig',                 kg:20,   bw:false, sets:3, reps:'10/S',   optional:false},
-    {id:'ua_6', name:'Fly Maschine',                         kg:49.5, bw:false, sets:2, reps:'12',     optional:false},
-    {id:'ua_7', name:'Pallof Press (Stand)',                 kg:10,   bw:false, sets:3, reps:'12/S',   optional:false},
-    {id:'ua_8', name:'Suitcase Hold (stehend)',              kg:20,   bw:false, sets:3, reps:'30s/S',  optional:false},
-    {id:'ua_9', name:'Face Pulls',                           kg:7.5,  bw:false, sets:2, reps:'15',     optional:false},
-    {id:'ua_10',name:'🦵 Streckungsrunde',                   kg:0,    bw:true,  sets:1, reps:'10 Min', optional:false},
+  _v: 4,
+  'Lower':[
+    {id:'lo_1', name:'Heels-elevated Goblet Squat', kg:16, bw:false, sets:4, reps:'6–8', optional:false},
+    {id:'lo_2', name:'Trap Bar Deadlift', kg:60, bw:false, sets:4, reps:'5', optional:false},
+    {id:'lo_3', name:'Bulgarian Split Squat (rechts zuerst)', kg:8, bw:false, sets:3, reps:'8/S', optional:false},
+    {id:'lo_4', name:'Step-Down rechts', kg:0, bw:true, sets:3, reps:'10', optional:false},
+    {id:'lo_5', name:'Hamstring Curl (3 s exzentrisch)', kg:30, bw:false, sets:3, reps:'8–10', optional:false},
+    {id:'lo_6', name:'Wadenheben', kg:30, bw:false, sets:3, reps:'12', optional:false},
+    {id:'lo_7', name:'Hanging Leg Raises', kg:0, bw:true, sets:3, reps:'8–12', optional:false},
   ],
   'Athletik':[
-    {id:'at_1', name:'Mobility-Flow (knieschonend)',         kg:0, bw:true, sets:1, reps:'15 Min',    optional:false},
-    {id:'at_2', name:'Core-Zirkel',                          kg:0, bw:true, sets:3, reps:'Runde',     optional:false},
-    {id:'at_3', name:'Fahrrad ruhig (Sattel hoch)',          kg:0, bw:true, sets:1, reps:'25–35 Min', optional:false},
-    {id:'at_4', name:'🦵 Streckungsrunde',                   kg:0, bw:true, sets:1, reps:'12 Min',    optional:false},
+    {id:'at_1', name:'Barfuß-Warm-up (Cossack, Overhead Squat Stab)', kg:0, bw:true, sets:1, reps:'Runde', optional:false},
+    {id:'at_2', name:'Hang High Pull', kg:30, bw:false, sets:4, reps:'3', optional:false},
+    {id:'at_3', name:'Pogo Jumps', kg:0, bw:true, sets:3, reps:'15', optional:false},
+    {id:'at_4', name:'Box Jump', kg:0, bw:true, sets:4, reps:'3', optional:false},
+    {id:'at_5', name:'Snap-Down → Landung halten', kg:0, bw:true, sets:3, reps:'5', optional:false},
+    {id:'at_6', name:'Single-Leg RDL', kg:12, bw:false, sets:3, reps:'8/S', optional:false},
+    {id:'at_7', name:'Pull-ups EMOM', kg:0, bw:true, sets:1, reps:'4 Reps/min × 10 min', optional:false},
+    {id:'at_8', name:'Landmine Press', kg:15, bw:false, sets:3, reps:'8–10', optional:false},
   ],
-  'Lower B':[
-    {id:'lb_1',  name:'Hüft-Mobility (sitzend/liegend)',     kg:0,  bw:true,  sets:1, reps:'6 Min',  optional:false},
-    {id:'lb_2',  name:'Gewichtsverlagerung Zweibeinstand',   kg:0,  bw:true,  sets:3, reps:'45s',    optional:false},
-    {id:'lb_3',  name:'Glute Bridge langsam (3-3-3)',        kg:0,  bw:true,  sets:3, reps:'12',     optional:false},
-    {id:'lb_4',  name:'Hüftabduktion Seitlage (Band)',       kg:0,  bw:true,  sets:3, reps:'15/S',   optional:false},
-    {id:'lb_5',  name:'Beinpresse leicht, langsam (3-3)',    kg:25, bw:false, sets:3, reps:'15',     optional:false},
-    {id:'lb_6',  name:'Adduktoren Maschine',                 kg:20, bw:false, sets:3, reps:'15',     optional:false},
-    {id:'lb_7',  name:'Wadenheben langsam',                  kg:30, bw:false, sets:3, reps:'15',     optional:false},
-    {id:'lb_8',  name:'Bird Dog (dicke Matte)',              kg:0,  bw:true,  sets:3, reps:'10/S',   optional:false},
-    {id:'lb_9',  name:'Pallof Press + Side Plank',           kg:10, bw:false, sets:3, reps:'12',     optional:false},
-    {id:'lb_10', name:'Suitcase Hold (stehend)',             kg:20, bw:false, sets:3, reps:'30s/S',  optional:false},
-    {id:'lb_11', name:'🦵 Streckung + Beugung',              kg:0,  bw:true,  sets:1, reps:'15 Min', optional:false},
-  ],
-  'Upper B':[
-    {id:'ub_1', name:'Prep: BWS-Rotation, Außenrot., Hang',  kg:0,    bw:true,  sets:2, reps:'15',     optional:false},
-    {id:'ub_2', name:'Klimmzüge (BW / assistiert)',          kg:0,    bw:true,  sets:4, reps:'5–8',    optional:false},
-    {id:'ub_3', name:'Landmine Press einarmig',              kg:15,   bw:false, sets:3, reps:'10/S',   optional:false},
-    {id:'ub_4', name:'Latzug eng / Unilateral High Row',     kg:42.5, bw:false, sets:3, reps:'10',     optional:false},
-    {id:'ub_5', name:'Schulterdrücken sitzend (KH)',         kg:12.5, bw:false, sets:3, reps:'8–10',   optional:false},
-    {id:'ub_6', name:'Seitheben',                            kg:3.75, bw:false, sets:2, reps:'15',     optional:false},
-    {id:'ub_7', name:'Rear Delt Maschine',                   kg:26,   bw:false, sets:2, reps:'15',     optional:false},
-    {id:'ub_8', name:'Kabel-Chop sitzend',                   kg:10,   bw:false, sets:3, reps:'12/S',   optional:false},
-    {id:'ub_9', name:'Kabel-Lift sitzend',                   kg:10,   bw:false, sets:3, reps:'12/S',   optional:false},
-    {id:'ub_10',name:'Handblock (Finger-Ext + Wrist Curls)', kg:0,    bw:true,  sets:1, reps:'5 Min',  optional:false},
-    {id:'ub_11',name:'🦵 Streckungsrunde',                   kg:0,    bw:true,  sets:1, reps:'10 Min', optional:false},
+  'Upper':[
+    {id:'up_1', name:'Weighted Dips', kg:15, bw:false, sets:3, reps:'6–8', optional:false},
+    {id:'up_2', name:'Low Row', kg:50, bw:false, sets:3, reps:'8–10', optional:false},
+    {id:'up_3', name:'Unilateral High Row', kg:42.5, bw:false, sets:2, reps:'8–10', optional:false},
+    {id:'up_4', name:'Face Pulls', kg:10, bw:false, sets:2, reps:'15', optional:false},
+    {id:'up_5', name:'Seitheben', kg:3.75, bw:false, sets:2, reps:'15', optional:false},
+    {id:'up_6', name:'Spanish Squat Iso', kg:0, bw:true, sets:4, reps:'45s', optional:false},
+    {id:'up_7', name:'Einbeinstand rechts mit Störung', kg:0, bw:true, sets:3, reps:'30s', optional:false},
+    {id:'up_8', name:'Tibialis Raises', kg:0, bw:true, sets:2, reps:'15', optional:false},
   ],
 };
 const H75_TASKS = [
@@ -777,11 +750,16 @@ function toggleOutOfStock(id){ const state=getSuppState(); state.outOfStock[id]=
 
 /* ───────── Supabase ───────── */
 const getCfg = () => ({url: localStorage.getItem('sb_url')||'', key: localStorage.getItem('sb_key')||''});
-function setSyncError(hasError){ const d=document.getElementById('sync-err-dot'); if(d) d.classList.toggle('visible', hasError); }
+function setSyncError(hasError, msg){
+  const d=document.getElementById('sync-err-dot'); if(d) d.classList.toggle('visible', hasError);
+  const m=document.getElementById('sync-err-msg'); if(m){ m.textContent=hasError?(msg||'Sync-Fehler – nur lokal gespeichert'):''; m.classList.toggle('visible', hasError); }
+}
 async function _supabaseUpsert(c, key, value){
-  await fetch(`${c.url}/rest/v1/app_state`, { method:'POST',
+  const r = await fetch(`${c.url}/rest/v1/app_state`, { method:'POST',
     headers:{'apikey':c.key,'Authorization':`Bearer ${c.key}`,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates'},
     body: JSON.stringify({key, value, updated_at:new Date().toISOString()}) });
+  // fetch wirft nur bei Netzwerkfehlern – HTTP-Fehler (401, 400 …) sonst still „erfolgreich“
+  if(!r.ok) throw new Error(`Supabase HTTP ${r.status}`);
 }
 async function flushPendingSync(){
   const c=getCfg(); if(!c.url||!c.key) return;
@@ -792,7 +770,7 @@ async function flushPendingSync(){
 }
 async function upsert(key, value){
   localStorage.setItem(key, JSON.stringify(value));
-  const c=getCfg(); if(!c.url||!c.key) return;
+  const c=getCfg(); if(!c.url||!c.key){ setSyncError(true,'Nicht verbunden – Einstellungen öffnen'); return; }
   try{
     await _supabaseUpsert(c,key,value);
     const pending=JSON.parse(localStorage.getItem('_pending_sync')||'[]');
@@ -802,7 +780,7 @@ async function upsert(key, value){
     const pending=JSON.parse(localStorage.getItem('_pending_sync')||'[]');
     const idx=pending.findIndex(p=>p.key===key);
     if(idx>=0) pending[idx]={key,value}; else pending.push({key,value});
-    localStorage.setItem('_pending_sync', JSON.stringify(pending.slice(-50))); setSyncError(true);
+    localStorage.setItem('_pending_sync', JSON.stringify(pending.slice(-50))); setSyncError(true, `Sync-Fehler (${(e&&e.message)||'offline'}) – wird nachgeholt`);
   }
 }
 async function dbRead(key){
@@ -1900,7 +1878,7 @@ async function init(){
       dbRead('all_todos'), dbRead('wo_plan'), dbRead('wo_records'), dbRead('supp_state'),
       dbRead('reha_plan'), dbRead('reha_tracks'), dbRead('reha_xp'), dbRead(`reha_${TODAY}`),
     ]);
-    S.routine=routine||{}; S.wo_last=woLast||'Upper B'; S.wo_current=woCurr||'Lower A'; S.wo_session=woSess||{};
+    S.routine=routine||{}; S.wo_last=woLast||SPLIT_ROTATION[SPLIT_ROTATION.length-1]; S.wo_current=woCurr||SPLIT_ROTATION[0]; S.wo_session=woSess||{};
     S.h75=h75||{start:null,days:{}}; S.water=water||0; S.post=post||false;
     S.mood=mood||{energy:5,mood:5}; S.notes=notes||''; S.evening=evening||{}; S.tracking=tracking||{};
     S.all_todos=allTodos||[];
@@ -1916,9 +1894,11 @@ async function init(){
     // editierte Pläne bleiben erhalten. Bearbeiten: einfach wo_plan in Supabase schreiben (siehe Blueprint-Doc).
     const planOk = woPlan && SPLIT_ROTATION.some(s=>Array.isArray(woPlan[s]));
     if(planOk){ WP=woPlan; } else { WP=DEFAULT_PLAN; upsert('wo_plan', DEFAULT_PLAN); }
-    if(!SPLIT_ROTATION.includes(S.wo_current)){ S.wo_current='Lower A'; upsert('wo_current','Lower A'); }
-    if(!SPLIT_ROTATION.includes(S.wo_last)){ S.wo_last='Upper B'; upsert('wo_last','Upper B'); }
+    if(!SPLIT_ROTATION.includes(S.wo_current)){ S.wo_current=SPLIT_ROTATION[0]; upsert('wo_current',S.wo_current); }
+    if(!SPLIT_ROTATION.includes(S.wo_last)){ S.wo_last=SPLIT_ROTATION[SPLIT_ROTATION.length-1]; upsert('wo_last',S.wo_last); }
     flushPendingSync();
+  } else {
+    setSyncError(true,'Nicht verbunden – Einstellungen öffnen');
   }
   if(!S.reha_plan) S.reha_plan=REHA_LIB;
   if(!S.reha_tracks||!S.reha_tracks.tracks) S.reha_tracks=defaultRehaTracks();
