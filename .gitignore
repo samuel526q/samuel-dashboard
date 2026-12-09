@@ -5,3 +5,8 @@ Samuel Dashboard *desing vorlage.html
 steel-design-reference.html
 .claude/
 CLAUDE.md
+node_modules/
+test-results/
+playwright-report/
+sync/sync-status.md
+sync/.state/

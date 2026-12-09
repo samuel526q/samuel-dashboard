@@ -1,0 +1,16 @@
+{
+  "name": "samuel-dashboard",
+  "private": true,
+  "type": "module",
+  "description": "Samuels PWA. Kein Build-Schritt: package.json existiert nur für Tests (Playwright).",
+  "scripts": {
+    "test": "node --test \"tests/sync/*.test.mjs\" && playwright test",
+    "test:app": "playwright test",
+    "test:sync": "node --test \"tests/sync/*.test.mjs\"",
+    "gate": "node tests/gate.mjs",
+    "serve": "node tests/serve.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}
