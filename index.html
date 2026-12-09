@@ -526,11 +526,12 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
    ════════════════════════════════════════════════════════════ */
 // Logischer Tag: vor 05:00 (lokale Zeit) zählt noch zum Vortag — Samuel journalt teils nach Mitternacht.
 // App UND die Morning/Evening-Sync-Prompts nutzen exakt dieselbe Regel, damit alle Keys übereinstimmen.
-const TODAY = (() => {
-  const d = new Date();
+function logicalDay(now){
+  const d = new Date(now ?? Date.now());
   if (d.getHours() < 5) d.setDate(d.getDate() - 1);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-})();
+}
+const TODAY = logicalDay();
 let S = {
   routine:{}, mob:JSON.parse(localStorage.getItem(`mob_${TODAY}`)||'{}'), consist:JSON.parse(localStorage.getItem('consistency')||'{}'), wo_last:'Upper', wo_current:'Lower', wo_session:{},
   h75:{start:null,days:{}}, water:0, post:false,
@@ -539,6 +540,7 @@ let S = {
   reha_today:{}, reha_tracks:null, reha_plan:null, reha_xp:{xp:0,streak:0,lastDay:null,badges:[]},
 };
 let WP = null;
+let WP_FALLBACK = false;   // true = Standardplan nur im Speicher, nie nach Supabase schreiben
 function getPlan(){ return WP || DEFAULT_PLAN; }
 
 const ROUTINE = [   // Roter Faden (03.11.2026): kurze Morgenroutine, die erste Stunde entscheidet
@@ -730,14 +732,15 @@ const EVENING_ITEMS = [ {ic:'🧘', lb:'Meditation', ht:'10–15 min'}, {ic:'�
 
 /* Supplement-State (gleiche Keys/Logik wie bisher) */
 function getSuppState(){
-  const raw=localStorage.getItem('supp_state'); const today=new Date().toDateString();
-  if(!raw) return { date:today, logs:{}, outOfStock:{} };
+  const raw=localStorage.getItem('supp_state');
+  if(!raw) return { date:TODAY, logs:{}, outOfStock:{} };
   const s=JSON.parse(raw); if(!s.outOfStock) s.outOfStock={};
-  const now=new Date();
-  if(s.date!==today && now.getHours()>=6) return { date:today, logs:{}, outOfStock:s.outOfStock };
+  // Altes Format (toDateString) vom selben Kalendertag einmalig übernehmen
+  if(s.date===new Date(TODAY+'T12:00:00').toDateString()) s.date=TODAY;
+  if(s.date!==TODAY) return { date:TODAY, logs:{}, outOfStock:s.outOfStock };
   return s;
 }
-function saveSuppState(state){ state.date=new Date().toDateString(); upsert('supp_state', state); }
+function saveSuppState(state){ state.date=TODAY; upsert('supp_state', state); }
 function logSupp(id){
   const state=getSuppState(); const supp=SUPPS.find(s=>s.id===id);
   if(!state.logs[id]) state.logs[id]=[];
@@ -768,9 +771,12 @@ async function flushPendingSync(){
   for(const item of pending){ try{ await _supabaseUpsert(c,item.key,item.value); }catch(e){ remaining.push(item); } }
   localStorage.setItem('_pending_sync', JSON.stringify(remaining)); setSyncError(remaining.length>0);
 }
+let _inflight=0;
 async function upsert(key, value){
   localStorage.setItem(key, JSON.stringify(value));
   const c=getCfg(); if(!c.url||!c.key){ setSyncError(true,'Nicht verbunden – Einstellungen öffnen'); return; }
+  if(_loadCrashed||_unverified.has(key)){ setSyncError(true,'Daten nicht geladen – Änderung nur lokal gespeichert'); return; }
+  _inflight++;
   try{
     await _supabaseUpsert(c,key,value);
     const pending=JSON.parse(localStorage.getItem('_pending_sync')||'[]');
@@ -781,16 +787,29 @@ async function upsert(key, value){
     const idx=pending.findIndex(p=>p.key===key);
     if(idx>=0) pending[idx]={key,value}; else pending.push({key,value});
     localStorage.setItem('_pending_sync', JSON.stringify(pending.slice(-50))); setSyncError(true, `Sync-Fehler (${(e&&e.message)||'offline'}) – wird nachgeholt`);
-  }
+  }finally{ _inflight--; }
 }
+// _readFailed: mindestens ein Lesezugriff ist fehlgeschlagen → keine automatischen Schreibvorgänge (Seeds, XP, Level)
+let _readFailed=false;
+const _unverified=new Set();   // Lesen fehlgeschlagen + keine lokale Kopie → Wert unbekannt, nie hochladen
+let _loadCrashed=false;        // init ist abgestürzt → gar nichts hochladen (nur lokal)
 async function dbRead(key){
   const local=localStorage.getItem(key);
   const c=getCfg(); if(!c.url||!c.key) return local?JSON.parse(local):null;
+  // S1: noch nicht hochgeladene lokale Änderung gewinnt über den (älteren) Server-Stand
+  if(local!=null && JSON.parse(localStorage.getItem('_pending_sync')||'[]').some(p=>p.key===key)) return JSON.parse(local);
+  const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(), 10000);
   try{
-    const r=await fetch(`${c.url}/rest/v1/app_state?key=eq.${encodeURIComponent(key)}&select=value`, { headers:{'apikey':c.key,'Authorization':`Bearer ${c.key}`} });
+    const r=await fetch(`${c.url}/rest/v1/app_state?key=eq.${encodeURIComponent(key)}&select=value`, { headers:{'apikey':c.key,'Authorization':`Bearer ${c.key}`}, signal:ctl.signal });
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
     const d=await r.json();
+    if(!Array.isArray(d)) throw new Error('Antwort unlesbar');
+    _unverified.delete(key);
     if(d[0]?.value!==undefined){ localStorage.setItem(key, JSON.stringify(d[0].value)); return d[0].value; }
-  }catch(e){}
+  }catch(e){
+    _readFailed=true; if(local==null) _unverified.add(key);
+    setSyncError(true, `Laden fehlgeschlagen (${e&&e.name==='AbortError'?'Zeitüberschreitung':((e&&e.message)||'offline')}) – zeige lokale Daten`);
+  }finally{ clearTimeout(to); }
   return local?JSON.parse(local):null;
 }
 
@@ -939,6 +958,7 @@ async function evaluateTracks(){
   if(!S.reha_tracks.gates) S.reha_tracks.gates={physio:false,arzt:false};
   if(!S.reha_tracks.history) S.reha_tracks.history=[];
   let H; try{ H=await rehaHistoryChron(14); }catch(e){ return; }
+  if(_readFailed) return;                         // Verlauf unvollständig → keine Level-Entscheidung
   const last7=H.slice(-7), last3=H.slice(-3);
   const symptomFlag=d=>{ const l=d.data&&d.data.log; return !!(l&&((l.swelling>=2)||(l.pain>=5)||(l.ext_trend==='schlechter'))); };
   const noSymptom7=!last7.some(symptomFlag);
@@ -962,7 +982,7 @@ async function evaluateTracks(){
   S.reha_plan.tracks.forEach(track=>{
     const st=S.reha_tracks.tracks[track.id]; if(!st) return;
     // Rückstufung
-    if((schwerDays(track.id,last3)>=3 || symptomCount7>=3) && st.level>1){
+    if((schwerDays(track.id,last3)>=3 || symptomCount7>=3) && st.level>1 && !withinDays(st.demotedAt,7)){
       const from=st.level; st.level--; st.sessions=0; st.demotedAt=TODAY;
       hist.push({date:TODAY,track:track.id,from,to:st.level,reason:'demotion'});
       notices.push({track:track.id,type:'demotion',level:st.level}); return;
@@ -1292,14 +1312,46 @@ function initWorkoutSession(){
   S.wo_session={ split, exercises:plan.map(ex=>({ planId:ex.id, name:ex.name, targetKg:ex.kg, targetSets:ex.sets, targetReps:ex.reps, bw:!!ex.bw, setCount:ex.sets, sets:[], note:'', sessionMod:null })), sessionNote:'' };
   upsert(`wo_session_${TODAY}`, S.wo_session);
 }
-function ensureSession(){ if(!S.wo_session||!S.wo_session.split||S.wo_session.split!==S.wo_current||!Array.isArray(S.wo_session.exercises)||S.wo_session.done){ initWorkoutSession(); } }
-function saveSession(){ upsert(`wo_session_${TODAY}`, S.wo_session); }
-function switchSplit(sp){ S.wo_current=sp; upsert('wo_current', sp); initWorkoutSession(); renderWorkout(); }
+function sessionHasSets(s){ return !!(s&&Array.isArray(s.exercises)&&s.exercises.some(ex=>(ex.sets||[]).some(x=>x!=null))); }
+function ensureSession(){
+  const s=S.wo_session;
+  if(s&&s.done) return;                                   // B1: fertige Session ist schreibgeschützt
+  if(s&&s.split&&Array.isArray(s.exercises)){
+    if(s.split===S.wo_current) return;
+    if(sessionHasSets(s)){ S.wo_current=s.split; return; } // B6: laufende Session mit Sätzen gewinnt
+  }
+  initWorkoutSession();
+}
+function saveSession(){ if(S.wo_session&&S.wo_session.done) return; upsert(`wo_session_${TODAY}`, S.wo_session); }
+function switchSplit(sp){
+  if(sp===S.wo_current) return;
+  if(S.wo_session&&S.wo_session.done){ alert('Das Workout für heute ist schon abgeschlossen.'); return; }
+  if(sessionHasSets(S.wo_session) && !confirm(`Zu ${SPLIT_LABEL[sp]||sp} wechseln? Die heute geloggten Sätze von ${SPLIT_LABEL[S.wo_session.split]||S.wo_session.split} werden verworfen.`)) return;
+  S.wo_current=sp; upsert('wo_current', sp); initWorkoutSession(); renderWorkout();
+}
 function addSet(ei){ const ex=S.wo_session.exercises[ei]; if(!ex) return; ex.setCount=(ex.setCount||ex.targetSets||3)+1; saveSession(); renderWorkout(); }
 
+function renderWorkoutDone(wrap){
+  const s=S.wo_session; const exs=s.exercises||[];
+  const sub=document.getElementById('wo-rotation-sub'); if(sub) sub.textContent=`${SPLIT_LABEL[s.split]||s.split} · erledigt`;
+  const rows=exs.filter(ex=>(ex.sets||[]).some(x=>x!=null)).map(ex=>{ const logged=(ex.sets||[]).filter(x=>x!=null);
+    const sum=logged.map(x=>`${x.bw?'BW':x.kg+'kg'}${x.reps==='F'?' Fail':'×'+x.reps}`).join(' · ');
+    return `<div class="muted-line" style="text-align:left;"><b>${ex.name}</b>: ${sum||'—'}</div>`; }).join('');
+  const n=exs.reduce((a,ex)=>a+(ex.sets||[]).filter(x=>x!=null).length,0);
+  wrap.innerHTML=`
+    ${renderConsistency()}
+    ${renderMobCard()}
+    <div class="card" id="wo-done-card">
+      <div style="font-weight:600;color:var(--green);margin-bottom:6px;">✓ Workout erledigt · ${SPLIT_LABEL[s.split]||s.split} · ${n} Sätze</div>
+      ${rows}
+      ${s.sessionNote?`<div class="muted-line" style="text-align:left;">📝 ${String(s.sessionNote).replace(/</g,'&lt;')}</div>`:''}
+      <div class="muted-line">Nächstes laut Rotation: ${SPLIT_LABEL[S.wo_current]||S.wo_current}</div>
+    </div>`;
+}
 function renderWorkout(){
   const wrap=document.getElementById('pb-workout'); if(!wrap) return;
   ensureSession();
+  if(S.wo_session&&S.wo_session.done){ renderWorkoutDone(wrap); return; }
   const split=S.wo_current; const rot=SPLIT_ROTATION;
   const sub=document.getElementById('wo-rotation-sub'); if(sub) sub.textContent=`${split} · Tag`;
   const exs=S.wo_session.exercises||[];
@@ -1442,11 +1494,20 @@ function progressPlanEntry(pe, ex){
   if(topKg!==pe.kg){ pe.kg=topKg; return {type:'match',kg:topKg}; }
   return null;
 }
+let _finishing=false;
 async function finishWorkout(){
-  const split=S.wo_current; const exs=S.wo_session.exercises||[];
+  if(_finishing||!S.wo_session||S.wo_session.done) return;
+  if(!sessionHasSets(S.wo_session)){ const fb=document.getElementById('wo-finish-fb'); if(fb){ fb.style.display='block'; fb.style.color='var(--text-muted)'; fb.textContent='Noch keine Sätze geloggt – nichts abzuschließen.'; } return; }
+  const nSets=S.wo_session.exercises.reduce((a,ex)=>a+(ex.sets||[]).filter(x=>x!=null).length,0);
+  if(!confirm(`Workout abschließen? ${nSets} Sätze geloggt. Danach ist es für heute gesperrt.`)) return;
+  _finishing=true;
+  try{ await finishWorkoutInner(); } finally { _finishing=false; }
+}
+async function finishWorkoutInner(){
+  const split=S.wo_session.split||S.wo_current; const exs=S.wo_session.exercises||[];
   // Adaptive Progression: nächstes Ziel-Gewicht aus RIR + Reps ableiten und in wo_plan (Supabase) zurückschreiben
   const progressed=[];
-  if(WP&&WP[split]){ let upd=false; exs.forEach(ex=>{ const pe=WP[split].find(p=>p.id===ex.planId); const ch=progressPlanEntry(pe,ex); if(ch){ upd=true; if(ch.type==='up') progressed.push(`${ex.name}: ${ch.kg}kg`); } }); if(upd) await upsert('wo_plan', WP); }
+  if(WP&&WP[split]&&!WP_FALLBACK){ let upd=false; exs.forEach(ex=>{ const pe=WP[split].find(p=>p.id===ex.planId); const ch=progressPlanEntry(pe,ex); if(ch){ upd=true; if(ch.type==='up') progressed.push(`${ex.name}: ${ch.kg}kg`); } }); if(upd) await upsert('wo_plan', WP); }
   const lines=[`🏋️ ${split.toUpperCase()} — ${TODAY}`];
   exs.forEach((ex,i)=>{ const logged=(ex.sets||[]).filter(s=>s!=null);
     const sum=logged.map(s=>`${s.bw?'BW':s.kg+'kg'}${s.reps==='F'?'Fail':'×'+s.reps}${(s.rir!=null&&s.rir!=='')?` (RIR${s.rir})`:''}`).join(' / ');
@@ -1465,8 +1526,8 @@ async function finishWorkout(){
   setConsist('wo', true);
   const rot=SPLIT_ROTATION; const ci=rot.indexOf(split); S.wo_last=split; S.wo_current=rot[((ci<0?0:ci)+1)%rot.length];
   localStorage.setItem('wo_last_date', TODAY); await upsert('wo_last', S.wo_last); await upsert('wo_current', S.wo_current);
-  await upsert(`wo_session_${TODAY}`, { ...JSON.parse(JSON.stringify(S.wo_session)), done:true, ts:new Date().toISOString() });
-  S.wo_session={};
+  S.wo_session={ ...JSON.parse(JSON.stringify(S.wo_session)), done:true, ts:new Date().toISOString() };
+  await upsert(`wo_session_${TODAY}`, S.wo_session);
   const fb=document.getElementById('wo-finish-fb'); if(fb){ fb.style.display='block'; fb.textContent=`✓ Log kopiert · Streak ${newStreak}${progressed.length?` · ${progressed.length}× hochgestuft`:''} · nächstes: ${S.wo_current}`; }
   haptic([200,100,200]); flashConfirm();
   setTimeout(renderWorkout, 1600);
@@ -1750,6 +1811,7 @@ const TAB_ORDER=[
   {id:'abend',e:'🌙',n:'Abend'},{id:'settings',e:'⚙️',n:'Settings'},
 ];
 let currentTab=null;
+let DATA_READY=false;
 function tabNavUpdate(tab){
   const i=TAB_ORDER.findIndex(t=>t.id===tab); if(i<0) return;
   const prev=TAB_ORDER[(i-1+TAB_ORDER.length)%TAB_ORDER.length], next=TAB_ORDER[(i+1)%TAB_ORDER.length];
@@ -1770,6 +1832,7 @@ function openTab(tab, swap){
   const app=document.getElementById('jw-app'); app.classList.add('paneled');
   currentTab=tab; tabNavUpdate(tab);
   setOrb('idle'); haptic(swap?10:16); flashConfirm();
+  if(!DATA_READY) return;   // B7: vor dem Laden nichts rendern (Renderer schreiben teils nach Supabase)
   try{ (PANEL_RENDER[tab]||function(){})(); }catch(e){ console.error('panel render', tab, e); }
 }
 function closeTab(){
@@ -1863,14 +1926,37 @@ function computeGreeting(){
 /* ════════════════════════════════════════════════════════════
    INIT
    ════════════════════════════════════════════════════════════ */
+function checkDayChange(){
+  if(logicalDay()===TODAY) return;
+  if(_inflight>0){ setTimeout(checkDayChange, 500); return; }   // erst laufende Speichervorgänge abwarten
+  location.reload();
+}
 async function init(){
   computeGreeting();
   setInterval(computeGreeting, 30000);
   wireGestures();
   wireTabSwipe();
 
+  try{ await loadData(); }
+  catch(e){
+    console.error('init', e); _readFailed=true; _loadCrashed=true;
+    setSyncError(true, `Fehler beim Laden (${(e&&e.message)||e}) – Änderungen nur lokal`);
+  }
+  DATA_READY=true;
+  // B7: wer während des Ladens schon einen Tab geöffnet hat, bleibt dort
+  if(currentTab){ try{ (PANEL_RENDER[currentTab]||function(){})(); }catch(e){ console.error('panel render', currentTab, e); } }
+  else openTab('heute');     // Start = Heute
+  // B3: Tageswechsel bei offener App → neu laden (iOS hält die PWA tagelang im Speicher)
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') checkDayChange(); });
+  window.addEventListener('focus', checkDayChange);
+  window.addEventListener('pageshow', checkDayChange);
+  setInterval(checkDayChange, 60000);
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+async function loadData(){
   const c=getCfg();
   if(c.url && c.key){
+    await flushPendingSync();   // S1: offline Geschriebenes zuerst hochladen, dann lesen
     const [routine,woLast,woCurr,woSess,h75,water,post,mood,notes,evening,tracking,allTodos,woPlan,woRecords,suppState,rehaPlan,rehaTracks,rehaXp,rehaTodayData] = await Promise.all([
       dbRead(`r_${TODAY}`), dbRead('wo_last'), dbRead('wo_current'), dbRead(`wo_session_${TODAY}`),
       dbRead('h75'), dbRead(`water_${TODAY}`), dbRead(`post_${TODAY}`), dbRead(`mood_${TODAY}`),
@@ -1883,9 +1969,9 @@ async function init(){
     S.mood=mood||{energy:5,mood:5}; S.notes=notes||''; S.evening=evening||{}; S.tracking=tracking||{};
     S.all_todos=allTodos||[];
     // Reha v3: Bibliothek + Tracks + XP Supabase-backed (seed beim ersten Start → durch Cowork editierbar)
-    S.reha_plan = (rehaPlan && rehaPlan.tracks) ? rehaPlan : REHA_LIB; if(!rehaPlan||!rehaPlan.tracks) upsert('reha_plan', REHA_LIB);
-    S.reha_tracks = (rehaTracks && rehaTracks.tracks) ? rehaTracks : defaultRehaTracks(); if(!rehaTracks||!rehaTracks.tracks) upsert('reha_tracks', S.reha_tracks);
-    S.reha_xp = rehaXp || {xp:0,streak:0,lastDay:null,badges:[]}; if(!rehaXp) upsert('reha_xp', S.reha_xp);
+    S.reha_plan = (rehaPlan && rehaPlan.tracks) ? rehaPlan : REHA_LIB; if(rehaPlan==null && !_readFailed) upsert('reha_plan', REHA_LIB);
+    S.reha_tracks = (rehaTracks && rehaTracks.tracks) ? rehaTracks : defaultRehaTracks(); if(rehaTracks==null && !_readFailed) upsert('reha_tracks', S.reha_tracks);
+    S.reha_xp = rehaXp || {xp:0,streak:0,lastDay:null,badges:[]}; if(rehaXp==null && !_readFailed) upsert('reha_xp', S.reha_xp);
     S.reha_today = rehaTodayData || {};
     S.wo_records=woRecords||{};
     { const [mobT,cons]=await Promise.all([dbRead(`mob_${TODAY}`), dbRead('consistency')]); S.mob=mobT||{}; S.consist=cons||{}; }
@@ -1893,27 +1979,32 @@ async function init(){
     // wenn Supabase leer/inkompatibel ist. KEIN Überschreiben bei Versions-Bumps → von Claude Cowork
     // editierte Pläne bleiben erhalten. Bearbeiten: einfach wo_plan in Supabase schreiben (siehe Blueprint-Doc).
     const planOk = woPlan && SPLIT_ROTATION.some(s=>Array.isArray(woPlan[s]));
-    if(planOk){ WP=woPlan; } else { WP=DEFAULT_PLAN; upsert('wo_plan', DEFAULT_PLAN); }
-    if(!SPLIT_ROTATION.includes(S.wo_current)){ S.wo_current=SPLIT_ROTATION[0]; upsert('wo_current',S.wo_current); }
-    if(!SPLIT_ROTATION.includes(S.wo_last)){ S.wo_last=SPLIT_ROTATION[SPLIT_ROTATION.length-1]; upsert('wo_last',S.wo_last); }
-    flushPendingSync();
+    if(planOk){ WP=woPlan; }
+    else {
+      WP=DEFAULT_PLAN; WP_FALLBACK=true;   // nur im Speicher – echter Plan in Supabase wird nie still überschrieben
+      if(woPlan==null && !_readFailed){ upsert('wo_plan', DEFAULT_PLAN); WP_FALLBACK=false; }
+      else if(!_readFailed) setSyncError(true,'wo_plan passt nicht zu den Splits – Standardplan angezeigt, nichts überschrieben');
+    }
+    if(!SPLIT_ROTATION.includes(S.wo_current)){ S.wo_current=SPLIT_ROTATION[0]; if(!_readFailed) upsert('wo_current',S.wo_current); }
+    if(!SPLIT_ROTATION.includes(S.wo_last)){ S.wo_last=SPLIT_ROTATION[SPLIT_ROTATION.length-1]; if(!_readFailed) upsert('wo_last',S.wo_last); }
   } else {
     setSyncError(true,'Nicht verbunden – Einstellungen öffnen');
   }
   if(!S.reha_plan) S.reha_plan=REHA_LIB;
   if(!S.reha_tracks||!S.reha_tracks.tracks) S.reha_tracks=defaultRehaTracks();
-  updateRehaXp();       // XP/Streak/Rang aus gespeicherten Tagen neu berechnen
-  evaluateTracks();     // adaptive Level-Freischaltung einmal beim Laden prüfen
+  if(!_readFailed){
+    const rehaErr=e=>{ console.error('reha', e); setSyncError(true, `Reha-Daten fehlerhaft (${(e&&e.message)||e})`); };
+    try{ updateRehaXp(); }catch(e){ rehaErr(e); }          // XP/Streak/Rang aus gespeicherten Tagen neu berechnen
+    evaluateTracks().catch(rehaErr);                      // adaptive Level-Freischaltung einmal beim Laden prüfen
+  }
   // Heute-Tab (Roter Faden) — funktioniert auch ohne Supabase (localStorage)
   const [hD,t3,t3t,spr,wk,hY,t3Y,rY] = await Promise.all([
     dbRead(`heute_${TODAY}`), dbRead(`top3_${TODAY}`), dbRead(`top3_${TOMORROW}`), dbRead('sprint'),
     dbRead('wake_time'), dbRead(`heute_${YESTERDAY}`), dbRead(`top3_${YESTERDAY}`), dbRead(`r_${YESTERDAY}`),
   ]);
   if(hD) S.heute=hD; S.top3=norm3(t3); S.top3_tom=norm3(t3t); S.wake=wk||'09:00';
-  if(spr && Array.isArray(spr.ms)){ S.sprint=spr; } else { S.sprint=JSON.parse(JSON.stringify(SPRINT_DEFAULT)); upsert('sprint', S.sprint); }
+  if(spr && Array.isArray(spr.ms)){ S.sprint=spr; } else { S.sprint=JSON.parse(JSON.stringify(SPRINT_DEFAULT)); if(spr==null && !_readFailed) upsert('sprint', S.sprint); }
   S.yNull=wasNullDay(hY,t3Y,rY);
-  openTab('heute');     // Start = Heute
-  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 init();
 </script>

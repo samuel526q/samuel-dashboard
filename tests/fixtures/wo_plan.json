@@ -1,0 +1,216 @@
+{
+ "_v": 4,
+ "Lower": [
+  {
+   "id": "lo_1",
+   "name": "Heels-elevated Goblet Squat",
+   "kg": 16,
+   "bw": false,
+   "sets": 4,
+   "reps": "6–8",
+   "optional": false
+  },
+  {
+   "id": "lo_2",
+   "name": "Trap Bar Deadlift",
+   "kg": 60,
+   "bw": false,
+   "sets": 4,
+   "reps": "5",
+   "optional": false
+  },
+  {
+   "id": "lo_3",
+   "name": "Bulgarian Split Squat (rechts zuerst)",
+   "kg": 8,
+   "bw": false,
+   "sets": 3,
+   "reps": "8/S",
+   "optional": false
+  },
+  {
+   "id": "lo_4",
+   "name": "Step-Down rechts",
+   "kg": 0,
+   "bw": true,
+   "sets": 3,
+   "reps": "10",
+   "optional": false
+  },
+  {
+   "id": "lo_5",
+   "name": "Hamstring Curl (3 s exzentrisch)",
+   "kg": 30,
+   "bw": false,
+   "sets": 3,
+   "reps": "8–10",
+   "optional": false
+  },
+  {
+   "id": "lo_6",
+   "name": "Wadenheben",
+   "kg": 30,
+   "bw": false,
+   "sets": 3,
+   "reps": "12",
+   "optional": false
+  },
+  {
+   "id": "lo_7",
+   "name": "Hanging Leg Raises",
+   "kg": 0,
+   "bw": true,
+   "sets": 3,
+   "reps": "8–12",
+   "optional": false
+  }
+ ],
+ "Athletik": [
+  {
+   "id": "at_1",
+   "name": "Barfuß-Warm-up (Cossack, Overhead Squat Stab)",
+   "kg": 0,
+   "bw": true,
+   "sets": 1,
+   "reps": "Runde",
+   "optional": false
+  },
+  {
+   "id": "at_2",
+   "name": "Hang High Pull",
+   "kg": 30,
+   "bw": false,
+   "sets": 4,
+   "reps": "3",
+   "optional": false
+  },
+  {
+   "id": "at_3",
+   "name": "Pogo Jumps",
+   "kg": 0,
+   "bw": true,
+   "sets": 3,
+   "reps": "15",
+   "optional": false
+  },
+  {
+   "id": "at_4",
+   "name": "Box Jump",
+   "kg": 0,
+   "bw": true,
+   "sets": 4,
+   "reps": "3",
+   "optional": false
+  },
+  {
+   "id": "at_5",
+   "name": "Snap-Down → Landung halten",
+   "kg": 0,
+   "bw": true,
+   "sets": 3,
+   "reps": "5",
+   "optional": false
+  },
+  {
+   "id": "at_6",
+   "name": "Single-Leg RDL",
+   "kg": 12,
+   "bw": false,
+   "sets": 3,
+   "reps": "8/S",
+   "optional": false
+  },
+  {
+   "id": "at_7",
+   "name": "Pull-ups EMOM",
+   "kg": 0,
+   "bw": true,
+   "sets": 1,
+   "reps": "4 Reps/min × 10 min",
+   "optional": false
+  },
+  {
+   "id": "at_8",
+   "name": "Landmine Press",
+   "kg": 15,
+   "bw": false,
+   "sets": 3,
+   "reps": "8–10",
+   "optional": false
+  }
+ ],
+ "Upper": [
+  {
+   "id": "up_1",
+   "name": "Weighted Dips",
+   "kg": 15,
+   "bw": false,
+   "sets": 3,
+   "reps": "6–8",
+   "optional": false
+  },
+  {
+   "id": "up_2",
+   "name": "Low Row",
+   "kg": 50,
+   "bw": false,
+   "sets": 3,
+   "reps": "8–10",
+   "optional": false
+  },
+  {
+   "id": "up_3",
+   "name": "Unilateral High Row",
+   "kg": 42.5,
+   "bw": false,
+   "sets": 2,
+   "reps": "8–10",
+   "optional": false
+  },
+  {
+   "id": "up_4",
+   "name": "Face Pulls",
+   "kg": 10,
+   "bw": false,
+   "sets": 2,
+   "reps": "15",
+   "optional": false
+  },
+  {
+   "id": "up_5",
+   "name": "Seitheben",
+   "kg": 3.75,
+   "bw": false,
+   "sets": 2,
+   "reps": "15",
+   "optional": false
+  },
+  {
+   "id": "up_6",
+   "name": "Spanish Squat Iso",
+   "kg": 0,
+   "bw": true,
+   "sets": 4,
+   "reps": "45s",
+   "optional": false
+  },
+  {
+   "id": "up_7",
+   "name": "Einbeinstand rechts mit Störung",
+   "kg": 0,
+   "bw": true,
+   "sets": 3,
+   "reps": "30s",
+   "optional": false
+  },
+  {
+   "id": "up_8",
+   "name": "Tibialis Raises",
+   "kg": 0,
+   "bw": true,
+   "sets": 2,
+   "reps": "15",
+   "optional": false
+  }
+ ]
+}

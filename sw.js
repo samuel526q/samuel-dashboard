@@ -1,4 +1,4 @@
-const CACHE = 'samuel-v4';
+const CACHE = 'samuel-v5';
 const ASSETS = ['/samuel-dashboard/', '/samuel-dashboard/index.html', '/samuel-dashboard/manifest.json', '/samuel-dashboard/sw.js', '/samuel-dashboard/icon.svg'];
 
 self.addEventListener('install', e => {
@@ -14,14 +14,25 @@ self.addEventListener('activate', e => {
   );
 });
 
+// Nur eigene GET-Requests (App-Dateien) laufen über den Cache. Supabase und alle POST/PATCH gehen
+// unverändert ans Netz: offline schlagen sie dann echt fehl und landen in der Warteschlange der App.
 self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(req)
       .then(response => {
-        const clone = response.clone();
-        caches.open(CACHE).then(c => c.put(e.request, clone));
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE).then(c => c.put(req, clone)).catch(() => {});
+        }
         return response;
       })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('/samuel-dashboard/index.html')))
+      .catch(async () => {
+        const hit = await caches.match(req);
+        if (hit) return hit;
+        if (req.mode === 'navigate') { const idx = await caches.match('/samuel-dashboard/index.html'); if (idx) return idx; }
+        return Response.error();
+      })
   );
 });
