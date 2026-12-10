@@ -65,7 +65,7 @@ test('Push-Roundtrip: neu mit rev 1, Änderung → rev 2 mit Versionsprüfung; V
       assert.equal(r1.namen[n].ergebnis, 'angelegt', n);
       assert.equal(v._rev, 1);
       assert.equal(v._updated_by, 'claude');
-      assert.equal(v._schema, 2); // v4.1: Schema 2
+      assert.equal(v._schema, 3); // v4.1: Schema 3 (Zuhause-Varianten)
       assert.ok(Date.parse(v._updated_at));
       assert.ok(sameContent(v, fixture(n)), `${n}: Inhalt unverändert`);
       const datei = t.readContent(n);

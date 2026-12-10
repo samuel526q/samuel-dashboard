@@ -18,12 +18,40 @@ export function normState(v) {
   return s;
 }
 
+// ── Zuhause ───────────────────────────────────────────────────────────────────────────
+/** Ausstattung zu Hause (settings.zuhause.equipment); ohne Angabe: Körpergewicht, Kurzhanteln, Stange, Mini-Bänder. */
+export const HOME_DEFAULT = ['bw', 'db', 'bar', 'miniband'];
+export const homeEquipment = settings => (settings && settings.zuhause && settings.zuhause.equipment) || HOME_DEFAULT;
+/** Geht die Übung mit dieser Ausstattung? Unbekannte Übungen (z. B. frei benannte Warm-up-Schritte) gelten als machbar. */
+export function homeOk(exercises, id, equipment) {
+  const e = exById(exercises, id);
+  return !e || (e.equipment || []).some(x => equipment.includes(x));
+}
+/** Zuhause-Variante eines Slots, vollständig: fehlende Werte vom Gym-Slot, außer kg (Gym-Gewicht passt zu Hause nicht). */
+export function zuhauseSlot(slot) {
+  const z = typeof slot.zuhause === 'string' ? { ex: slot.zuhause } : isObj(slot.zuhause) ? slot.zuhause : {};
+  return {
+    ex: z.ex || slot.ex, saetze: z.saetze || slot.saetze || 3, reps: z.reps !== undefined ? z.reps : slot.reps || null,
+    sek: z.sek !== undefined ? z.sek : z.reps ? null : slot.sek || null, proSeite: z.proSeite ?? !!slot.proSeite,
+    kg: z.kg ?? null, notiz: z.notiz || '',
+  };
+}
+/** Schlüssel für Ziele/Rekorde/Verlauf: zu Hause eigener Fortschritt („<id>@zuhause“), damit leichte Hanteln das Gym-Ziel nicht senken. */
+export const stKey = (u, ort) => ((u && u.ort) || ort) === 'zuhause' ? `${u.ex}@zuhause` : u.ex;
+
 /** Übung aus einem Plan-Slot (Ort: gym/zuhause). Ziel-kg: Progressionsstand vor Plan-Vorgabe. */
 function fromSlot(slot, block, ort, state) {
-  const ex = ort === 'zuhause' && slot.zuhause ? slot.zuhause : slot.ex;
-  const ziel = state.ziele[ex] || {};
+  if (ort === 'zuhause') {
+    const z = zuhauseSlot(slot);
+    const ziel = state.ziele[`${z.ex}@zuhause`] || {};
+    return {
+      slot: slot.id, block: block.id, ex: z.ex, ort: 'zuhause', zielSaetze: z.saetze, reps: z.reps, sek: z.sek,
+      proSeite: z.proSeite, prio: slot.prio ?? null, kg: ziel.kg ?? z.kg ?? null, saetze: [], notiz: '', hinweis: z.notiz,
+    };
+  }
+  const ziel = state.ziele[slot.ex] || {};
   return {
-    slot: slot.id, block: block.id, ex, zielSaetze: slot.saetze || 3, reps: slot.reps || null, sek: slot.sek || null,
+    slot: slot.id, block: block.id, ex: slot.ex, zielSaetze: slot.saetze || 3, reps: slot.reps || null, sek: slot.sek || null,
     proSeite: !!slot.proSeite, prio: slot.prio ?? null, kg: ziel.kg ?? slot.kg ?? null, saetze: [], notiz: '',
   };
 }
@@ -40,20 +68,30 @@ export function planSession(workout, { ort = 'gym', state } = {}) {
 const dauer = sek => (sek >= 120 && sek % 60 === 0 ? `${sek / 60} Min` : `${sek} s`);
 /** Warm-up-Knoten: passende Kategorie aus der Bibliothek (workout.warmup, erste Variante) + eigene Primer des Workouts
  *  (Block „warmup“), Übungen nicht doppelt. null, wenn es nichts aufzuwärmen gibt. */
-export function warmupSteps(workout, warmups, ort = 'gym') {
+export function warmupSteps(workout, warmups, ort = 'gym', { exercises = null, equipment = HOME_DEFAULT } = {}) {
   if (!workout) return null;
   const kat = ((warmups && warmups.kategorien) || []).find(k => k.id === workout.warmup) || null;
   const v = kat ? kat.varianten[Object.keys(kat.varianten)[0]] : null;
-  const schritte = v ? v.schritte.map(x => ({ ...x })) : [];
+  let schritte = v ? v.schritte.map(x => ({ ...x })) : [];
+  // Zuhause: Schritt geht nicht mit der Ausstattung → erste machbare Alternative der Übung, sonst weglassen
+  if (ort === 'zuhause' && exercises) {
+    schritte = schritte.map(x => {
+      if (!x.ex || homeOk(exercises, x.ex, equipment)) return x;
+      const alt = ((exById(exercises, x.ex) || {}).alternativen || []).find(a => exById(exercises, a) && homeOk(exercises, a, equipment));
+      if (!alt) return null;
+      const { name, ...rest } = x; return { ...rest, ex: alt };
+    }).filter(Boolean);
+  }
   const da = new Set(schritte.map(x => x.ex).filter(Boolean));
   const blk = (workout.bloecke || []).find(b => b.id === 'warmup');
-  for (const sl of (blk && blk.slots) || []) {
-    const ex = ort === 'zuhause' && sl.zuhause ? sl.zuhause : sl.ex;
+  for (const sl0 of (blk && blk.slots) || []) {
+    const sl = ort === 'zuhause' ? { ...sl0, ...zuhauseSlot(sl0) } : sl0;
+    const ex = sl.ex;
     if (da.has(ex)) continue;
     da.add(ex);
     const n = sl.saetze || 1;
     const was = sl.sek ? dauer(sl.sek) : repsText(sl.reps);
-    schritte.push({ id: sl.id, ex, dosis: `${n > 1 ? `${n} × ` : ''}${was}${sl.proSeite ? '/Seite' : ''}${sl.kg ? ` · ${sl.kg} kg` : ''}`, notiz: sl.notiz || '' });
+    schritte.push({ id: sl0.id, ex, dosis: `${n > 1 ? `${n} × ` : ''}${was}${sl.proSeite ? '/Seite' : ''}${sl.kg ? ` · ${sl.kg} kg` : ''}`, notiz: sl.notiz || '' });
   }
   if (!schritte.length) return null;
   return {
@@ -98,7 +136,7 @@ export function logSet(w0, i, { kg, reps }, state, now = Date.now()) {
   const w = cp(w0); const u = w.uebungen[i];
   const heute = u.saetze.filter(s => s && s.reps != null);
   const set = { kg: +kg || 0, reps: +reps, rir: null, t: new Date(now).toISOString() };
-  if (istPR(state, u.ex, set, heute)) set.pr = true;
+  if (istPR(state, stKey(u, w.ort), set, heute)) set.pr = true;
   u.saetze.push(set);
   if (!w.start) w.start = set.t;
   return w;
@@ -118,7 +156,7 @@ export function swap(w0, i, exId, state) {
   const w = cp(w0); const u = w.uebungen[i];
   if (u.ex === exId) return w;
   u.getauscht = u.getauscht || u.ex;
-  u.ex = exId; u.kg = normState(state).ziele[exId]?.kg ?? null; u.saetze = [];
+  u.ex = exId; u.kg = normState(state).ziele[stKey(u, w.ort)]?.kg ?? null; u.saetze = []; delete u.hinweis;
   if (u.getauscht === exId) delete u.getauscht;
   return w;
 }
@@ -127,7 +165,8 @@ export function insert(w0, at, exId, exercises, state) {
   const v = e.vorgabe || {};
   w.uebungen.splice(Math.max(0, Math.min(at, w.uebungen.length)), 0, {
     slot: null, block: 'extra', ex: exId, zielSaetze: v.saetze || 3, reps: v.reps || null, sek: v.sek || null, proSeite: false,
-    prio: null, kg: normState(state).ziele[exId]?.kg ?? null, saetze: [], notiz: '', eingefuegt: true,
+    prio: null, kg: normState(state).ziele[w.ort === 'zuhause' ? `${exId}@zuhause` : exId]?.kg ?? null, saetze: [], notiz: '', eingefuegt: true,
+    ...(w.ort === 'zuhause' ? { ort: 'zuhause' } : {}),
   });
   return w;
 }
@@ -138,10 +177,10 @@ export function move(w0, from, to) {
 }
 
 /** Tausch-Liste: Alternativen + gleiches Bewegungsmuster zuerst, dann alles andere (Pool, gefiltert per Suche). */
-export function swapListe(exercises, exId, suche = '') {
+export function swapListe(exercises, exId, suche = '', equipment = null) {
   const cur = exById(exercises, exId) || {};
   const q = suche.trim().toLowerCase();
-  const all = exList(exercises).filter(e => e.id !== exId && (!q || e.name.toLowerCase().includes(q)));
+  const all = exList(exercises).filter(e => e.id !== exId && (!q || e.name.toLowerCase().includes(q)) && (!equipment || homeOk(exercises, e.id, equipment)));
   const alt = new Set(cur.alternativen || []);
   const oben = all.filter(e => alt.has(e.id) || (cur.muster && e.muster === cur.muster));
   const rest = all.filter(e => !oben.includes(e));
@@ -167,15 +206,16 @@ export function finish(w0, state0, tag, now = Date.now()) {
   const w = cp(w0); const st = normState(state0);
   const changes = [];
   for (const u of w.uebungen) {
+    const k = stKey(u, w.ort);
     const p = progression(u);
-    if (p && p.kg !== (st.ziele[u.ex] || {}).kg) { st.ziele[u.ex] = { kg: p.kg, seit: tag }; changes.push({ ex: u.ex, ...p }); }
+    if (p && p.kg !== (st.ziele[k] || {}).kg) { st.ziele[k] = { kg: p.kg, seit: tag }; changes.push({ ex: u.ex, ...(k !== u.ex ? { key: k } : {}), ...p }); }
     for (const s of u.saetze) {
       if (!s || !(s.kg > 0) || typeof s.reps !== 'number') continue;
-      const r = st.records[u.ex];
-      if (!r || s.kg > r.kg || (s.kg === r.kg && s.reps > r.reps)) st.records[u.ex] = { kg: s.kg, reps: s.reps, tag };
+      const r = st.records[k];
+      if (!r || s.kg > r.kg || (s.kg === r.kg && s.reps > r.reps)) st.records[k] = { kg: s.kg, reps: s.reps, tag };
     }
     const done = u.saetze.filter(s => s && s.reps != null).map(s => ({ kg: s.kg, reps: s.reps, rir: s.rir ?? null }));
-    if (done.length) st.verlauf[u.ex] = [{ tag, saetze: done }, ...(st.verlauf[u.ex] || []).filter(v => v.tag !== tag)].slice(0, 3);
+    if (done.length) st.verlauf[k] = [{ tag, saetze: done }, ...(st.verlauf[k] || []).filter(v => v.tag !== tag)].slice(0, 3);
   }
   w.fertig = true; w.fertigAt = new Date(now).toISOString();
   w.progression = changes;

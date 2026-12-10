@@ -14,7 +14,7 @@ export const LABELS = {
  * neueren Stand → App: „App-Update nötig“ (nicht „ungültig“), Dienst: pusht nicht. v4.1 (10.12.2026) = 2.
  * Regel: Ändert sich ein Schema, erst die App deployen, dann die Inhalte pushen.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3; // 3: settings.zuhause, slot.zuhause als Objekt, Equipment „miniband“
 /** Wer verweist auf wen (Workout → Übung …). Ändert sich ein Ziel, müssen die Nutzer neu geprüft werden. */
 export const REFS = { warmups: ['exercises'], workouts: ['exercises', 'warmups'], plan: ['workouts'], routines: ['supplements', 'exercises'], reha: ['exercises'] };
 export const cfgKey = name => `cfg_${name}`;
@@ -23,7 +23,7 @@ export const nameOfKey = key => (typeof key === 'string' && key.startsWith('cfg_
 export const ZEITEN = ['morgen', 'mittag', 'abend'];
 export const WOCHENTAGE = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'];
 export const MUSTER = ['squat', 'hinge', 'lunge', 'push', 'pull', 'core', 'plyo', 'iso', 'mobility', 'reha'];
-export const EQUIPMENT = ['gym', 'band', 'db', 'kb', 'bw', 'bar'];
+export const EQUIPMENT = ['gym', 'band', 'db', 'kb', 'bw', 'bar', 'miniband'];
 export const MODUS = ['hypertrophy', 'strength', 'power', 'iso', 'plyo', 'prehab', 'mobility'];
 export const BLOCK_IDS = ['warmup', 'haupt', 'zubehoer', 'isoplyo', 'finisher'];
 export const ITEM_TYPES = ['check', 'timer', 'count', 'dose', 'doses', 'flow', 'top3', 'top3_morgen', 'workout', 'mood', 'journal', 'knie'];
@@ -106,12 +106,22 @@ const DAYS = custom(v => {
 });
 
 const SCHRITTE = arr(obj({ id: id(), ex: opt(id()), name: opt(text()), dosis: opt(str()), sek: opt(int({ min: 1, max: 3600 })) }), { min: 1 });
+/** Zuhause-Variante eines Slots: Übungs-id oder { ex?, saetze?, reps?, sek?, proSeite?, kg?, notiz? } (fehlt ex → gleiche Übung). */
+const ZUHAUSE_OBJ = obj({
+  ex: opt(id()), saetze: opt(int({ min: 1, max: 10 })), reps: opt(nullable(REPS)), sek: opt(int({ min: 1, max: 3600 })),
+  proSeite: opt(bool()), kg: opt(num({ min: 0, max: 500 })), notiz: opt(str()),
+});
+const ZUHAUSE = custom(v => {
+  if (typeof v === 'string') return ID.test(v) ? null : `${show(v)} hat das falsche Format (klein, a–z, 0–9, _)`;
+  const e = []; check(ZUHAUSE_OBJ, v, '', e); return e.length ? e.join('; ') : null;
+});
 const VARIANTEN = map(obj({ minuten: int({ min: 1, max: 120 }), schritte: SCHRITTE }), { keyRe: ID, min: 1 });
 
 const SCHEMAS = {
   settings: obj({
     aufstehen: hhmm(), tagesgrenze: int({ min: 0, max: 12 }), zeitzone: text(), schlafZiel: opt(hhmm()),
     phasen: obj({ morgen: hhmm(), tag: hhmm(), abend: hhmm() }),
+    zuhause: opt(obj({ equipment: arr(str({ enum: EQUIPMENT }), { min: 1 }), kgMax: opt(num({ min: 0, max: 100 })), notiz: opt(str()) })),
   }, { meta: true }),
 
   supplements: obj({
@@ -145,7 +155,7 @@ const SCHEMAS = {
         slots: arr(obj({
           id: id(), ex: id(), saetze: int({ min: 1, max: 10 }), reps: nullable(REPS), sek: opt(int({ min: 1, max: 3600 })),
           proSeite: opt(bool()), kg: opt(num({ min: 0, max: 500 })), prio: int({ min: 1, max: 3 }),
-          zuhause: opt(id()), notiz: opt(str()),
+          zuhause: opt(ZUHAUSE), notiz: opt(str()),
         }), { min: 1 }),
       }), { min: 1 }),
     }), { min: 1 }),
@@ -268,7 +278,9 @@ const RULES = {
         const p = `workouts[${wi}:${w.id}].bloecke[${bi}].slots[${si}:${s.id}]`;
         if (s.reps && s.reps.min > s.reps.max) errs.push(`${p}.reps: min (${s.reps.min}) ist größer als max (${s.reps.max})`);
         if (ex && !ex.has(s.ex)) errs.push(`${p}.ex: Übung „${s.ex}“ gibt es nicht in den Übungen`);
-        if (ex && s.zuhause && !ex.has(s.zuhause)) errs.push(`${p}.zuhause: Übung „${s.zuhause}“ gibt es nicht in den Übungen`);
+        const zid = typeof s.zuhause === 'string' ? s.zuhause : s.zuhause && s.zuhause.ex;
+        if (ex && zid && !ex.has(zid)) errs.push(`${p}.zuhause: Übung „${zid}“ gibt es nicht in den Übungen`);
+        if (s.zuhause && s.zuhause.reps && s.zuhause.reps.min > s.zuhause.reps.max) errs.push(`${p}.zuhause.reps: min ist größer als max`);
       }));
     });
   },

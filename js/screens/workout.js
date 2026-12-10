@@ -74,7 +74,7 @@ function freiHtml(A, wos) {
 }
 
 // ── Warm-up ─────────────────────────────────────────────────────────────────────────
-function warmupOf(A, workout, wkt) { return W.warmupSteps(workout, A.content.warmups, (wkt && wkt.ort) || 'gym'); }
+function warmupOf(A, workout, wkt) { return W.warmupSteps(workout, A.content.warmups, (wkt && wkt.ort) || 'gym', { exercises: A.content.exercises, equipment: W.homeEquipment(A.content.settings) }); }
 const warmupDone = (wkt, wu) => wu.schritte.every(s => wkt.warmup.done[s.id]);
 function stepName(A, s) { return s.name || W.exName(A.content.exercises, s.ex); }
 const dosisKurz = s => String(s.dosis || (s.sek ? `${s.sek} s` : '')).split(', ')[0];
@@ -107,7 +107,7 @@ function exHtml(A, wkt, u, i, active, prevDone) {
     <div class="nd-b">
       <button class="nd-t" data-act="${open ? 'wo-swap-open' : 'wo-open'}" data-i="${i}">${esc(ex.name)}${open && !wkt.fertig ? ' <span class="dur swap-i" aria-hidden="true">⇄</span>' : ''}${pr ? ' <span class="pr">Rekord</span>' : ''}</button>
       <div class="nd-s${open ? '' : ' quiet'}">${aus ? 'ausgelassen · ' : n && !open && !done ? `${n} von ${u.zielSaetze} Sätzen · ` : ''}${esc(ziel)}${tags ? ` · ${esc(tags)}` : ''}</div>
-      <div class="panel">${open ? panelHtml(A, wkt, u, i) : ''}</div>
+      <div class="panel">${open ? `${u.hinweis ? `<p class="how">${esc(u.hinweis)}</p>` : ''}${panelHtml(A, wkt, u, i)}` : ''}</div>
     </div></div>`;
 }
 const saetze = n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`;
@@ -117,7 +117,7 @@ function panelHtml(A, wkt, u, i) {
   if (A.ui.woSwap === i) return swapHtml(A, wkt, u, i);
   const v = A.ui.woVal && A.ui.woVal.i === i ? A.ui.woVal : W.vorschlag(u);
   const n = W.logged(u);
-  const verlauf = (W.normState(A.store.get(W.STATE)).verlauf[u.ex] || [])[0];
+  const verlauf = (W.normState(A.store.get(W.STATE)).verlauf[W.stKey(u, wkt.ort)] || [])[0];
   const letztes = verlauf ? `<div class="quiet hist-l">Letztes Mal: ${verlauf.saetze.map(s => `${fmtKg(s.kg)}&nbsp;×&nbsp;${s.reps}`).join(', ')}</div>` : '';
   const sets = u.saetze.map((s, k) => s ? `<div class="set-l"><span>${k + 1}</span>${fmtKg(s.kg)}&nbsp;kg × ${s.reps}${s.rir != null ? ` <span class="quiet">· RIR ${s.rir}</span>` : ''}${s.pr ? ' <b class="pr">Rekord</b>' : ''}</div>` : '').join('');
   if (wkt.fertig) return `${sets}${letztes}`;
@@ -153,7 +153,7 @@ function panelHtml(A, wkt, u, i) {
 function swapHtml(A, wkt, u, i) {
   const q = A.ui.woQ || '';
   const drin = new Set(wkt.uebungen.map(x => x.ex));
-  const { oben: o, rest: r } = W.swapListe(A.content.exercises, u.ex, q);
+  const { oben: o, rest: r } = W.swapListe(A.content.exercises, u.ex, q, wkt.ort === 'zuhause' ? W.homeEquipment(A.content.settings) : null);
   const oben = o.filter(e => !drin.has(e.id)), rest = r.filter(e => !drin.has(e.id) || q);
   const row = e => `<button class="sub-nd wo-step" data-act="wo-swap" data-i="${i}" data-ex="${esc(e.id)}"><i></i><span class="nm">${esc(e.name)}</span>${drin.has(e.id) ? '<span class="r">schon im Training</span>' : ''}</button>`;
   return `<div class="lbl">${esc(W.exName(A.content.exercises, u.ex))} heute tauschen gegen</div>
@@ -165,7 +165,8 @@ function swapHtml(A, wkt, u, i) {
 function insertHtml(A, wkt, at) {
   const q = A.ui.woQ || '';
   const drin = new Set(wkt.uebungen.map(x => x.ex));
-  const list = W.exList(A.content.exercises).filter(e => !drin.has(e.id) && (!q || e.name.toLowerCase().includes(q.trim().toLowerCase()))).slice(0, q ? 14 : 8);
+  const eq = wkt.ort === 'zuhause' ? W.homeEquipment(A.content.settings) : null;
+  const list = W.exList(A.content.exercises).filter(e => !drin.has(e.id) && (!eq || W.homeOk(A.content.exercises, e.id, eq)) && (!q || e.name.toLowerCase().includes(q.trim().toLowerCase()))).slice(0, q ? 14 : 8);
   return `<div class="ins">
     <input class="field" data-in="wo-q" placeholder="Übung suchen …" value="${esc(q)}" aria-label="Übung suchen">
     ${list.map(e => `<button class="sub-nd wo-step" data-act="wo-ins" data-at="${at}" data-ex="${esc(e.id)}"><i></i><span class="nm">${esc(e.name)}</span></button>`).join('')}

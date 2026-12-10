@@ -110,3 +110,20 @@ test('Hilfsfunktionen: Keys, Meta entfernen, stabiler Vergleich, Kurzbeschreibun
   assert.equal(describe('plan', load('plan')), '2×/Woche · lower_t → upper_t');
   assert.equal(describe('reha', load('reha')), '6 Tracks · Schmerzbremse ab 4/10');
 });
+
+test('Zuhause-Variante: Übungs-id oder Objekt; Ausstattung in den Einstellungen', () => {
+  const c = all();
+  const sl = c.workouts.workouts[0].bloecke[0].slots[0];
+  sl.zuhause = { ex: 'squat_home', reps: { min: 12, max: 20 }, notiz: 'x' };
+  c.settings.zuhause = { equipment: ['bw', 'db', 'bar', 'miniband'], kgMax: 15 };
+  assert.equal(validateAll(c).ok, true);
+  sl.zuhause = { ex: 'gibts_nicht' };
+  has(validateAll(c).fehler.workouts, /\.zuhause: Übung „gibts_nicht“ gibt es nicht/);
+  sl.zuhause = { wdh: 3 };
+  c.settings.zuhause = { equipment: ['hantelbank'] };
+  const r = validateAll(c);
+  has(r.fehler.workouts, /wdh: unbekanntes Feld/);
+  has(r.fehler.settings, /zuhause\.equipment\[0\]: „hantelbank“ ist nicht erlaubt/);
+  sl.zuhause = { reps: { min: 9, max: 5 } };
+  has(validateAll(c).fehler.workouts, /zuhause\.reps: min ist größer als max/);
+});

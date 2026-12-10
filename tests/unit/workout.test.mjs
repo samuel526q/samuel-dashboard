@@ -111,3 +111,39 @@ test('Warm-up-Knoten: Bibliothek + eigene Primer des Workouts, Block „warmup�
   assert.deepEqual(up.schritte.map(s => [s.ex, s.dosis]), [['mob_a', '2 × 10']]);
   assert.equal(W.warmupSteps({ id: 'x', bloecke: [] }, WU), null);
 });
+
+test('Zuhause: Objekt-Variante erbt vom Gym-Slot (ohne kg), eigener Fortschritt unter „<id>@zuhause“', () => {
+  const st = { ziele: { hinge_a: { kg: 70 }, 'squat_home@zuhause': { kg: 8 } } };
+  const h = W.planSession(lower, { ort: 'zuhause', state: st });
+  assert.deepEqual(h.uebungen.map(u => [u.ex, u.ort]), [['squat_home', 'zuhause'], ['hinge_a', 'zuhause'], ['iso_a', 'zuhause']]);
+  assert.equal(h.uebungen[0].kg, 8);
+  assert.equal(h.uebungen[1].kg, null, 'Gym-Gewicht 60/70 kg gilt zu Hause nicht');
+  assert.deepEqual(h.uebungen[1].reps, { min: 12, max: 20 });
+  assert.equal(h.uebungen[1].hinweis, 'Test-Hinweis zuhause');
+  assert.equal(h.uebungen[2].sek, 45);
+  let w = h;
+  for (let k = 0; k < 3; k++) w = W.logSet(w, 1, { kg: 7.5, reps: 20 }, st);
+  const { state, changes } = W.finish(w, st, '2026-12-10');
+  assert.equal(state.ziele.hinge_a.kg, 70, 'Gym-Ziel bleibt');
+  assert.equal(state.ziele['hinge_a@zuhause'].kg, 8.75);
+  assert.deepEqual(state.records['hinge_a@zuhause'], { kg: 7.5, reps: 20, tag: '2026-12-10' });
+  assert.equal(state.records.hinge_a, undefined);
+  assert.equal(state.verlauf['hinge_a@zuhause'][0].saetze.length, 3);
+  assert.equal(changes[0].key, 'hinge_a@zuhause');
+  assert.equal(W.stKey({ ex: 'a' }, 'gym'), 'a');
+});
+
+test('Zuhause: Tausch-Liste und Warm-up nur mit Ausstattung von zu Hause', () => {
+  const eq = W.homeEquipment(null);
+  assert.deepEqual(eq, W.HOME_DEFAULT);
+  assert.deepEqual(W.homeEquipment({ zuhause: { equipment: ['bw'] } }), ['bw']);
+  const alle = W.swapListe(EX, 'squat_a', '');
+  const heim = W.swapListe(EX, 'squat_a', '', eq);
+  assert.ok([...alle.oben, ...alle.rest].some(e => e.id === 'hinge_a'));
+  assert.ok(![...heim.oben, ...heim.rest].some(e => e.id === 'hinge_a'), 'Gym-Übung fehlt zu Hause');
+  assert.ok(heim.oben.some(e => e.id === 'squat_home'));
+  const wu = { kategorien: [{ id: 'k', titel: 'K', varianten: { a: { minuten: 5, schritte: [{ id: 's1', ex: 'hinge_a' }, { id: 's2', ex: 'squat_a' }, { id: 's3', name: 'Kreisen' }] } } }] };
+  const wo = { id: 'x', warmup: 'k', bloecke: [] };
+  assert.deepEqual(W.warmupSteps(wo, wu, 'gym', { exercises: EX }).schritte.map(s => s.ex || s.name), ['hinge_a', 'squat_a', 'Kreisen']);
+  assert.deepEqual(W.warmupSteps(wo, wu, 'zuhause', { exercises: EX, equipment: eq }).schritte.map(s => s.ex || s.name), ['squat_a', 'Kreisen']);
+});

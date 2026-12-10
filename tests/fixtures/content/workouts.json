@@ -31,7 +31,14 @@
                 "max": 5
               },
               "kg": 60,
-              "prio": 1
+              "prio": 1,
+              "zuhause": {
+                "reps": {
+                  "min": 12,
+                  "max": 20
+                },
+                "notiz": "Test-Hinweis zuhause"
+              }
             }
           ]
         },

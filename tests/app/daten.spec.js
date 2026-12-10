@@ -71,7 +71,7 @@ test('Ungültige Routinen in Supabase → letzter gültiger Stand + Hinweis; neu
   await app.reload();
   await expect(page.locator('#notes')).toContainText('Inhalt prüfen');
   await expect(page.locator('#st-satz')).toHaveText('Aufstehen ist dran.'); // Cache greift
-  app.fake.set('cfg_routines', { ...clone(CONTENT.routines), _schema: 3 });
+  app.fake.set('cfg_routines', { ...clone(CONTENT.routines), _schema: 99 });
   await app.reload();
   await expect(page.locator('#notes')).toContainText('App-Update nötig');
   await app.go('settings');

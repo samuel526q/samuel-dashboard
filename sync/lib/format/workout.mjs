@@ -48,7 +48,7 @@ export function fromWkt(tag, v, data = {}) {
   const slotName = id => { for (const b of (w && w.bloecke) || []) for (const sl of b.slots || []) if (sl.id === id) return name(sl.ex); return String(id); };
   const repsZiel = u => (u.sek ? `${u.sek} s` : isObj(u.reps) ? (u.reps.min === u.reps.max ? String(u.reps.min) : `${u.reps.min}-${u.reps.max}`) : null);
   return {
-    tag, quelle: 'wkt', split: w ? w.name : String(v.workout || '?'), abgeschlossen: v.fertig === true,
+    tag, quelle: 'wkt', split: `${w ? w.name : String(v.workout || '?')}${v.ort === 'zuhause' ? ' · Zuhause' : ''}`, abgeschlossen: v.fertig === true,
     uebungen: v.uebungen.filter(isObj).map(u => ({
       name: name(u.ex),
       ziel: { saetze: u.zielSaetze ?? null, reps: repsZiel(u), kg: u.kg ?? null, bw: false },
@@ -222,7 +222,7 @@ export function build(data, { today }) {
   const ws = isObj(data.wo_state) ? data.wo_state : null;
   if (ws && isObj(ws.ziele) && Object.keys(ws.ziele).length) {
     const exs = isObj(data.cfg_exercises) && Array.isArray(data.cfg_exercises.exercises) ? data.cfg_exercises.exercises : [];
-    const nm = id => (exs.find(e => e.id === id) || {}).name || id;
+    const nm = id => { const [b, o] = String(id).split('@'); return `${(exs.find(e => e.id === b) || {}).name || b}${o === 'zuhause' ? ' (zuhause)' : ''}`; };
     L.push('## Nächste Ziel-Gewichte (`wo_state`, Progression der App)', '');
     L.push(table(['Übung', 'Ziel', 'seit'], Object.entries(ws.ziele).filter(([, z]) => isObj(z))
       .map(([id, z]) => [inline(nm(id)), `${num(Number(z.kg) || 0)} kg`, z.seit ? fmtTag(z.seit) : '–'])), '');
