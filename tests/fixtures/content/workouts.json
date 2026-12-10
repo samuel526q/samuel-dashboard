@@ -1,0 +1,87 @@
+{
+  "workouts": [
+    {
+      "id": "lower_t",
+      "name": "Test Lower",
+      "fokus": "Unterkörper",
+      "minuten": 60,
+      "bloecke": [
+        {
+          "id": "haupt",
+          "slots": [
+            {
+              "id": "s1",
+              "ex": "squat_a",
+              "saetze": 4,
+              "reps": {
+                "min": 6,
+                "max": 8
+              },
+              "kg": 40,
+              "prio": 1,
+              "zuhause": "squat_home"
+            },
+            {
+              "id": "s2",
+              "ex": "hinge_a",
+              "saetze": 4,
+              "reps": {
+                "min": 5,
+                "max": 5
+              },
+              "kg": 60,
+              "prio": 1
+            }
+          ]
+        },
+        {
+          "id": "isoplyo",
+          "slots": [
+            {
+              "id": "s3",
+              "ex": "iso_a",
+              "saetze": 3,
+              "reps": null,
+              "sek": 45,
+              "prio": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upper_t",
+      "name": "Test Upper",
+      "minuten": 45,
+      "bloecke": [
+        {
+          "id": "haupt",
+          "slots": [
+            {
+              "id": "s1",
+              "ex": "pull_a",
+              "saetze": 3,
+              "reps": {
+                "min": 8,
+                "max": 10
+              },
+              "kg": 50,
+              "prio": 1
+            },
+            {
+              "id": "s2",
+              "ex": "push_a",
+              "saetze": 3,
+              "reps": {
+                "min": 6,
+                "max": 8
+              },
+              "kg": 15,
+              "prio": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

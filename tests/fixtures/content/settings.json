@@ -1,0 +1,11 @@
+{
+  "aufstehen": "09:00",
+  "tagesgrenze": 5,
+  "zeitzone": "Europe/Berlin",
+  "schlafZiel": "23:00",
+  "phasen": {
+    "morgen": "05:00",
+    "tag": "11:00",
+    "abend": "20:00"
+  }
+}

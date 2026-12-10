@@ -1,0 +1,135 @@
+{
+  "blocks": [
+    {
+      "id": "morgen",
+      "title": "Morgen",
+      "phase": "morgen",
+      "bis": "11:00",
+      "items": [
+        {
+          "id": "aufstehen",
+          "type": "check",
+          "label": "Aufstehen",
+          "hint": "feste Zeit",
+          "core": true
+        },
+        {
+          "id": "med_morgen",
+          "type": "dose",
+          "ref": "test_med",
+          "zeit": "morgen"
+        },
+        {
+          "id": "supps_morgen",
+          "type": "doses",
+          "zeit": "morgen"
+        },
+        {
+          "id": "block1",
+          "type": "timer",
+          "label": "45 Min Hauptprojekt",
+          "minuten": 45,
+          "core": true
+        },
+        {
+          "id": "mobility",
+          "type": "flow",
+          "ref": "mobility",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "tag",
+      "title": "Tag",
+      "phase": "tag",
+      "items": [
+        {
+          "id": "top3",
+          "type": "top3"
+        },
+        {
+          "id": "training",
+          "type": "workout"
+        }
+      ]
+    },
+    {
+      "id": "abend",
+      "title": "Abend",
+      "phase": "abend",
+      "ab": "20:00",
+      "items": [
+        {
+          "id": "meditation",
+          "type": "timer",
+          "label": "Meditation",
+          "minuten": 10
+        },
+        {
+          "id": "stimmung",
+          "type": "mood"
+        },
+        {
+          "id": "journal",
+          "type": "journal"
+        },
+        {
+          "id": "morgen3",
+          "type": "top3_morgen"
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "mobility",
+      "title": "Mobility",
+      "varianten": {
+        "kurz": {
+          "minuten": 8,
+          "schritte": [
+            {
+              "id": "m1",
+              "ex": "mob_a",
+              "dosis": "10×"
+            }
+          ]
+        },
+        "voll": {
+          "minuten": 18,
+          "schritte": [
+            {
+              "id": "m1",
+              "ex": "mob_a",
+              "dosis": "10×"
+            },
+            {
+              "id": "m2",
+              "ex": "mob_b",
+              "dosis": "30 s/Seite",
+              "sek": 30
+            },
+            {
+              "id": "m3",
+              "name": "Test-Dehnung frei",
+              "dosis": "30 s"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "schlechterTag": {
+    "items": [
+      {
+        "id": "raus_10",
+        "label": "10 Min raus"
+      },
+      {
+        "id": "duschen",
+        "label": "Duschen"
+      }
+    ]
+  }
+}

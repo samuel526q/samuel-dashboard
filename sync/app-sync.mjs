@@ -1,30 +1,43 @@
 #!/usr/bin/env node
-// App-Sync v1: spiegelt die App-Daten (Supabase app_state) als lesbare Dateien in den Workspace.
-// Nur Node-Standardbibliothek. Schreibt in Supabase ausschließlich `sync_heartbeat`.
+// App-Sync: spiegelt die App-Daten (Supabase app_state) als lesbare Dateien in den Workspace
+// und gleicht die Inhalte (Code/app-inhalte/*.json ↔ cfg_*) ab. Nur Node-Standardbibliothek.
+// Schreibt in Supabase ausschließlich sync_heartbeat, sync_notice und cfg_* (mit Versionsprüfung).
 //
-//   node sync/app-sync.mjs status      Heartbeat-Alter, letzter Spiegel, Fehler
+//   node sync/app-sync.mjs status      Heartbeat-Alter, letzter Spiegel, Fehler, Inhalte
 //   node sync/app-sync.mjs mirror      einmal spiegeln
-//   node sync/app-sync.mjs watch       Dauerbetrieb (Abgleich alle 60 s, Heartbeat alle 5 Min)
+//   node sync/app-sync.mjs watch       Dauerbetrieb (Abgleich alle 60 s, Inhalte bei Dateiänderung, Heartbeat alle 5 Min)
 //   node sync/app-sync.mjs brief       max. 5 Zeilen für den Claude-SessionStart-Hook (nur lokal, nie Fehlercode)
+//   node sync/app-sync.mjs validate | push | pull | diff | rollback   Inhalte (siehe HELP)
 //   node sync/app-sync.mjs install     Windows-Autostart einrichten · uninstall: entfernen
-// Optionen: --no-heartbeat · --workspace <pfad>
+// Optionen: --no-heartbeat · --workspace <pfad> · --content-dir <pfad> · --confirm · --force
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const HELP = `App-Sync v1 – spiegelt App-Daten aus Supabase in den Workspace
+export const HELP = `App-Sync v1 – spiegelt App-Daten aus Supabase in den Workspace und gleicht die Inhalte ab
 
 Befehle:
-  status      Zustand: Heartbeat-Alter, letzter Spiegel, Fehler
+  status      Zustand: Heartbeat-Alter, letzter Spiegel, Fehler, Inhalte (rev je Datei)
   mirror      einmal spiegeln
   watch       Dauerbetrieb (nur eine Instanz: Port 48791 oder APP_SYNC_PORT)
   brief       Kurzinfo (max. 5 Zeilen) für den Claude-SessionStart-Hook
   install     Windows-Autostart einrichten
   uninstall   Windows-Autostart entfernen
 
+Inhalte (Code/app-inhalte/<name>.json ↔ Supabase cfg_<name>):
+  validate    nur die Dateien prüfen (kein Netz), Fehler je Datei
+  push        einmal abgleichen: gültige Änderungen hochladen, neuere Supabase-Stände holen
+  pull        nur holen (Supabase → Dateien); lokale Änderungen bleiben
+  diff        je Inhalt: synchron / Datei geändert / Supabase neuer / beide / ungültig / fehlt
+  rollback    Migration zurücknehmen: zeigt nur an; mit --confirm löschen (cfg_* mit _migriert und rev 1)
+  Konflikt (Datei und Supabase geändert): Supabase gewinnt, die Datei landet in _konflikte/.
+
 Optionen:
   --no-heartbeat       nichts nach Supabase schreiben (auch kein sync_heartbeat)
   --workspace <pfad>   Workspace-Ordner (sonst APP_SYNC_WORKSPACE oder zwei Ebenen über dem Repo)
+  --content-dir <pfad> Inhalts-Ordner (sonst APP_SYNC_CONTENT_DIR oder <workspace>/Code/app-inhalte)
   --accept-shrink      nur mirror: deutlich weniger Keys als zuletzt einmalig als gewollt übernehmen
+  --confirm            nur rollback: wirklich löschen
+  --force              nur rollback: auch seit der Migration geänderte Inhalte löschen
 
 Zugang: SUPABASE_URL / SUPABASE_ANON_KEY aus der Umgebung oder <workspace>/.secrets/keys.env`;
 
@@ -36,6 +49,10 @@ export function parseArgs(argv) {
     const a = argv[i];
     if (a === '--no-heartbeat') opts.heartbeat = false;
     else if (a === '--accept-shrink') opts.acceptShrink = true;
+    else if (a === '--confirm') opts.confirm = true;
+    else if (a === '--force') opts.force = true;
+    else if (a === '--content-dir') { if (argv[i + 1] == null) fehler.push('--content-dir braucht einen Pfad'); else opts.contentDir = argv[++i]; }
+    else if (a.startsWith('--content-dir=')) opts.contentDir = a.slice('--content-dir='.length);
     else if (a === '--workspace') { if (argv[i + 1] == null) fehler.push('--workspace braucht einen Pfad'); else opts.workspace = argv[++i]; }
     else if (a.startsWith('--workspace=')) opts.workspace = a.slice('--workspace='.length);
     else if (a === '-h' || a === '--help') cmd = cmd || 'help';

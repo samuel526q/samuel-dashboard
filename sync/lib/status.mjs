@@ -61,7 +61,10 @@ export class Status {
     this.log(`wieder ok (${kanal}) nach ${cur.anzahl} Fehlversuch${cur.anzahl === 1 ? '' : 'en'}`, now);
   }
 
-  /** Letzte n Fehler für den Heartbeat. */
+  /** Fehler, die gerade bestehen (je Kanal) – für den Heartbeat; behobene fallen raus. */
+  aktuelleFehler() { return Object.entries(this.d.aktuell).map(([kanal, f]) => ({ seit: f.seit, msg: `${kanal}: ${f.msg}` })); }
+
+  /** Letzte n Fehler für den Heartbeat (Verlauf, auch behobene). */
   letzteFehler(n = 5) { return this.d.fehler.slice(-n).map(f => ({ at: f.at, msg: `${f.kanal}: ${f.msg}` })); }
 
   async save(now = new Date()) {

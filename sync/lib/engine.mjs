@@ -9,8 +9,10 @@ import { writeAtomic, readJson } from './fsutil.mjs';
 import { Status } from './status.mjs';
 import { acquireLock, probeBanner } from './lock.mjs';
 import { loadSecrets, assertWorkspace, DIENST } from './config.mjs';
+import { createContentRunner } from './content.mjs';
 
-export const OWN_KEYS = new Set(['sync_heartbeat']); // schreibt der Dienst selbst → kein Grund zum Nachladen
+export const OWN_KEYS = new Set(['sync_heartbeat', 'sync_notice']); // schreibt der Dienst selbst → kein Grund zum Nachladen
+const istCfg = k => typeof k === 'string' && k.startsWith('cfg_');
 export const MIN_ANTEIL = 0.5; // weniger als 50 % der zuletzt gesehenen Keys → Antwort gilt als unvollständig
 
 /**
@@ -114,7 +116,8 @@ export class SyncEngine {
       at: now.toISOString(),
       dienst: DIENST,
       letzterAbgleich: status.data.letzterAbgleich,
-      fehler: status.letzteFehler(5),
+      fehler: status.letzteFehler(5),     // Verlauf (auch behobene)
+      aktuell: status.aktuelleFehler(),    // nur bestehende Fehler → zählt die App
     };
     await this.client.upsert('sync_heartbeat', value, value.at);
     status.data.letzterHeartbeat = value.at;
@@ -187,6 +190,8 @@ export async function startWatch(cfg, { now = () => new Date(), onTick = null } 
   await engine.loadSeen();
   status.data.watch = { pid: process.pid, seit: now().toISOString(), port: cfg.port };
   status.log(`Start (watch, PID ${process.pid}, Abgleich alle ${Math.round(cfg.pollMs / 1000)} s${cfg.heartbeat ? '' : ', ohne Heartbeat'})`);
+  // Inhalte (I2): eigener Abgleich mit Ordner-Beobachtung. Fehler dort bleiben im Kanal „inhalte“ und stören den Spiegel nicht.
+  const inhalt = createContentRunner(cfg, { client: engine.client, status, now, signal: ac.signal });
 
   let stopped = false;
   let erstAbgleich = true;
@@ -194,10 +199,11 @@ export async function startWatch(cfg, { now = () => new Date(), onTick = null } 
 
   async function tick() {
     const t = now();
-    let abgleichOk = false;
+    let abgleichOk = false, cfgGeaendert = false;
     try {
       if (erstAbgleich || t.getTime() - lastFull >= cfg.fullMs) {
         const r = await engine.fullSync();
+        cfgGeaendert = true; // Start (Nachholen) und stündlich: Inhalte immer mit abgleichen
         lastFull = t.getTime();
         status.data.letzterVollabgleich = t.toISOString();
         if (erstAbgleich) status.log(`Vollabgleich: ${r.keys} Keys, nachgeholt: ${r.nachgeholt.length ? kurz(r.nachgeholt) : 'nichts'}${r.entfernt.length ? `, entfernt: ${kurz(r.entfernt)}` : ''}`, t);
@@ -206,6 +212,7 @@ export async function startWatch(cfg, { now = () => new Date(), onTick = null } 
         status.data.keys = r.keys;
       } else {
         const r = await engine.poll();
+        cfgGeaendert = r.changed.some(istCfg) || r.removed.some(istCfg);
         status.data.keys = r.keys;
         if (r.changed.length || r.removed.length) status.log(`Änderungen: ${r.changed.length ? kurz(r.changed) : ''}${r.removed.length ? ` entfernt: ${kurz(r.removed)}` : ''}`.trim(), t);
       }
@@ -219,6 +226,10 @@ export async function startWatch(cfg, { now = () => new Date(), onTick = null } 
       if (ac.signal.aborted) return;
       status.error('abgleich', e.message, t);
     }
+    // Inhalte nur nach plausiblem Abgleich (B1: leere Antwort ≠ „alles gelöscht“). lauf() wirft nie.
+    if (abgleichOk && (cfgGeaendert || inhalt.offen)) await inhalt.lauf(cfgGeaendert ? 'Supabase' : 'Wiederholung');
+    if (ac.signal.aborted) return;
+    inhalt.beobachte();
     if (abgleichOk && cfg.heartbeat && t.getTime() - lastHb >= cfg.heartbeatMs) {
       try { await engine.heartbeat(status); lastHb = t.getTime(); status.ok('heartbeat', t); } catch (e) { if (!ac.signal.aborted) status.error('heartbeat', e.message, t); }
     }
@@ -244,8 +255,10 @@ export async function startWatch(cfg, { now = () => new Date(), onTick = null } 
   function stop() {
     if (stopping) return stopping;
     stopped = true; ac.abort(); if (wake) wake();
+    const inhaltStopp = inhalt.stop();
     stopping = (async () => {
       await loop;
+      await inhaltStopp;
       status.data.watch = null;
       status.log('Stopp (watch)');
       await status.save(now()).catch(() => {});
@@ -253,5 +266,5 @@ export async function startWatch(cfg, { now = () => new Date(), onTick = null } 
     })();
     return stopping;
   }
-  return { ready, stop, status, engine, port: cfg.port };
+  return { ready, stop, status, engine, inhalt, port: cfg.port };
 }

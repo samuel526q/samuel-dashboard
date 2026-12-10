@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 export const DIENST = 'app-sync v1';
 export const DEFAULT_PORT = 48791;
 export const MIRROR_SUBDIR = path.join('02 Projects', 'Fitness & Workout', 'App-Daten');
+export const CONTENT_SUBDIR = path.join('Code', 'app-inhalte');
 export const VBS_NAME = 'Samuel App-Sync.vbs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -31,6 +32,10 @@ export function loadConfig(opts = {}, env = process.env) {
   return {
     workspace,
     mirrorDir: path.join(workspace, MIRROR_SUBDIR),
+    // Inhalte (I2): lokal, nicht im Repo. Override für Tests: --content-dir / APP_SYNC_CONTENT_DIR
+    contentDir: path.resolve(opts.contentDir || env.APP_SYNC_CONTENT_DIR || path.join(workspace, CONTENT_SUBDIR)),
+    contentDebounceMs: num(opts.contentDebounceMs ?? env.APP_SYNC_CONTENT_DEBOUNCE_MS, 2000),
+    noticeKeepMs: num(opts.noticeKeepMs ?? env.APP_SYNC_NOTICE_KEEP_MS, 24 * 3600_000), // Konflikt-Hinweise so lange sichtbar
     stateDir,
     statusFile: path.resolve(opts.statusFile || env.APP_SYNC_STATUS_FILE || path.join(SYNC_DIR, 'sync-status.md')),
     port: num(opts.port ?? env.APP_SYNC_PORT, DEFAULT_PORT),
@@ -43,6 +48,8 @@ export function loadConfig(opts = {}, env = process.env) {
     timeoutMs: num(opts.timeoutMs ?? env.APP_SYNC_TIMEOUT_MS, 15_000),
     pageSize: num(opts.pageSize ?? env.APP_SYNC_PAGE_SIZE, 500),
     acceptShrink: opts.acceptShrink === true,
+    confirm: opts.confirm === true, // rollback: wirklich löschen
+    force: opts.force === true,     // rollback: auch seit der Migration geänderte Inhalte
     heartbeat: opts.heartbeat !== false,
     workspaceExplicit: !!(opts.workspace || env.APP_SYNC_WORKSPACE),
   };

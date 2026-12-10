@@ -16,7 +16,7 @@ test('S1: Offline Geschriebenes wird vor dem Laden hochgeladen und bleibt sichtb
 test('S2: Fehlerhafter reha_plan blockiert den Start nicht – andere Tabs funktionieren', async ({ page }) => {
   const plan = clone(REHA_PLAN);
   plan.tracks.forEach(t => t.levels.forEach(l => { delete l.ex; })); // z. B. von Hand kaputt gespeichert
-  const app = await openApp(page, { rows: { reha_plan: plan } });
+  const app = await openApp(page, { rows: { reha_plan: plan, cfg_reha: undefined } }); // ohne cfg_reha liest die App noch reha_plan
   await expect(page.locator('#sync-err-msg')).toBeVisible();
   await app.tab('workout');
   await expect(page.locator('#pb-workout .ex-card').first()).toBeVisible();

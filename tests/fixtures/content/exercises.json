@@ -1,0 +1,193 @@
+{
+  "exercises": [
+    {
+      "id": "squat_a",
+      "name": "Test-Kniebeuge",
+      "muster": "squat",
+      "muskeln": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": [
+        "gym",
+        "db"
+      ],
+      "modus": "hypertrophy",
+      "knie": "med",
+      "vorgabe": {
+        "saetze": 3,
+        "reps": {
+          "min": 8,
+          "max": 12
+        },
+        "pause": 90
+      },
+      "progression": "double",
+      "alternativen": [
+        "squat_home"
+      ],
+      "legacy": {
+        "ids": [
+          "lo_1"
+        ],
+        "namen": [
+          "Alte Test-Kniebeuge"
+        ]
+      }
+    },
+    {
+      "id": "squat_home",
+      "name": "Test-Kniebeuge zu Hause",
+      "muster": "squat",
+      "muskeln": [
+        "quads"
+      ],
+      "equipment": [
+        "db",
+        "bw"
+      ],
+      "modus": "hypertrophy",
+      "knie": "med",
+      "vorgabe": {
+        "saetze": 3,
+        "reps": {
+          "min": 8,
+          "max": 12
+        },
+        "pause": 90
+      },
+      "progression": "double",
+      "alternativen": [
+        "squat_a"
+      ]
+    },
+    {
+      "id": "hinge_a",
+      "name": "Test-Hüftstreckung",
+      "muster": "hinge",
+      "muskeln": [
+        "hamstrings"
+      ],
+      "equipment": [
+        "gym"
+      ],
+      "modus": "hypertrophy",
+      "knie": "low",
+      "vorgabe": {
+        "saetze": 4,
+        "reps": {
+          "min": 5,
+          "max": 5
+        },
+        "pause": 150
+      },
+      "progression": "double"
+    },
+    {
+      "id": "pull_a",
+      "name": "Test-Zug",
+      "muster": "pull",
+      "muskeln": [
+        "lats"
+      ],
+      "equipment": [
+        "gym",
+        "band"
+      ],
+      "modus": "hypertrophy",
+      "knie": "low",
+      "vorgabe": {
+        "saetze": 3,
+        "reps": {
+          "min": 8,
+          "max": 12
+        },
+        "pause": 90
+      },
+      "progression": "double"
+    },
+    {
+      "id": "push_a",
+      "name": "Test-Drücken",
+      "muster": "push",
+      "muskeln": [
+        "chest"
+      ],
+      "equipment": [
+        "gym",
+        "bw"
+      ],
+      "modus": "hypertrophy",
+      "knie": "low",
+      "vorgabe": {
+        "saetze": 3,
+        "reps": {
+          "min": 8,
+          "max": 12
+        },
+        "pause": 90
+      },
+      "progression": "double"
+    },
+    {
+      "id": "iso_a",
+      "name": "Test-Halten",
+      "muster": "iso",
+      "muskeln": [
+        "test"
+      ],
+      "equipment": [
+        "bw"
+      ],
+      "modus": "iso",
+      "knie": "low",
+      "vorgabe": {
+        "saetze": 3,
+        "reps": null,
+        "sek": 45
+      },
+      "progression": "zeit"
+    },
+    {
+      "id": "mob_a",
+      "name": "Test-Mobility A",
+      "muster": "mobility",
+      "muskeln": [
+        "test"
+      ],
+      "equipment": [
+        "bw"
+      ],
+      "modus": "mobility",
+      "knie": "low",
+      "vorgabe": {
+        "saetze": 1,
+        "reps": {
+          "min": 10,
+          "max": 10
+        }
+      },
+      "progression": "keine"
+    },
+    {
+      "id": "mob_b",
+      "name": "Test-Mobility B",
+      "muster": "mobility",
+      "muskeln": [
+        "test"
+      ],
+      "equipment": [
+        "bw"
+      ],
+      "modus": "mobility",
+      "knie": "low",
+      "vorgabe": {
+        "saetze": 1,
+        "reps": null,
+        "sek": 30,
+        "proSeite": true
+      },
+      "progression": "keine"
+    }
+  ]
+}

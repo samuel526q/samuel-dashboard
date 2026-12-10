@@ -1,0 +1,884 @@
+{
+  "schmerzBremse": 4,
+  "tracks": [
+    {
+      "id": "extension",
+      "icon": "📐",
+      "name": "Streckung",
+      "crit": "Streckung nicht schlechter (6/7 Tage)",
+      "levels": [
+        {
+          "unlock": {
+            "minWeek": 0,
+            "stdWeek": 0,
+            "gate": "none",
+            "reqSessions": 0
+          },
+          "ex": [
+            {
+              "id": "ext_1_1",
+              "name": "Waden-/Hamstring-Dehnung",
+              "dose": "2 × 45 s",
+              "prio": false,
+              "type": "check",
+              "how": "Handtuch um den Fußballen, Fuß zu dir ziehen, Bein gestreckt. Opener vor jeder Runde."
+            },
+            {
+              "id": "ext_1_2",
+              "name": "Prone Hang",
+              "dose": "10 Min",
+              "prio": true,
+              "type": "timer",
+              "timer": 600,
+              "how": "Bauchlage, Unterschenkel hängt frei. Fallen lassen, atmen, halten statt pulsen. Dumpf ja, stechend nein."
+            },
+            {
+              "id": "ext_1_3",
+              "name": "Streck-Runden über den Tag",
+              "dose": "2 × 12 Min",
+              "prio": false,
+              "type": "counter",
+              "target": 2,
+              "how": "Beim Fernsehen. Kein Aufwand, größter Hebel."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 6,
+            "stdWeek": 8,
+            "gate": "none",
+            "reqSessions": 10
+          },
+          "ex": [
+            {
+              "id": "ext_2_1",
+              "name": "Prone Hang",
+              "dose": "8 Min",
+              "prio": true,
+              "type": "timer",
+              "timer": 480,
+              "how": "Wie L1, kürzer."
+            },
+            {
+              "id": "ext_2_2",
+              "name": "Aktive Endstreckung im Sitzen",
+              "dose": "3 × 10 × 5 s",
+              "prio": true,
+              "type": "check",
+              "how": "Langsitz, Ferse auf einer Rolle, Knie aktiv nach unten durchdrücken und halten. Übergang passiv → aktiv."
+            },
+            {
+              "id": "ext_2_3",
+              "name": "Stehendes TKE",
+              "dose": "3 × 30 s",
+              "prio": false,
+              "type": "check",
+              "how": "Fuß fest, Bein in den Boden strecken, Knie nach hinten durchdrücken. Hand an der Wand."
+            },
+            {
+              "id": "ext_2_4",
+              "name": "Streck-Runden",
+              "dose": "2 × 10 Min",
+              "prio": false,
+              "type": "counter",
+              "target": 2,
+              "how": ""
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 10,
+            "stdWeek": 12,
+            "gate": "none",
+            "reqSessions": 14
+          },
+          "ex": [
+            {
+              "id": "ext_3_1",
+              "name": "Prone Hang",
+              "dose": "5 Min",
+              "prio": false,
+              "type": "timer",
+              "timer": 300,
+              "how": "Nur noch Erhaltung."
+            },
+            {
+              "id": "ext_3_2",
+              "name": "Stehende Lockouts im Seitenvergleich",
+              "dose": "3 × 12",
+              "prio": false,
+              "type": "check",
+              "how": "Beidbeinig stehen, beide Knie gleichzeitig maximal durchstrecken, 3 s halten. Im Spiegel prüfen."
+            },
+            {
+              "id": "ext_3_3",
+              "name": "Streck-Runden",
+              "dose": "1 × 12 Min",
+              "prio": false,
+              "type": "counter",
+              "target": 1,
+              "how": ""
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 16,
+            "stdWeek": 20,
+            "gate": "none",
+            "reqSessions": 20
+          },
+          "ex": [
+            {
+              "id": "ext_4_1",
+              "name": "Prone Hang",
+              "dose": "3×/Woche · 5 Min",
+              "prio": false,
+              "type": "timer",
+              "timer": 300,
+              "how": "Erhaltungsdosis."
+            },
+            {
+              "id": "ext_4_2",
+              "name": "Seitenvergleich-Check",
+              "dose": "täglich 30 s",
+              "prio": false,
+              "type": "check",
+              "how": "Im Stand oder Langsitz, rein visuell."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quad",
+      "icon": "💪",
+      "name": "Ansteuerung (Quad)",
+      "crit": "Quad-Pop „ja\" (5/7 Tage)",
+      "levels": [
+        {
+          "unlock": {
+            "minWeek": 0,
+            "stdWeek": 0,
+            "gate": "none",
+            "reqSessions": 0
+          },
+          "ex": [
+            {
+              "id": "quad_1_1",
+              "name": "Quad Set mit Biofeedback",
+              "dose": "10 × 10 s",
+              "prio": true,
+              "type": "check",
+              "how": "Erst 2 Wdh. gesundes Bein: Hand auf den inneren Oberschenkel, hinschauen, den Pop registrieren. Dann rechts. Ziel ist der Pop, nicht die Kraft."
+            },
+            {
+              "id": "quad_1_2",
+              "name": "Short Arc Quads",
+              "dose": "3 × 10",
+              "prio": false,
+              "type": "check",
+              "how": "Handtuchrolle unters Knie, nur die Ferse anheben bis das Knie gerade ist, oben 2 s halten."
+            },
+            {
+              "id": "quad_1_3",
+              "name": "Long Arc Quads (ohne Gewicht)",
+              "dose": "3 × 10",
+              "prio": false,
+              "type": "check",
+              "how": "Sitzend ausstrecken und halten. Zittern ist Ansteuerung, kein Warnsignal."
+            },
+            {
+              "id": "quad_1_4",
+              "name": "Straight Leg Raise",
+              "dose": "3 × 10",
+              "prio": false,
+              "type": "check",
+              "how": "Erst Quad anspannen, dann heben. Gibt das Knie beim Heben nach → zurück zu Quad Sets."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 8,
+            "stdWeek": 10,
+            "gate": "none",
+            "reqSessions": 12
+          },
+          "ex": [
+            {
+              "id": "quad_2_1",
+              "name": "Quad Set mit Biofeedback",
+              "dose": "5 × 10 s",
+              "prio": true,
+              "type": "check",
+              "how": "Als Aufwärmen, Dosis halbiert."
+            },
+            {
+              "id": "quad_2_2",
+              "name": "Short Arc Quads mit Manschette",
+              "dose": "3 × 12",
+              "prio": false,
+              "type": "check",
+              "how": "1–2 kg am Sprunggelenk. Nur SAQ mit Gewicht — Long Arc bleibt ohne."
+            },
+            {
+              "id": "quad_2_3",
+              "name": "Long Arc Quads (ohne Gewicht)",
+              "dose": "3 × 12",
+              "prio": false,
+              "type": "check",
+              "how": "Mit 3 s Halten oben."
+            },
+            {
+              "id": "quad_2_4",
+              "name": "SLR mit Tempo",
+              "dose": "3 × 12",
+              "prio": false,
+              "type": "check",
+              "how": "2 s hoch, 3 s runter."
+            },
+            {
+              "id": "quad_2_5",
+              "name": "Wandsitz flach",
+              "dose": "3 × 30 s",
+              "prio": false,
+              "type": "check",
+              "how": "Bis ~45°, Ball zwischen den Knien."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 11,
+            "stdWeek": 13,
+            "gate": "none",
+            "reqSessions": 14
+          },
+          "ex": [
+            {
+              "id": "quad_3_1",
+              "name": "Short Arc Quads mit Manschette",
+              "dose": "3 × 15",
+              "prio": false,
+              "type": "check",
+              "how": "2–3 kg."
+            },
+            {
+              "id": "quad_3_2",
+              "name": "Spanische Kniebeuge mit Band",
+              "dose": "3 × 12",
+              "prio": false,
+              "type": "check",
+              "how": "Band hinter den Knien an festem Punkt, zurücklehnen, beidbeinig beugen bis ~60°. Quadlastig, transplantatschonend."
+            },
+            {
+              "id": "quad_3_3",
+              "name": "Wandsitz",
+              "dose": "3 × 45 s",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "quad_3_4",
+              "name": "Long Arc Quads mit leichtem Band",
+              "dose": "3 × 12",
+              "prio": false,
+              "type": "check",
+              "how": "Nur 90°→45°, nicht in die Endstreckung unter Widerstand."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 12,
+            "stdWeek": 16,
+            "gate": "physio",
+            "reqSessions": 14
+          },
+          "ex": [
+            {
+              "id": "quad_4_1",
+              "name": "Step-down exzentrisch",
+              "dose": "3 × 8",
+              "prio": false,
+              "type": "check",
+              "how": "Niedrige Stufe, langsam ablassen."
+            },
+            {
+              "id": "quad_4_2",
+              "name": "Einbeinige Spanische Kniebeuge",
+              "dose": "3 × 10",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "quad_4_3",
+              "name": "Split Squat Körpergewicht",
+              "dose": "3 × 10",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "quad_4_4",
+              "name": "Erhaltung: SAQ",
+              "dose": "2 × 15",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "feet",
+      "icon": "🦶",
+      "name": "Füße & Sprunggelenk",
+      "crit": "Übung 5/7 Tage",
+      "levels": [
+        {
+          "unlock": {
+            "minWeek": 0,
+            "stdWeek": 0,
+            "gate": "none",
+            "reqSessions": 0
+          },
+          "ex": [
+            {
+              "id": "feet_1_1",
+              "name": "Zehen spreizen",
+              "dose": "2 × 15",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "feet_1_2",
+              "name": "Zehen-Yoga",
+              "dose": "2 × 10/Seite",
+              "prio": false,
+              "type": "check",
+              "how": "Großer Zeh hoch, andere unten — und umgekehrt."
+            },
+            {
+              "id": "feet_1_3",
+              "name": "Short Foot",
+              "dose": "3 × 20 s",
+              "prio": false,
+              "type": "check",
+              "how": "Fußgewölbe aufbauen, ohne die Zehen zu krallen."
+            },
+            {
+              "id": "feet_1_4",
+              "name": "Sprunggelenk-Kreise",
+              "dose": "2 × 10/Richtung",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "feet_1_5",
+              "name": "Zehenstand beidbeinig",
+              "dose": "2 × 15",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 6,
+            "stdWeek": 8,
+            "gate": "none",
+            "reqSessions": 10
+          },
+          "ex": [
+            {
+              "id": "feet_2_1",
+              "name": "Fußblock L1 (Aufwärmen)",
+              "dose": "verkürzt",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "feet_2_2",
+              "name": "Wadenheben beidbeinig, langsam",
+              "dose": "3 × 15",
+              "prio": false,
+              "type": "check",
+              "how": "Tempo 3 s / 3 s."
+            },
+            {
+              "id": "feet_2_3",
+              "name": "Tibialis Raises",
+              "dose": "3 × 15",
+              "prio": false,
+              "type": "check",
+              "how": "Rücken an der Wand, Fußspitzen heben."
+            },
+            {
+              "id": "feet_2_4",
+              "name": "Knie-zur-Wand Mobility",
+              "dose": "3 × 10/Seite",
+              "prio": false,
+              "type": "check",
+              "how": "Seitenvergleich."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 9,
+            "stdWeek": 11,
+            "gate": "physio",
+            "reqSessions": 12
+          },
+          "ex": [
+            {
+              "id": "feet_3_1",
+              "name": "Einbeinstand, fester Boden, Augen auf",
+              "dose": "3 × 45 s",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "feet_3_2",
+              "name": "Zehenstand einbeinig, langsam",
+              "dose": "3 × 10",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "feet_3_3",
+              "name": "Tibialis Raises einbeinig",
+              "dose": "3 × 12",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 14,
+            "stdWeek": 18,
+            "gate": "physio",
+            "reqSessions": 14
+          },
+          "ex": [
+            {
+              "id": "feet_4_1",
+              "name": "Einbeinstand, Augen zu",
+              "dose": "3 × 30 s",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "feet_4_2",
+              "name": "Einbeinstand auf weicher Unterlage",
+              "dose": "3 × 45 s",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "feet_4_3",
+              "name": "Einbeinstand mit Ballwürfen",
+              "dose": "3 × 30 s",
+              "prio": false,
+              "type": "check",
+              "how": "Gegen die Wand."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flexion",
+      "icon": "🔄",
+      "name": "Beugung",
+      "crit": "Übung 5/7 Tage, kein Symptom-Flag",
+      "levels": [
+        {
+          "unlock": {
+            "minWeek": 0,
+            "stdWeek": 0,
+            "gate": "none",
+            "reqSessions": 0
+          },
+          "ex": [
+            {
+              "id": "flex_1_1",
+              "name": "Heel Slides",
+              "dose": "2 × 15",
+              "prio": false,
+              "type": "check",
+              "how": "Ferse Richtung Po, unten 3 s halten."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 6,
+            "stdWeek": 8,
+            "gate": "none",
+            "reqSessions": 10
+          },
+          "ex": [
+            {
+              "id": "flex_2_1",
+              "name": "Heel Slides mit Handtuchzug",
+              "dose": "2 × 15",
+              "prio": false,
+              "type": "check",
+              "how": "Handtuch um den Fuß, sanft in den Endgrad ziehen."
+            },
+            {
+              "id": "flex_2_2",
+              "name": "Endgrad-Halten",
+              "dose": "3 × 30 s",
+              "prio": false,
+              "type": "check",
+              "how": "In der tiefsten angenehmen Beugung hängen lassen."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 10,
+            "stdWeek": 12,
+            "gate": "none",
+            "reqSessions": 12
+          },
+          "ex": [
+            {
+              "id": "flex_3_1",
+              "name": "Wall Slides",
+              "dose": "3 × 15",
+              "prio": false,
+              "type": "check",
+              "how": "Rückenlage, Fuß an der Wand, Ferse nach unten gleiten lassen."
+            },
+            {
+              "id": "flex_3_2",
+              "name": "Fersensitz-Annäherung",
+              "dose": "3 × 30 s",
+              "prio": false,
+              "type": "check",
+              "how": "Vierfüßler auf dicker Matte, langsam Richtung Fersen. Nur so weit wie schmerzfrei."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 14,
+            "stdWeek": 16,
+            "gate": "none",
+            "reqSessions": 14
+          },
+          "ex": [
+            {
+              "id": "flex_4_1",
+              "name": "Heel Slides (Erhaltung)",
+              "dose": "1 × 15 täglich",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "flex_4_2",
+              "name": "Fersensitz",
+              "dose": "2×/Woche",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hip",
+      "icon": "🍑",
+      "name": "Hüfte & Rumpf",
+      "crit": "Übung 4/7 Tage",
+      "levels": [
+        {
+          "unlock": {
+            "minWeek": 0,
+            "stdWeek": 0,
+            "gate": "none",
+            "reqSessions": 0
+          },
+          "ex": [
+            {
+              "id": "hip_1_1",
+              "name": "Glute Bridge beidbeinig",
+              "dose": "2 × 15",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "hip_1_2",
+              "name": "Clamshell",
+              "dose": "2 × 15/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "hip_1_3",
+              "name": "Dead Bug",
+              "dose": "2 × 10/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 6,
+            "stdWeek": 8,
+            "gate": "none",
+            "reqSessions": 10
+          },
+          "ex": [
+            {
+              "id": "hip_2_1",
+              "name": "Glute Bridge (Tempo 3-3-3)",
+              "dose": "3 × 12",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "hip_2_2",
+              "name": "Hüftabduktion Seitlage (Band)",
+              "dose": "3 × 15/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "hip_2_3",
+              "name": "Side Plank, Beine gestreckt",
+              "dose": "3 × 30 s",
+              "prio": false,
+              "type": "check",
+              "how": "Füße gestapelt, Knie berührt den Boden nie."
+            },
+            {
+              "id": "hip_2_4",
+              "name": "Bird Dog (dicke Matte)",
+              "dose": "3 × 10/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 10,
+            "stdWeek": 12,
+            "gate": "physio",
+            "reqSessions": 12
+          },
+          "ex": [
+            {
+              "id": "hip_3_1",
+              "name": "Glute Bridge einbeinig",
+              "dose": "3 × 12/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "hip_3_2",
+              "name": "Pallof Press mit Band (Stand)",
+              "dose": "3 × 12/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "hip_3_3",
+              "name": "Side Plank mit Hüftheben",
+              "dose": "3 × 12/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 14,
+            "stdWeek": 18,
+            "gate": "physio",
+            "reqSessions": 14
+          },
+          "ex": [
+            {
+              "id": "hip_4_1",
+              "name": "Hip Airplane",
+              "dose": "3 × 8/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "hip_4_2",
+              "name": "Copenhagen Plank (Kniestütze)",
+              "dose": "3 × 20 s/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "hip_4_3",
+              "name": "Einbeiniges Kreuzheben (ohne Gewicht)",
+              "dose": "3 × 10/Seite",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gait",
+      "icon": "🚶",
+      "name": "Gangbild",
+      "crit": "Gang ≥ „leicht hinkend\" (6/7 Tage)",
+      "levels": [
+        {
+          "unlock": {
+            "minWeek": 0,
+            "stdWeek": 0,
+            "gate": "none",
+            "reqSessions": 0
+          },
+          "ex": [
+            {
+              "id": "gait_1_1",
+              "name": "Gangbild-Drill",
+              "dose": "2 × 3 Min",
+              "prio": false,
+              "type": "check",
+              "how": "Langsam gehen, bewusst: Ferse zuerst, Knie beim Abstoßen ganz durchstrecken, gleich lange Schritte."
+            },
+            {
+              "id": "gait_1_2",
+              "name": "Gewichtsverlagerung im Stand",
+              "dose": "3 × 45 s",
+              "prio": false,
+              "type": "check",
+              "how": "Gewicht langsam aufs rechte Bein und halten."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 7,
+            "stdWeek": 9,
+            "gate": "none",
+            "reqSessions": 10
+          },
+          "ex": [
+            {
+              "id": "gait_2_1",
+              "name": "Gehen am Stück (ebener Boden)",
+              "dose": "15 Min",
+              "prio": false,
+              "type": "check",
+              "how": "Auf gleichmäßige Schrittlänge achten."
+            },
+            {
+              "id": "gait_2_2",
+              "name": "Treppe aufwärts, Wechselschritt",
+              "dose": "3 × 10 Stufen",
+              "prio": false,
+              "type": "check",
+              "how": "Kein Nachstellen."
+            },
+            {
+              "id": "gait_2_3",
+              "name": "Rückwärtsgehen",
+              "dose": "3 × 20 Schritte",
+              "prio": false,
+              "type": "check",
+              "how": "Trainiert Quad-Kontrolle, gelenkschonend."
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 10,
+            "stdWeek": 12,
+            "gate": "physio",
+            "reqSessions": 12
+          },
+          "ex": [
+            {
+              "id": "gait_3_1",
+              "name": "Treppe abwärts, Wechselschritt",
+              "dose": "3 × 10 Stufen",
+              "prio": false,
+              "type": "check",
+              "how": "Langsam, kontrolliert ablassen."
+            },
+            {
+              "id": "gait_3_2",
+              "name": "Zügiges Gehen",
+              "dose": "25 Min",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            },
+            {
+              "id": "gait_3_3",
+              "name": "Step-down von niedriger Stufe",
+              "dose": "3 × 8",
+              "prio": false,
+              "type": "check",
+              "how": ""
+            }
+          ]
+        },
+        {
+          "unlock": {
+            "minWeek": 20,
+            "stdWeek": 22,
+            "gate": "arzt",
+            "reqSessions": 14
+          },
+          "ex": [
+            {
+              "id": "gait_4_1",
+              "name": "Gehen-Traben im Wechsel",
+              "dose": "nach Arzt-Vorgabe",
+              "prio": false,
+              "type": "check",
+              "how": "Nur nach ärztlicher Freigabe und mit vorgegebenem Aufbau."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

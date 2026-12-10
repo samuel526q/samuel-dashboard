@@ -12,7 +12,8 @@ import { logicalDay, addDays } from '../../sync/lib/day.mjs';
 
 // Schutz: In Tests darf der Dienst nie mit einer echten Supabase sprechen (siehe sync/lib/supabase.mjs).
 process.env.APP_SYNC_TEST = '1';
-for (const k of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'APP_SYNC_WORKSPACE', 'APP_SYNC_STATE_DIR', 'APP_SYNC_STATUS_FILE', 'APP_SYNC_PORT', 'APP_SYNC_STARTUP_DIR']) delete process.env[k];
+for (const k of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'APP_SYNC_WORKSPACE', 'APP_SYNC_STATE_DIR', 'APP_SYNC_STATUS_FILE', 'APP_SYNC_PORT', 'APP_SYNC_STARTUP_DIR',
+  'APP_SYNC_CONTENT_DIR', 'APP_SYNC_CONTENT_DEBOUNCE_MS', 'APP_SYNC_NOTICE_KEEP_MS']) delete process.env[k];
 
 export const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'sync', 'app-sync.mjs');
 export const API_KEY = 'fake-anon-key-SENTINEL-7f3a';
@@ -144,6 +145,7 @@ export async function setup({ rows, cfg: cfgOpts = {}, keysEnv = true } = {}) {
   const port = await freePort();
   const cfg = loadConfig({
     workspace: ws, stateDir: path.join(ws, '.state'), statusFile: path.join(ws, 'sync-status.md'),
+    contentDir: path.join(ws, 'app-inhalte'), // existiert erst, wenn ein Test ihn anlegt (setupContent)
     port, pollMs: 100, heartbeatMs: 5 * 60_000, timeoutMs: 3000, ...cfgOpts,
   });
   const mirror = path.join(ws, MIRROR_REL);
@@ -151,7 +153,7 @@ export async function setup({ rows, cfg: cfgOpts = {}, keysEnv = true } = {}) {
     fake, srv, ws, cfg, port, mirror,
     file: name => path.join(mirror, FILES[name] || name),
     read: name => fs.readFileSync(path.join(mirror, FILES[name] || name), 'utf8'),
-    env: { APP_SYNC_STATE_DIR: cfg.stateDir, APP_SYNC_STATUS_FILE: cfg.statusFile, APP_SYNC_PORT: String(port) },
+    env: { APP_SYNC_STATE_DIR: cfg.stateDir, APP_SYNC_STATUS_FILE: cfg.statusFile, APP_SYNC_PORT: String(port), APP_SYNC_CONTENT_DIR: cfg.contentDir },
     async cleanup() { await srv.close(); fs.rmSync(ws, { recursive: true, force: true }); },
   };
 }
@@ -184,4 +186,44 @@ export function listAll(dir) {
     if (e.isDirectory()) out.push(...listAll(p)); else out.push(p);
   }
   return out;
+}
+
+// ── Inhalte (I2) ─────────────────────────────────────────────────
+export const CONTENT_FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'content');
+export const CONTENT_NAMES = ['settings', 'supplements', 'exercises', 'workouts', 'plan', 'routines', 'reha'];
+
+/** Synthetische Test-Inhalte (tests/fixtures/content), frisch geparst. */
+export function fixture(name) {
+  return JSON.parse(fs.readFileSync(path.join(CONTENT_FIXTURES, `${name}.json`), 'utf8'));
+}
+
+/**
+ * Wie setup(), dazu ein Inhalts-Ordner mit den synthetischen Fixtures (`dateien`).
+ * Helfer: contentFile(n) · readContent(n) · writeContent(n, daten | text) · listDir(unterordner)
+ */
+export async function setupContent({ dateien = CONTENT_NAMES, rows, cfg = {} } = {}) {
+  const t = await setup({ rows, cfg: { heartbeat: false, ...cfg } });
+  fs.mkdirSync(t.cfg.contentDir);
+  const alsText = d => JSON.stringify(d, null, 2) + '\n';
+  for (const n of dateien) fs.writeFileSync(path.join(t.cfg.contentDir, `${n}.json`), alsText(fixture(n)));
+  t.contentFile = n => path.join(t.cfg.contentDir, `${n}.json`);
+  t.readContent = n => JSON.parse(fs.readFileSync(t.contentFile(n), 'utf8'));
+  t.writeContent = (n, d) => fs.writeFileSync(t.contentFile(n), typeof d === 'string' ? d : alsText(d));
+  t.listDir = sub => { try { return fs.readdirSync(path.join(t.cfg.contentDir, sub)).sort(); } catch { return []; } };
+  return t;
+}
+
+/**
+ * Test-eigener Monkeypatch: ruft `fn(req, url, body)` vor jeder Anfrage auf, z. B. um einen gleichzeitigen
+ * Schreiber zu simulieren. `body` ist der geparste JSON-Body (oder null).
+ */
+export function beforeRequest(fake, fn) {
+  const orig = fake.handle.bind(fake);
+  fake.handle = req => {
+    let body = null;
+    try { body = req.body ? (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) : null; } catch { /* egal */ }
+    fn({ ...req, method: String(req.method).toUpperCase() }, new URL(req.url, 'http://fake.local'), body);
+    return orig(req);
+  };
+  return fake;
 }

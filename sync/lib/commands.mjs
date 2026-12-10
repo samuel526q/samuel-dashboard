@@ -1,9 +1,10 @@
-// CLI-Befehle. Jeder Befehl: (cfg, io) → Exit-Code. I2 ergänzt hier pull / push / validate / diff.
+// CLI-Befehle. Jeder Befehl: (cfg, io) → Exit-Code. I2: validate / push / pull / diff / rollback + Abschnitt „Inhalte“ in status.
 import path from 'node:path';
 import { loadSecrets, assertWorkspace, ConfigError, DIENST } from './config.mjs';
 import { readJson } from './fsutil.mjs';
 import { fmtZeit, fmtAlter } from './day.mjs';
 import { createClient } from './supabase.mjs';
+import { NAMES, LABELS } from '../../js/core/validate.js';
 
 const t = (iso, now) => (iso ? `${fmtZeit(new Date(iso))} (${fmtAlter(iso, now)})` : '–');
 
@@ -29,6 +30,16 @@ export async function cmdStatus(cfg, io) {
   L.push(`Aktuelle Fehler: ${akt.length ? akt.map(([k, f]) => `${k}: ${f.msg} (${f.anzahl}×, seit ${fmtZeit(new Date(f.seit))})`).join(' · ') : 'keine'}`);
   const last = (st.fehler || []).slice(-5);
   if (last.length) for (const f of last) L.push(`  - ${fmtZeit(new Date(f.at))} ${f.kanal}: ${f.msg}`);
+  try {
+    const { lokalerStand } = await import('./content.mjs');
+    const s = await lokalerStand(cfg);
+    const nie = !s.ordner && NAMES.every(n => s.namen[n].rev == null);
+    L.push(`Inhalte: ${cfg.contentDir}${nie ? ' (Ordner fehlt, noch nie abgeglichen)' : s.ordner ? '' : ' (Ordner fehlt)'}`);
+    if (!nie) for (const n of NAMES) L.push(`  ${LABELS[n]}: rev ${s.namen[n].rev ?? '–'} · ${s.namen[n].zustand}`);
+    L.push(`  Letzter Inhalts-Abgleich: ${t(s.letzterLauf, now)} · Hinweise: ${s.hinweise.length ? s.hinweise.map(h => `${LABELS[h.name] || h.name} ${h.art}`).join(' · ') : 'keine'}`);
+  } catch (e) {
+    L.push(`Inhalte: nicht lesbar (${e.message})`);
+  }
   L.push(`Autostart: ${isInstalled(cfg) ? `eingerichtet (${cfg.startupDir})` : 'nicht eingerichtet'}`);
   L.push(`Protokoll: ${cfg.statusFile}`);
   io.out(L.join('\n'));
@@ -90,6 +101,106 @@ export async function cmdBrief(cfg, io) {
   return 0;
 }
 
+// ── Inhalte (I2) ─────────────────────────────────────────────────
+const rv = v => (v == null ? '–' : v);
+const fehlerZeilen = (f, max = 10) => [...f.slice(0, max).map(x => `      - ${x}`), ...(f.length > max ? [`      … (+${f.length - max} weitere)`] : [])];
+
+export async function cmdValidate(cfg, io) {
+  const { pruefeDateien } = await import('./content.mjs');
+  const p = await pruefeDateien(cfg);
+  if (!p.ordner) { io.err(`Inhalts-Ordner nicht gefunden: ${cfg.contentDir}`); return 1; }
+  const L = [`Inhalte prüfen · ${cfg.contentDir}`];
+  for (const n of NAMES) {
+    const x = p.namen[n];
+    const kopf = `  ${LABELS[n]} (${n}.json): `;
+    if (x.stand === 'fehlt') L.push(`${kopf}fehlt`);
+    else if (x.stand === 'ok') L.push(`${kopf}ok – ${x.beschreibung}`);
+    else L.push(`${kopf}UNGÜLTIG – ${x.fehler.length} Fehler`, ...fehlerZeilen(x.fehler, 30));
+  }
+  const da = NAMES.filter(n => p.namen[n].stand !== 'fehlt').length;
+  L.push(p.ungueltig.length ? `Ergebnis: ${p.ungueltig.length} von ${da} Dateien ungültig – diese werden nicht hochgeladen.`
+    : `Ergebnis: alles gültig (${da} Dateien${da < NAMES.length ? `, ${NAMES.length - da} fehlen` : ''}).`);
+  io.out(L.join('\n'));
+  return p.ungueltig.length ? 1 : 0;
+}
+
+function ergebnisText(x) {
+  switch (x.ergebnis) {
+    case 'nichts': return 'fehlt (weder Datei noch Supabase)';
+    case 'synchron': return `synchron (rev ${rv(x.rev)})`;
+    case 'angelegt': return 'neu in Supabase angelegt (rev 1)';
+    case 'hochgeladen': return `hochgeladen (rev ${rv(x.revAlt)} → ${x.rev}), Vorversion: ${x.sicherung}`;
+    case 'geholt': return `Datei aus Supabase angelegt (rev ${rv(x.rev)})`;
+    case 'aktualisiert': return `Supabase war neuer → Datei aktualisiert (rev ${rv(x.rev)}), alte Datei: ${x.sicherung}`;
+    case 'konflikt': return `KONFLIKT: Datei und Supabase geändert → Supabase gilt (rev ${rv(x.rev)}), Dateiversion: ${x.sicherung}`;
+    case 'lokal': return 'Datei lokal geändert – nicht überschrieben (hochladen mit: push)';
+    case 'ungueltig': return `UNGÜLTIG – nicht hochgeladen, Supabase bleibt (rev ${rv(x.rev)})`;
+    case 'fehler': return `FEHLER: ${x.text}`;
+    default: return x.ergebnis;
+  }
+}
+
+async function runContentSync(cfg, io, mode) {
+  const { syncContent } = await import('./content.mjs');
+  const r = await syncContent(cfg, { mode });
+  const L = [`Inhalte ${mode === 'pull' ? 'holen (Supabase → Dateien)' : 'abgleichen (push)'} · ${cfg.contentDir}`];
+  for (const n of NAMES) {
+    const x = r.namen[n];
+    if (!x) continue;
+    L.push(`  ${LABELS[n]}: ${ergebnisText(x)}`);
+    if (x.ergebnis === 'ungueltig') L.push(...fehlerZeilen(x.fehler));
+  }
+  if (r.error) {
+    io.out(L.join('\n'));
+    io.err(`Fehler: ${r.error}\nNichts verloren: Was nicht geklappt hat, versucht der nächste Lauf erneut. Details: ${cfg.statusFile}`);
+    return 1;
+  }
+  L.push(`Schreibzugriffe: ${r.schreibzugriffe.supabase} in Supabase, ${r.schreibzugriffe.dateien} Datei${r.schreibzugriffe.dateien === 1 ? '' : 'en'}${r.noticeGeschrieben ? ' (inkl. sync_notice für die App)' : ''}`);
+  L.push(`Hinweise für die App: ${r.hinweise.length ? r.hinweise.map(h => h.text).join(' | ') : 'keine'}`);
+  io.out(L.join('\n'));
+  return r.ok ? 0 : 1;
+}
+
+export const cmdPush = (cfg, io) => runContentSync(cfg, io, 'push');
+export const cmdPull = (cfg, io) => runContentSync(cfg, io, 'pull');
+
+export async function cmdDiff(cfg, io) {
+  const { diffContent } = await import('./content.mjs');
+  const liste = await diffContent(cfg);
+  const L = [`Inhalte: Datei ↔ Supabase · ${cfg.contentDir}`];
+  for (const x of liste) {
+    L.push(`  ${LABELS[x.name]}: ${x.stand} – ${x.text}`);
+    if (x.fehler) L.push(...fehlerZeilen(x.fehler));
+  }
+  const offen = liste.filter(x => x.stand !== 'synchron' && x.stand !== 'fehlt').length;
+  L.push(offen ? `${offen} Inhalt${offen === 1 ? '' : 'e'} nicht synchron. Abgleichen: node sync/app-sync.mjs push` : 'Alles synchron.');
+  io.out(L.join('\n'));
+  return liste.some(x => x.stand === 'ungültig' || x.stand === 'Fehler') ? 1 : 0;
+}
+
+export async function cmdRollback(cfg, io) {
+  const { rollbackContent } = await import('./content.mjs');
+  const r = await rollbackContent(cfg, { confirm: cfg.confirm, force: cfg.force });
+  const L = [`Rollback der Migration (nur cfg_* mit _migriert)${r.vorschau ? ' – VORSCHAU, es wird nichts gelöscht' : ''}`];
+  let fehler = 0;
+  for (const x of r.liste) {
+    const kopf = `  ${LABELS[x.name]} (${x.key}): `;
+    if (x.aktion === 'fehlt') L.push(`${kopf}nicht in Supabase`);
+    else if (x.aktion === 'bleibt') L.push(`${kopf}bleibt – nicht aus der Migration (kein _migriert)`);
+    else if (x.ergebnis === 'geloescht') L.push(`${kopf}gelöscht (rev ${rv(x.rev)}, Sicherung: ${x.sicherung})`);
+    else if (x.ergebnis === 'unveraendert') { fehler++; L.push(`${kopf}NICHT gelöscht – hat sich gerade geändert (Sicherung: ${x.sicherung})`); }
+    else if (x.aktion === 'force') L.push(`${kopf}bleibt – seit der Migration geändert (rev ${rv(x.rev)}); löschen nur mit --force`);
+    else L.push(`${kopf}wird gelöscht (rev 1, _migriert ${x.migriert})`);
+  }
+  if (r.vorschau) L.push('Zum Löschen: node sync/app-sync.mjs rollback --confirm (seit der Migration geänderte zusätzlich mit --force)');
+  else {
+    L.push(`Hinweis: Solange die Dateien in ${cfg.contentDir} liegen, legt der Dienst (watch/push) die Inhalte wieder an.`);
+    L.push('Für einen echten Rückbau: Dienst stoppen und die Dateien vorher wegräumen.');
+  }
+  io.out(L.join('\n'));
+  return fehler ? 1 : 0;
+}
+
 export const COMMANDS = {
   status: { run: cmdStatus, needsWorkspace: false },
   mirror: { run: cmdMirror, needsWorkspace: true },
@@ -97,6 +208,11 @@ export const COMMANDS = {
   brief: { run: cmdBrief, needsWorkspace: false },
   install: { run: cmdInstall, needsWorkspace: true },
   uninstall: { run: cmdUninstall, needsWorkspace: false },
+  validate: { run: cmdValidate, needsWorkspace: false }, // nur Dateien, kein Netz
+  push: { run: cmdPush, needsWorkspace: true },
+  pull: { run: cmdPull, needsWorkspace: true },
+  diff: { run: cmdDiff, needsWorkspace: false },        // liest nur
+  rollback: { run: cmdRollback, needsWorkspace: true },
 };
 
 export { assertWorkspace, ConfigError };

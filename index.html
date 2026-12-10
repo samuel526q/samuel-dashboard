@@ -52,6 +52,14 @@ html,body{margin:0;padding:0;background:#050507;height:100%;overflow:hidden;}
 #sync-err-dot.visible{display:block;}
 #sync-err-msg{display:none;position:absolute;top:3px;right:22px;z-index:60;font-size:11px;line-height:1.4;color:var(--amber);background:rgba(0,0,0,.72);padding:2px 9px;border-radius:10px;cursor:pointer;}
 #sync-err-msg.visible{display:block;}
+#content-warn{display:none;position:absolute;top:22px;right:22px;z-index:60;font-size:11px;line-height:1.4;color:var(--amber);background:rgba(0,0,0,.72);padding:2px 9px;border-radius:10px;cursor:pointer;}
+#content-warn.visible{display:block;}
+.ct-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px;}
+.ct-row:last-of-type{border-bottom:none;}
+.ct-meta{font-size:11px;color:var(--text-muted);text-align:right;white-space:nowrap;}
+.ct-sub{font-size:11px;color:var(--text-muted);margin-top:2px;}
+.ct-warn{color:var(--amber);}
+.ct-problems{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:rgba(255,180,0,.08);font-size:12px;line-height:1.45;color:var(--amber);}
 
 /* ===== MAIN ORB SCREEN ===== */
 .jw-main{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;}
@@ -387,6 +395,8 @@ textarea.note:focus{outline:none;border-color:var(--accent);}
   <!-- Sync-Status: Punkt + Klartext, sichtbar sobald Supabase nicht schreibt -->
   <i id="sync-err-dot" style="position:absolute;top:8px;right:10px;z-index:60;"></i>
   <span id="sync-err-msg" onclick="openTab('settings')"></span>
+  <!-- Inhalte (cfg_*): Hinweis, wenn ein Inhalt fehlt/ungültig ist oder der Laptop ein Problem meldet -->
+  <span id="content-warn" onclick="openTab('settings')"></span>
 
   <!-- ============ MAIN ORB SCREEN ============ -->
   <div class="jw-main">
@@ -540,6 +550,10 @@ let S = {
   reha_today:{}, reha_tracks:null, reha_plan:null, reha_xp:{xp:0,streak:0,lastDay:null,badges:[]},
 };
 let WP = null;
+// I2 · Inhalte (cfg_*): Modul js/core/content.js, Ergebnis des letzten Ladens
+let CM=null;          // Inhalts-Modul (dynamisch geladen)
+let CONTENT=null;     // { content, status, heartbeat, notice, loaded, loadError }
+let _contentAt=0;     // Zeitpunkt des letzten Ladens (für die Drosselung beim Sichtbarwerden)
 let WP_FALLBACK = false;   // true = Standardplan nur im Speicher, nie nach Supabase schreiben
 function getPlan(){ return WP || DEFAULT_PLAN; }
 
@@ -813,6 +827,70 @@ async function dbRead(key){
   return local?JSON.parse(local):null;
 }
 
+/* ───────── Inhalte (cfg_*) · I2 ───────── */
+// Schmerzbremse aus cfg_reha (Regel: ≤ 3/10 ok → ab 4 bremsen); ohne Reha-Inhalt dieselbe Regel.
+function rehaBremse(){ return (S.reha_plan && Number.isInteger(S.reha_plan.schmerzBremse)) ? Math.min(4, S.reha_plan.schmerzBremse) : 4; }
+async function loadContentSafe(){
+  try{ CM = CM || await import('./js/core/content.js'); return await CM.loadContent(getCfg()); }
+  catch(e){ console.error('Inhalte', e); return null; }
+}
+function contentProblems(){
+  if(!CM) return ['Inhalts-Modul nicht geladen (offline?) – App läuft mit dem alten Stand'];
+  return CONTENT ? CM.problems(CONTENT) : [];
+}
+function applyContent(res){
+  if(res){ CONTENT=res; _contentAt=Date.now(); }
+  const w=document.getElementById('content-warn'); if(!w) return;
+  const n=contentProblems().length;
+  w.textContent = n ? `⚠ Inhalte: ${n} Hinweis${n>1?'e':''}` : '';
+  w.classList.toggle('visible', n>0);
+}
+// Beim Sichtbarwerden (max. alle 30 s) oder per Knopf: neuere Inhalte holen, betroffene Ansicht neu zeichnen.
+async function refreshContent(force){
+  if(!DATA_READY) return;
+  if(!force && Date.now()-_contentAt < 30000) return;
+  _contentAt=Date.now();
+  const before = contentSig(CONTENT);
+  const res = await loadContentSafe(); if(!res) { applyContent(null); return; }
+  applyContent(res);
+  const reha = res.content.reha;
+  const rehaChanged = !!reha && JSON.stringify(reha)!==JSON.stringify(S.reha_plan);
+  if(rehaChanged) S.reha_plan = reha;   // Claude hat die Reha-Inhalte geändert
+  // Review I2 S1: nur neu zeichnen, was sich geändert hat – und nie mitten im Tippen (Eingaben gingen sonst verloren)
+  const card=document.getElementById('content-card');
+  if(card && (force || contentSig(res)!==before)) card.outerHTML=contentCardHtml();
+  const a=document.activeElement, typing=!!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  if(rehaChanged && currentTab==='reha' && !typing){ try{ renderReha(); }catch(e){ console.error('panel render reha', e); } }
+}
+// Fingerabdruck dessen, was die Inhalts-Karte zeigt (rev/Quelle je Inhalt, Hinweise, Heartbeat)
+function contentSig(r){
+  if(!r||!CM) return '';
+  return CM.NAMES.map(n=>{ const s=r.status[n]; return `${n}:${s.quelle}:${s.rev}:${s.fehler.length}`; }).join('|')+'|'+JSON.stringify(r.notice||null)+'|'+JSON.stringify(r.heartbeat||null);
+}
+async function reloadContentBtn(){
+  const b=document.getElementById('ct-reload'); if(b){ b.disabled=true; b.textContent='Lädt…'; }
+  await refreshContent(true);
+  const b2=document.getElementById('ct-reload'); if(b2){ b2.disabled=false; b2.textContent='Inhalte neu laden'; }
+}
+function contentCardHtml(){
+  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  if(!CM||!CONTENT) return `<div class="card" id="content-card"><h3>Inhalte & Sync</h3><div class="ct-problems">${esc(contentProblems()[0]||'Inhalte noch nicht geladen')}</div><button class="btn" id="ct-reload" style="width:100%;margin-top:10px" onclick="reloadContentBtn()">Inhalte neu laden</button></div>`;
+  const label={server:'',cache:'aus Speicher',fehlt:'fehlt'};
+  const rows=CM.NAMES.map(n=>{ const st=CONTENT.status[n];
+    const meta = st.rev!=null ? `r${st.rev}${st.by?' · '+esc(st.by):''}${st.at?' · '+CM.ago(st.at):''}` : '–';
+    const warn = st.quelle!=='server';
+    const sub = st.fehler.length ? esc(st.fehler[0]) : esc(st.text);
+    return `<div class="ct-row" data-name="${n}"><div><div>${esc(CM.LABELS[n])}${warn?` <span class="ct-warn">· ${label[st.quelle]}</span>`:''}</div><div class="ct-sub${st.fehler.length?' ct-warn':''}">${sub}</div></div><div class="ct-meta">${meta}</div></div>`; }).join('');
+  const hb=CM.heartbeatInfo(CONTENT.heartbeat);
+  const probs=contentProblems();
+  return `<div class="card" id="content-card"><h3>Inhalte & Sync</h3>${rows}
+      <div id="laptop-sync" class="ct-sub${hb.warn?' ct-warn':''}" style="margin-top:10px;font-size:12px;">${esc(hb.text)}</div>
+      ${probs.length?`<div class="ct-problems" id="ct-problems">${probs.map(esc).join('<br>')}</div>`:''}
+      <button class="btn" id="ct-reload" style="width:100%;margin-top:12px" onclick="reloadContentBtn()">Inhalte neu laden</button>
+      <div class="ct-sub" style="margin-top:8px;line-height:1.45;">Inhalte ändert Claude am Laptop (Code/app-inhalte). Die App liest sie nur.</div>
+    </div>`;
+}
+
 /* small helper */
 function flashConfirm(){ const g=document.getElementById('confirm-glow'); if(!g) return; g.classList.remove('show'); void g.offsetWidth; g.classList.add('show'); }
 function haptic(ms){ if(navigator.vibrate) navigator.vibrate(ms||30); }
@@ -960,7 +1038,7 @@ async function evaluateTracks(){
   let H; try{ H=await rehaHistoryChron(14); }catch(e){ return; }
   if(_readFailed) return;                         // Verlauf unvollständig → keine Level-Entscheidung
   const last7=H.slice(-7), last3=H.slice(-3);
-  const symptomFlag=d=>{ const l=d.data&&d.data.log; return !!(l&&((l.swelling>=2)||(l.pain>=5)||(l.ext_trend==='schlechter'))); };
+  const symptomFlag=d=>{ const l=d.data&&d.data.log; return !!(l&&((l.swelling>=2)||(l.pain>=rehaBremse())||(l.ext_trend==='schlechter'))); };
   const noSymptom7=!last7.some(symptomFlag);
   const symptomCount7=last7.filter(symptomFlag).length;
   const hasLog3=last3.some(d=>d.data&&d.data.logged);
@@ -1777,6 +1855,7 @@ function renderSettings(){
       <button class="btn primary" style="width:100%" onclick="saveSettings()">Verbinden & neu laden</button>
       <div id="settings-status" style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:10px;">${c.url&&c.key?'✓ Verbunden':'Nicht verbunden'}</div>
     </div>
+    ${contentCardHtml()}
     <div class="card"><h3>Heute</h3>
       <div class="field"><label>Aufstehzeit (Ziel)</label><input type="time" id="wake-in" value="${S.wake||'09:00'}" onchange="setWake(this.value)"></div>
       <div style="font-size:12px;color:var(--text-muted);line-height:1.4;">Sprint, Routine und Schlechte-Tage-Modus leben im Heute-Tab. Daten liegen in Supabase (Keys: sprint, top3_…, heute_…, wake_time).</div>
@@ -1947,7 +2026,7 @@ async function init(){
   if(currentTab){ try{ (PANEL_RENDER[currentTab]||function(){})(); }catch(e){ console.error('panel render', currentTab, e); } }
   else openTab('heute');     // Start = Heute
   // B3: Tageswechsel bei offener App → neu laden (iOS hält die PWA tagelang im Speicher)
-  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') checkDayChange(); });
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ checkDayChange(); refreshContent(); } });
   window.addEventListener('focus', checkDayChange);
   window.addEventListener('pageshow', checkDayChange);
   setInterval(checkDayChange, 60000);
@@ -1957,6 +2036,7 @@ async function loadData(){
   const c=getCfg();
   if(c.url && c.key){
     await flushPendingSync();   // S1: offline Geschriebenes zuerst hochladen, dann lesen
+    const contentP = loadContentSafe(); // I2: Inhalte (cfg_*) parallel laden
     const [routine,woLast,woCurr,woSess,h75,water,post,mood,notes,evening,tracking,allTodos,woPlan,woRecords,suppState,rehaPlan,rehaTracks,rehaXp,rehaTodayData] = await Promise.all([
       dbRead(`r_${TODAY}`), dbRead('wo_last'), dbRead('wo_current'), dbRead(`wo_session_${TODAY}`),
       dbRead('h75'), dbRead(`water_${TODAY}`), dbRead(`post_${TODAY}`), dbRead(`mood_${TODAY}`),
@@ -1969,7 +2049,9 @@ async function loadData(){
     S.mood=mood||{energy:5,mood:5}; S.notes=notes||''; S.evening=evening||{}; S.tracking=tracking||{};
     S.all_todos=allTodos||[];
     // Reha v3: Bibliothek + Tracks + XP Supabase-backed (seed beim ersten Start → durch Cowork editierbar)
-    S.reha_plan = (rehaPlan && rehaPlan.tracks) ? rehaPlan : REHA_LIB; if(rehaPlan==null && !_readFailed) upsert('reha_plan', REHA_LIB);
+    applyContent(await contentP);
+    if(CONTENT && CONTENT.content.reha) S.reha_plan = CONTENT.content.reha;   // I2: Reha-Inhalt aus cfg_reha (Schmerzbremse)
+    else { S.reha_plan = (rehaPlan && rehaPlan.tracks) ? rehaPlan : REHA_LIB; if(rehaPlan==null && !_readFailed) upsert('reha_plan', REHA_LIB); }
     S.reha_tracks = (rehaTracks && rehaTracks.tracks) ? rehaTracks : defaultRehaTracks(); if(rehaTracks==null && !_readFailed) upsert('reha_tracks', S.reha_tracks);
     S.reha_xp = rehaXp || {xp:0,streak:0,lastDay:null,badges:[]}; if(rehaXp==null && !_readFailed) upsert('reha_xp', S.reha_xp);
     S.reha_today = rehaTodayData || {};
@@ -1989,6 +2071,8 @@ async function loadData(){
     if(!SPLIT_ROTATION.includes(S.wo_last)){ S.wo_last=SPLIT_ROTATION[SPLIT_ROTATION.length-1]; if(!_readFailed) upsert('wo_last',S.wo_last); }
   } else {
     setSyncError(true,'Nicht verbunden – Einstellungen öffnen');
+    applyContent(await loadContentSafe());   // nur gespeicherter Stand
+    if(CONTENT && CONTENT.content.reha) S.reha_plan = CONTENT.content.reha;
   }
   if(!S.reha_plan) S.reha_plan=REHA_LIB;
   if(!S.reha_tracks||!S.reha_tracks.tracks) S.reha_tracks=defaultRehaTracks();

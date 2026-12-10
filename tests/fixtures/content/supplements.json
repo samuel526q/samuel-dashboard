@@ -1,0 +1,36 @@
+{
+  "items": [
+    {
+      "id": "test_med",
+      "name": "Testmittel M",
+      "dosis": "1 Stück",
+      "kind": "medication",
+      "zeiten": [
+        "morgen",
+        "mittag"
+      ],
+      "max": 2,
+      "aktiv": true
+    },
+    {
+      "id": "pulver_a",
+      "name": "Testpulver A",
+      "dosis": "5 g",
+      "kind": "supplement",
+      "zeiten": [
+        "morgen"
+      ],
+      "aktiv": true
+    },
+    {
+      "id": "kapsel_b",
+      "name": "Testkapsel B",
+      "kind": "supplement",
+      "zeiten": [
+        "abend"
+      ],
+      "aktiv": false,
+      "notiz": "pausiert"
+    }
+  ]
+}

@@ -2,9 +2,23 @@
 import path from 'node:path';
 import { readJsonSync } from './fsutil.mjs';
 import { logicalDay, fmtTag, fmtAlter, daysBetween, isTag } from './day.mjs';
+import { LABELS } from '../../js/core/validate.js';
 
 const LIVE_MS = 10 * 60_000;   // Abgleich jünger als 10 Min + Prozess lebt → „läuft“
 const STALE_MS = 48 * 3600_000;
+const ART = { ungueltig: 'ungültig', konflikt: 'Konflikt', fehler: 'Fehler' };
+const istInhalt = kanal => kanal === 'inhalte' || kanal.startsWith('inhalt:');
+
+/** Eine Zeile zu Inhaltsproblemen (ungültige Dateien, Konflikte, Abgleich-Fehler) oder null. */
+export function inhaltZeile(st) {
+  const h = Array.isArray(st?.inhalte?.hinweise) ? st.inhalte.hinweise.filter(e => e && e.name) : [];
+  const lauf = st?.aktuell?.inhalte?.msg;
+  if (!h.length && !lauf) return null;
+  const teile = h.map(e => `${LABELS[e.name] || e.name} ${ART[e.art] || e.art}`);
+  if (lauf) teile.push(String(lauf).slice(0, 80));
+  const n = h.length + (lauf ? 1 : 0);
+  return `Inhalte: ${n} Problem${n === 1 ? '' : 'e'} – ${teile.join(' · ')} (Details: node sync/app-sync.mjs diff)`;
+}
 
 function pidLebt(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -21,7 +35,8 @@ export function buildBrief(cfg, now = new Date()) {
   const letzter = st?.letzterAbgleich || json?.sync?.geprueft || null;
   const alterMs = letzter ? now.getTime() - Date.parse(letzter) : Infinity;
   const laeuft = !!(st?.watch?.pid && pidLebt(st.watch.pid) && alterMs < LIVE_MS);
-  const fehler = st?.aktuell && typeof st.aktuell === 'object' ? Object.values(st.aktuell) : [];
+  // Inhaltsprobleme stehen in einer eigenen Zeile (unten), nicht hier.
+  const fehler = st?.aktuell && typeof st.aktuell === 'object' ? Object.entries(st.aktuell).filter(([k]) => !istInhalt(k)).map(([, f]) => f) : [];
   if (!json && !st) {
     lines.push('App-Sync: noch kein Spiegel. Einmal ausführen: node sync/app-sync.mjs mirror');
   } else {
@@ -30,6 +45,8 @@ export function buildBrief(cfg, now = new Date()) {
     if (alterMs > STALE_MS) s += ' · Achtung: Spiegel älter als 48 h';
     lines.push(s);
   }
+  const inh = inhaltZeile(st);
+  if (inh) lines.push(inh);
   if (!json) return fertig(lines);
 
   // 2 · Letztes Workout

@@ -1,0 +1,345 @@
+// Prüfung der App-Inhalte (cfg_*). Läuft gleich im Browser (App) und in Node (Sync-Dienst), ohne Abhängigkeiten.
+// Inhalte = Daten, die Claude ändert (Routinen, Supplements, Übungen, Workouts, Wochenplan, Reha, Einstellungen).
+// Felder mit „_“ am Anfang (nur oberste Ebene) sind Verwaltungsdaten: _rev, _updated_by, _updated_at, _schema, _migriert.
+// Fehlertexte sind deutsch und nennen den Pfad, z. B. „workouts[0:lower].bloecke[1].slots[2:squat].ex: Übung „xy“ gibt es nicht“.
+
+/** Reihenfolge beim Hochladen: Ziele von Verweisen zuerst (Übungen vor Workouts, Supplements vor Routinen). */
+export const NAMES = ['settings', 'supplements', 'exercises', 'workouts', 'plan', 'routines', 'reha'];
+export const LABELS = {
+  settings: 'Einstellungen', supplements: 'Supplements', exercises: 'Übungen', workouts: 'Workouts',
+  plan: 'Wochenplan', routines: 'Routinen', reha: 'Reha',
+};
+export const SCHEMA_VERSION = 1;
+/** Wer verweist auf wen (Workout → Übung …). Ändert sich ein Ziel, müssen die Nutzer neu geprüft werden. */
+export const REFS = { workouts: ['exercises'], plan: ['workouts'], routines: ['supplements', 'exercises'], reha: ['exercises'] };
+export const cfgKey = name => `cfg_${name}`;
+export const nameOfKey = key => (typeof key === 'string' && key.startsWith('cfg_') && NAMES.includes(key.slice(4))) ? key.slice(4) : null;
+
+export const ZEITEN = ['morgen', 'mittag', 'abend'];
+export const WOCHENTAGE = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'];
+export const MUSTER = ['squat', 'hinge', 'lunge', 'push', 'pull', 'core', 'plyo', 'iso', 'mobility', 'reha'];
+export const EQUIPMENT = ['gym', 'band', 'db', 'kb', 'bw', 'bar'];
+export const MODUS = ['hypertrophy', 'strength', 'power', 'iso', 'plyo', 'prehab', 'mobility'];
+export const BLOCK_IDS = ['warmup', 'haupt', 'zubehoer', 'isoplyo', 'finisher'];
+export const ITEM_TYPES = ['check', 'timer', 'count', 'dose', 'doses', 'flow', 'top3', 'top3_morgen', 'workout', 'mood', 'journal'];
+/** Reha-Übungs-ids beginnen mit dem Kürzel ihres Tracks (die App leitet den Track daraus ab). */
+export const REHA_PREFIX = { ext: 'extension', quad: 'quad', feet: 'feet', flex: 'flexion', hip: 'hip', gait: 'gait' };
+
+const ID = /^[a-z][a-z0-9_]*$/;
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// ── Mini-Schema ──────────────────────────────────────────────────
+const str = (o = {}) => ({ k: 'str', ...o });
+const int = (o = {}) => ({ k: 'int', ...o });
+const num = (o = {}) => ({ k: 'num', ...o });
+const bool = () => ({ k: 'bool' });
+const arr = (of, o = {}) => ({ k: 'arr', of, ...o });
+const obj = (props, o = {}) => ({ k: 'obj', props, ...o });
+const map = (of, o = {}) => ({ k: 'map', of, ...o });
+const custom = fn => ({ k: 'custom', fn });
+const opt = s => ({ ...s, opt: true });
+const nullable = s => ({ ...s, nullable: true });
+const id = () => str({ re: ID, hint: 'klein, a–z, 0–9, _' });
+const hhmm = () => str({ re: HHMM, hint: 'HH:MM' });
+const text = () => str({ min: 1 });
+
+const isPlain = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const show = v => typeof v === 'string' ? `„${v}“` : JSON.stringify(v);
+
+function check(spec, v, path, errs) {
+  if (v === undefined) { if (!spec.opt) errs.push(`${path}: fehlt`); return; }
+  if (v === null) { if (!spec.nullable) errs.push(`${path}: darf nicht leer (null) sein`); return; }
+  switch (spec.k) {
+    case 'str':
+      if (typeof v !== 'string') return errs.push(`${path}: muss Text sein, ist ${show(v)}`);
+      if (spec.min && v.trim().length < spec.min) return errs.push(`${path}: darf nicht leer sein`);
+      if (spec.re && !spec.re.test(v)) return errs.push(`${path}: ${show(v)} hat das falsche Format (${spec.hint})`);
+      if (spec.enum && !spec.enum.includes(v)) return errs.push(`${path}: ${show(v)} ist nicht erlaubt (erlaubt: ${spec.enum.join(', ')})`);
+      return;
+    case 'int': case 'num':
+      if (typeof v !== 'number' || !Number.isFinite(v) || (spec.k === 'int' && !Number.isInteger(v))) {
+        return errs.push(`${path}: muss eine ${spec.k === 'int' ? 'ganze ' : ''}Zahl sein, ist ${show(v)}`);
+      }
+      if (spec.min != null && v < spec.min) return errs.push(`${path}: ${v} ist zu klein (mind. ${spec.min})`);
+      if (spec.max != null && v > spec.max) return errs.push(`${path}: ${v} ist zu groß (max. ${spec.max})`);
+      return;
+    case 'bool':
+      if (typeof v !== 'boolean') errs.push(`${path}: muss true oder false sein, ist ${show(v)}`);
+      return;
+    case 'arr':
+      if (!Array.isArray(v)) return errs.push(`${path}: muss eine Liste sein`);
+      if (spec.min && v.length < spec.min) return errs.push(`${path}: braucht mindestens ${spec.min} Eintrag${spec.min > 1 ? 'e' : ''}`);
+      v.forEach((x, i) => check(spec.of, x, `${path}[${i}${isPlain(x) && typeof x.id === 'string' ? ':' + x.id : ''}]`, errs));
+      return;
+    case 'obj':
+      if (!isPlain(v)) return errs.push(`${path}: muss ein Objekt { … } sein`);
+      for (const [k, s] of Object.entries(spec.props)) check(s, v[k], path ? `${path}.${k}` : k, errs);
+      for (const k of Object.keys(v)) {
+        if (k in spec.props) continue;
+        if (spec.meta && k.startsWith('_')) continue;
+        errs.push(`${path ? path + '.' : ''}${k}: unbekanntes Feld (Tippfehler?)`);
+      }
+      return;
+    case 'map':
+      if (!isPlain(v)) return errs.push(`${path}: muss ein Objekt { … } sein`);
+      if (spec.min && Object.keys(v).length < spec.min) return errs.push(`${path}: braucht mindestens ${spec.min} Eintrag`);
+      for (const [k, x] of Object.entries(v)) {
+        if (spec.keyRe && !spec.keyRe.test(k)) errs.push(`${path}.${k}: Name hat das falsche Format (klein, a–z, 0–9, _)`);
+        check(spec.of, x, `${path}.${k}`, errs);
+      }
+      return;
+    case 'custom': { const e = spec.fn(v); if (e) errs.push(`${path}: ${e}`); return; }
+  }
+}
+
+// ── Schemas ──────────────────────────────────────────────────────
+const REPS = obj({ min: int({ min: 1, max: 100 }), max: int({ min: 1, max: 100 }) });
+const DAYS = custom(v => {
+  if (['daily', 'training', 'rest'].includes(v)) return null;
+  if (Array.isArray(v) && v.length && v.every(d => WOCHENTAGE.includes(d))) return null;
+  return `${show(v)} ist nicht erlaubt (daily, training, rest oder Liste aus ${WOCHENTAGE.join(', ')})`;
+});
+
+const SCHEMAS = {
+  settings: obj({
+    aufstehen: hhmm(), tagesgrenze: int({ min: 0, max: 12 }), zeitzone: text(), schlafZiel: opt(hhmm()),
+    phasen: obj({ morgen: hhmm(), tag: hhmm(), abend: hhmm() }),
+  }, { meta: true }),
+
+  supplements: obj({
+    items: arr(obj({
+      id: id(), name: text(), dosis: opt(str()), kind: str({ enum: ['medication', 'supplement'] }),
+      zeiten: arr(str({ enum: ZEITEN }), { min: 1 }), max: opt(int({ min: 1, max: 10 })), cutoff: opt(hhmm()),
+      aktiv: bool(), emoji: opt(str()), notiz: opt(str()),
+    })),
+  }, { meta: true }),
+
+  exercises: obj({
+    exercises: arr(obj({
+      id: id(), name: text(), muster: str({ enum: MUSTER }), muskeln: arr(text()),
+      equipment: arr(str({ enum: EQUIPMENT }), { min: 1 }), modus: str({ enum: MODUS }),
+      knie: str({ enum: ['low', 'med', 'high'] }),
+      vorgabe: obj({
+        saetze: int({ min: 1, max: 10 }), reps: nullable(REPS), sek: opt(int({ min: 1, max: 3600 })),
+        proSeite: opt(bool()), pause: opt(int({ min: 0, max: 600 })), tempo: opt(str()),
+      }),
+      progression: str({ enum: ['double', 'keine', 'zeit'] }),
+      cues: opt(arr(text())), alternativen: opt(arr(id())), notiz: opt(str()),
+      legacy: opt(obj({ ids: opt(arr(text())), namen: opt(arr(text())) })),
+    }), { min: 1 }),
+  }, { meta: true }),
+
+  workouts: obj({
+    workouts: arr(obj({
+      id: id(), name: text(), fokus: opt(str()), minuten: int({ min: 10, max: 180 }), notiz: opt(str()),
+      bloecke: arr(obj({
+        id: str({ enum: BLOCK_IDS }),
+        slots: arr(obj({
+          id: id(), ex: id(), saetze: int({ min: 1, max: 10 }), reps: nullable(REPS), sek: opt(int({ min: 1, max: 3600 })),
+          proSeite: opt(bool()), kg: opt(num({ min: 0, max: 500 })), prio: int({ min: 1, max: 3 }),
+          zuhause: opt(id()), notiz: opt(str()),
+        }), { min: 1 }),
+      }), { min: 1 }),
+    }), { min: 1 }),
+  }, { meta: true }),
+
+  plan: obj({
+    wochenziel: int({ min: 1, max: 7 }), reihenfolge: arr(id(), { min: 1 }),
+    ort: str({ enum: ['gym', 'zuhause'] }), notiz: opt(str()),
+  }, { meta: true }),
+
+  routines: obj({
+    blocks: arr(obj({
+      id: id(), title: text(), phase: str({ enum: ['morgen', 'tag', 'abend'] }), ab: opt(hhmm()), bis: opt(hhmm()),
+      items: arr(obj({
+        id: id(), type: str({ enum: ITEM_TYPES }), label: opt(text()), hint: opt(str()), emoji: opt(str()),
+        core: opt(bool()), minuten: opt(int({ min: 1, max: 240 })), ziel: opt(int({ min: 1, max: 50 })),
+        ref: opt(id()), zeit: opt(str({ enum: ZEITEN })), days: opt(DAYS),
+      })),
+    }), { min: 1 }),
+    flows: opt(arr(obj({
+      id: id(), title: text(),
+      varianten: map(obj({
+        minuten: int({ min: 1, max: 120 }),
+        schritte: arr(obj({ id: id(), ex: opt(id()), name: opt(text()), dosis: opt(str()), sek: opt(int({ min: 1, max: 3600 })) }), { min: 1 }),
+      }), { keyRe: ID, min: 1 }),
+    }))),
+    schlechterTag: opt(obj({ items: arr(obj({ id: id(), label: text() }), { min: 1 }) })),
+  }, { meta: true }),
+
+  reha: obj({
+    schmerzBremse: int({ min: 1, max: 4 }), // Leitplanke 7: ab 4/10 bremsen – Inhalt darf nur strenger machen
+    tracks: arr(obj({
+      id: id(), icon: str(), name: text(), crit: str(),
+      levels: arr(obj({
+        unlock: obj({
+          minWeek: int({ min: 0, max: 104 }), stdWeek: int({ min: 0, max: 104 }),
+          gate: str({ enum: ['none', 'physio', 'arzt'] }), reqSessions: int({ min: 0, max: 500 }),
+        }),
+        ex: arr(obj({
+          id: str({ re: /^[a-z]+_\d+_\d+$/, hint: '<kürzel>_<level>_<nr>, z. B. ext_1_2' }), name: text(), dose: str(),
+          prio: bool(), type: str({ enum: ['check', 'timer', 'counter'] }), timer: opt(int({ min: 1, max: 7200 })),
+          target: opt(int({ min: 1, max: 20 })), how: str(), poolId: opt(id()),
+        }), { min: 1 }),
+      }), { min: 1 }),
+    }), { min: 1 }),
+  }, { meta: true }),
+};
+
+const META = obj({
+  _rev: opt(int({ min: 1 })), _updated_by: opt(text()), _updated_at: opt(text()), _schema: opt(int({ min: 1 })), _migriert: opt(text()),
+});
+
+// ── Inhaltliche Regeln (eindeutige ids, Verweise) ────────────────
+const idsOf = list => new Set((Array.isArray(list) ? list : []).map(x => x && x.id).filter(Boolean));
+function unique(list, path, errs, what) {
+  const seen = new Set();
+  (Array.isArray(list) ? list : []).forEach((x, i) => {
+    if (!x || typeof x.id !== 'string') return;
+    if (seen.has(x.id)) errs.push(`${path}[${i}:${x.id}]: ${what}-id „${x.id}“ kommt doppelt vor`);
+    seen.add(x.id);
+  });
+}
+
+const RULES = {
+  supplements(d, ctx, errs) { unique(d.items, 'items', errs, 'Supplement'); },
+
+  exercises(d, ctx, errs) {
+    const list = d.exercises || [];
+    unique(list, 'exercises', errs, 'Übungs');
+    const ids = idsOf(list);
+    list.forEach((e, i) => {
+      const p = `exercises[${i}:${e.id}]`;
+      const r = e.vorgabe && e.vorgabe.reps;
+      if (r && r.min > r.max) errs.push(`${p}.vorgabe.reps: min (${r.min}) ist größer als max (${r.max})`);
+      (e.alternativen || []).forEach(a => {
+        if (a === e.id) errs.push(`${p}.alternativen: verweist auf sich selbst`);
+        else if (!ids.has(a)) errs.push(`${p}.alternativen: Übung „${a}“ gibt es nicht`);
+      });
+    });
+  },
+
+  workouts(d, ctx, errs) {
+    const list = d.workouts || [];
+    unique(list, 'workouts', errs, 'Workout');
+    const ex = ctx.exercises ? idsOf(ctx.exercises.exercises) : null;
+    list.forEach((w, wi) => {
+      const slots = (w.bloecke || []).flatMap(b => b.slots || []);
+      unique(slots, `workouts[${wi}:${w.id}].slots`, errs, 'Slot');
+      (w.bloecke || []).forEach((b, bi) => (b.slots || []).forEach((s, si) => {
+        const p = `workouts[${wi}:${w.id}].bloecke[${bi}].slots[${si}:${s.id}]`;
+        if (s.reps && s.reps.min > s.reps.max) errs.push(`${p}.reps: min (${s.reps.min}) ist größer als max (${s.reps.max})`);
+        if (ex && !ex.has(s.ex)) errs.push(`${p}.ex: Übung „${s.ex}“ gibt es nicht in den Übungen`);
+        if (ex && s.zuhause && !ex.has(s.zuhause)) errs.push(`${p}.zuhause: Übung „${s.zuhause}“ gibt es nicht in den Übungen`);
+      }));
+    });
+  },
+
+  plan(d, ctx, errs) {
+    const w = ctx.workouts ? idsOf(ctx.workouts.workouts) : null;
+    (d.reihenfolge || []).forEach((x, i) => { if (w && !w.has(x)) errs.push(`reihenfolge[${i}]: Workout „${x}“ gibt es nicht`); });
+  },
+
+  routines(d, ctx, errs) {
+    const blocks = d.blocks || [];
+    unique(blocks, 'blocks', errs, 'Block');
+    unique(blocks.flatMap(b => b.items || []), 'items', errs, 'Item');
+    unique(d.flows, 'flows', errs, 'Flow');
+    const flows = idsOf(d.flows);
+    const supps = ctx.supplements ? idsOf(ctx.supplements.items) : null;
+    const ex = ctx.exercises ? idsOf(ctx.exercises.exercises) : null;
+    blocks.forEach((b, bi) => (b.items || []).forEach((it, ii) => {
+      const p = `blocks[${bi}:${b.id}].items[${ii}:${it.id}]`;
+      const need = (f, why) => { if (it[f] == null) errs.push(`${p}.${f}: fehlt (${why})`); };
+      if (['check', 'timer', 'count'].includes(it.type)) need('label', `Typ ${it.type}`);
+      if (it.type === 'timer') need('minuten', 'Typ timer');
+      if (it.type === 'count') need('ziel', 'Typ count');
+      if (it.type === 'dose' || it.type === 'doses') need('zeit', `Typ ${it.type}`);
+      if (it.type === 'dose') { need('ref', 'Typ dose → Supplement-id'); if (it.ref && supps && !supps.has(it.ref)) errs.push(`${p}.ref: Supplement „${it.ref}“ gibt es nicht`); }
+      if (it.type === 'flow') { need('ref', 'Typ flow → Flow-id'); if (it.ref && !flows.has(it.ref)) errs.push(`${p}.ref: Flow „${it.ref}“ gibt es nicht`); }
+    }));
+    (d.flows || []).forEach((f, fi) => Object.entries(f.varianten || {}).forEach(([vn, v]) => {
+      const steps = (v && v.schritte) || [];
+      unique(steps, `flows[${fi}:${f.id}].varianten.${vn}.schritte`, errs, 'Schritt');
+      steps.forEach((s, si) => {
+        const p = `flows[${fi}:${f.id}].varianten.${vn}.schritte[${si}:${s.id}]`;
+        if (!s.ex && !s.name) errs.push(`${p}: braucht „ex“ (Übungs-id) oder „name“`);
+        if (s.ex && ex && !ex.has(s.ex)) errs.push(`${p}.ex: Übung „${s.ex}“ gibt es nicht`);
+      });
+    }));
+  },
+
+  reha(d, ctx, errs) {
+    const tracks = d.tracks || [];
+    unique(tracks, 'tracks', errs, 'Track');
+    const all = tracks.flatMap(t => (t.levels || []).flatMap(l => l.ex || []));
+    unique(all, 'ex', errs, 'Reha-Übungs');
+    const ex = ctx.exercises ? idsOf(ctx.exercises.exercises) : null;
+    tracks.forEach((t, ti) => (t.levels || []).forEach((l, li) => (l.ex || []).forEach((e, ei) => {
+      const p = `tracks[${ti}:${t.id}].levels[${li}].ex[${ei}:${e.id}]`;
+      const pre = String(e.id).split('_')[0];
+      if (REHA_PREFIX[pre] !== t.id) errs.push(`${p}.id: Kürzel „${pre}“ passt nicht zum Track „${t.id}“`);
+      if (e.type === 'timer' && e.timer == null) errs.push(`${p}.timer: fehlt (Typ timer, Sekunden)`);
+      if (e.type === 'counter' && e.target == null) errs.push(`${p}.target: fehlt (Typ counter)`);
+      if (e.poolId && ex && !ex.has(e.poolId)) errs.push(`${p}.poolId: Übung „${e.poolId}“ gibt es nicht`);
+    })));
+  },
+};
+
+// ── API ──────────────────────────────────────────────────────────
+/**
+ * Prüft einen Inhalt. `ctx` = andere Inhalte ({ exercises, workouts, supplements }) für Verweise;
+ * fehlt ein Ziel in ctx, wird der Verweis nicht geprüft. Gibt eine Liste deutscher Fehlertexte zurück (leer = gültig).
+ */
+export function validate(name, data, ctx = {}) {
+  if (!SCHEMAS[name]) return [`unbekannter Inhalt „${name}“ (erlaubt: ${NAMES.join(', ')})`];
+  const errs = [];
+  check(SCHEMAS[name], data, '', errs);
+  if (!isPlain(data)) return errs;
+  const meta = {};
+  for (const k of Object.keys(data)) if (k.startsWith('_') && k in META.props) meta[k] = data[k];
+  check(META, meta, '', errs);
+  if (!errs.length) RULES[name]?.(data, ctx, errs);
+  return errs.map(e => e.replace(/^\./, ''));
+}
+
+/** Prüft alle vorhandenen Inhalte gemeinsam (inkl. Verweise untereinander). `contents` = { name: daten | undefined }. */
+export function validateAll(contents) {
+  const fehler = {};
+  for (const n of NAMES) if (contents[n] !== undefined) fehler[n] = validate(n, contents[n], contents);
+  return { ok: Object.values(fehler).every(f => !f.length), fehler };
+}
+
+/** Kopie ohne Verwaltungsfelder (_rev, _updated_at …) auf oberster Ebene. */
+export function stripMeta(data) {
+  if (!isPlain(data)) return data;
+  const out = {};
+  for (const [k, v] of Object.entries(data)) if (!k.startsWith('_')) out[k] = v;
+  return out;
+}
+
+/** JSON mit sortierten Objekt-Schlüsseln → gleicher Inhalt = gleicher Text (für Vergleiche und Hashes). */
+export function stableStringify(v) {
+  if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
+  if (isPlain(v)) return `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${stableStringify(v[k])}`).join(',')}}`;
+  return JSON.stringify(v === undefined ? null : v);
+}
+
+/** Gleicher Inhalt, Verwaltungsfelder egal? */
+export const sameContent = (a, b) => stableStringify(stripMeta(a)) === stableStringify(stripMeta(b));
+
+/** Kurzbeschreibung für Settings und Status, z. B. „27 Übungen“. */
+export function describe(name, d) {
+  if (!isPlain(d)) return '–';
+  const n = (x, one, many) => `${(x || []).length} ${(x || []).length === 1 ? one : many}`;
+  switch (name) {
+    case 'settings': return `Aufstehen ${d.aufstehen || '?'}`;
+    case 'supplements': return `${(d.items || []).filter(i => i.aktiv).length} aktiv · ${n(d.items, 'Eintrag', 'Einträge')}`;
+    case 'exercises': return n(d.exercises, 'Übung', 'Übungen');
+    case 'workouts': return n(d.workouts, 'Workout', 'Workouts');
+    case 'plan': return `${d.wochenziel}×/Woche · ${(d.reihenfolge || []).join(' → ')}`;
+    case 'routines': return `${n(d.blocks, 'Block', 'Blöcke')} · ${(d.blocks || []).reduce((a, b) => a + (b.items || []).length, 0)} Items`;
+    case 'reha': return `${n(d.tracks, 'Track', 'Tracks')} · Schmerzbremse ab ${d.schmerzBremse}/10`;
+    default: return '';
+  }
+}

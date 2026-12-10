@@ -16,6 +16,12 @@ export { FakeSupabase, FAKE_URL };
 const fx = name => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 export const WO_PLAN = fx('wo_plan.json');
 export const REHA_PLAN = fx('reha_plan.json');
+/** App-Inhalte (cfg_*), synthetisch und zusammen gültig. Mit Verwaltungsfeldern wie vom Sync-Dienst geschrieben. */
+export const CONTENT_NAMES = ['settings', 'supplements', 'exercises', 'workouts', 'plan', 'routines', 'reha'];
+export const CONTENT = Object.fromEntries(CONTENT_NAMES.map(n => [n,
+  { _rev: 1, _updated_by: 'claude', _updated_at: '2026-12-09T08:00:00.000Z', _schema: 1, ...fx(`content/${n}.json`) }]));
+/** cfg_*-Rows für baseRows: { cfg_settings: …, … } */
+export const cfgRows = (c = CONTENT) => Object.fromEntries(Object.entries(c).map(([n, v]) => [`cfg_${n}`, v]));
 export const clone = v => structuredClone(v);
 
 export const DAY = '2026-12-09'; // Mittwoch
@@ -57,6 +63,7 @@ export function baseRows(extra = {}) {
     wo_plan: clone(WO_PLAN), wo_current: 'Lower', wo_last: 'Upper', wo_records: {},
     reha_plan: clone(REHA_PLAN), reha_tracks: rehaTracks(), reha_xp: { xp: 0, streak: 0, lastDay: null, badges: [], days: {} },
     sprint: clone(SPRINT), wake_time: '09:00', consistency: {}, all_todos: [],
+    ...cfgRows(), // I2: Inhalte liegen vor (Stand nach dem ersten Push des Sync-Dienstes)
   };
   for (const [k, v] of Object.entries(extra)) { if (v === undefined) delete state[k]; else state[k] = clone(v); }
   return Object.entries(state).map(([key, value]) => ({ key, value, updated_at: FIXED_TS }));

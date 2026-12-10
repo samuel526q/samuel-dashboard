@@ -1,16 +1,34 @@
 // Minimaler PostgREST-Client für `app_state`. Nur Standardbibliothek (fetch).
 // Fehlermeldungen enthalten nie URL oder Key.
-// Besitzer-Regel: Der Dienst darf nur Keys aus WRITABLE schreiben (I1: nur sync_heartbeat). I2 erweitert um cfg_* / sync_notice.
+// Besitzer-Regel: Der Dienst darf nur Keys aus WRITABLE schreiben: sync_heartbeat, sync_notice und die Inhalte cfg_*.
+// cfg_* nur mit Versionsprüfung (patchIfRev / insertNew), nie per Upsert. Logs und App-Zustand bleiben gesperrt.
+import { NAMES, cfgKey } from '../../js/core/validate.js';
 
-export const WRITABLE = new Set(['sync_heartbeat']);
+export const CFG_KEYS = NAMES.map(cfgKey);
+export const WRITABLE = new Set(['sync_heartbeat', 'sync_notice', ...CFG_KEYS]);
+/** Ohne Versionsprüfung (Upsert) nur Keys, die allein dem Dienst gehören und keine _rev haben. */
+export const UPSERT_KEYS = new Set(['sync_heartbeat', 'sync_notice']);
 const TABLE = 'app_state';
 const CHUNK = 40; // Keys pro `in.(…)`-Abfrage, hält die URL kurz
 export const PAGE_SIZE = 500; // Supabase liefert standardmäßig max. 1000 Zeilen pro Antwort → seitenweise laden
 const MAX_PAGES = 400;
+const REV = encodeURIComponent('value->>_rev');
+const MIGRIERT = encodeURIComponent('value->>_migriert');
 
 export class SupabaseError extends Error {
   constructor(msg, { status = null, code = null } = {}) { super(msg); this.name = 'SupabaseError'; this.status = status; this.code = code; }
 }
+
+/** Versionskonflikt: PATCH traf 0 Zeilen (_rev inzwischen weiter) oder POST fand den Key schon vor (409). Nichts wurde überschrieben. */
+export class KonfliktError extends SupabaseError {
+  constructor(key, msg) { super(msg, { code: 'konflikt' }); this.name = 'KonfliktError'; this.key = key; }
+}
+
+function darfSchreiben(k, { upsert = false } = {}) {
+  if (!WRITABLE.has(k)) throw new SupabaseError(`Besitzer-Regel: Der Dienst darf ${k} nicht schreiben.`);
+  if (upsert && !UPSERT_KEYS.has(k)) throw new SupabaseError(`Besitzer-Regel: ${k} nur mit Versionsprüfung schreiben (patchIfRev/insertNew), nie per Upsert.`);
+}
+const revFilter = rev => (Number.isInteger(rev) ? `${REV}=eq.${rev}` : `${REV}=is.null`);
 
 function assertSafeTarget(url, env = process.env) {
   // Schutz in Tests: niemals gegen eine echte Supabase laufen.
@@ -106,10 +124,49 @@ export function createClient({ url, key, timeoutMs = 15_000, signal = null, fetc
       const rows = await request('GET', `?select=key,value,updated_at&key=eq.${encodeURIComponent(k)}`);
       return Array.isArray(rows) && rows[0] ? rows[0] : null;
     },
-    /** Upsert einer Zeile. Nur für Keys, die dem Dienst gehören. */
+    /** Mehrere Keys auf einmal (`key=in.(…)`). Rückgabe: Map key → Zeile; fehlende Keys fehlen in der Map. */
+    async getMany(keys) {
+      const rows = await this.fetchKeys(keys);
+      return new Map(rows.filter(r => r && typeof r.key === 'string').map(r => [r.key, r]));
+    },
+    /** Upsert einer Zeile. Nur für Keys, die allein dem Dienst gehören (sync_heartbeat, sync_notice). */
     async upsert(k, value, updatedAt = new Date().toISOString()) {
-      if (!WRITABLE.has(k)) throw new SupabaseError(`Besitzer-Regel: Der Dienst darf ${k} nicht schreiben.`);
+      darfSchreiben(k, { upsert: true });
       await request('POST', '', { body: { key: k, value, updated_at: updatedAt }, prefer: 'resolution=merge-duplicates,return=minimal' });
+    },
+    /**
+     * Schreiben mit Versionsprüfung: nur, wenn `value->>_rev` in Supabase noch `rev` ist (rev null = Zeile ohne _rev).
+     * 0 Zeilen getroffen → KonfliktError (jemand war schneller, nichts überschrieben). Rückgabe: die neue Zeile.
+     */
+    async patchIfRev(k, value, rev, updatedAt = new Date().toISOString()) {
+      darfSchreiben(k);
+      const rows = await request('PATCH', `?key=eq.${encodeURIComponent(k)}&${revFilter(rev)}`,
+        { body: { value, updated_at: updatedAt }, prefer: 'return=representation' });
+      if (!Array.isArray(rows) || rows.length === 0) throw new KonfliktError(k, `Konflikt: ${k} hat nicht mehr rev ${rev ?? '–'} (inzwischen geändert)`);
+      return rows[0];
+    },
+    /** Neuen Key anlegen, nie überschreiben: existiert er schon (HTTP 409) → KonfliktError. */
+    async insertNew(k, value, updatedAt = new Date().toISOString()) {
+      darfSchreiben(k);
+      try {
+        await request('POST', '', { body: { key: k, value, updated_at: updatedAt }, prefer: 'return=minimal' });
+      } catch (e) {
+        if (e instanceof SupabaseError && e.status === 409) throw new KonfliktError(k, `Konflikt: ${k} existiert schon in Supabase`);
+        throw e;
+      }
+    },
+    /**
+     * Nur für den Rollback der Migration: löscht einen cfg_*-Key, und nur, wenn er (noch) `_migriert` trägt
+     * und – falls angegeben – noch `rev` hat. Rückgabe: Anzahl gelöschter Zeilen (0 = inzwischen geändert).
+     */
+    async deleteKey(k, { rev, nurMigriert = true } = {}) {
+      darfSchreiben(k);
+      if (!k.startsWith('cfg_')) throw new SupabaseError(`Besitzer-Regel: ${k} darf der Dienst nicht löschen (nur cfg_* beim Rollback).`);
+      const q = [`key=eq.${encodeURIComponent(k)}`];
+      if (nurMigriert) q.push(`${MIGRIERT}=not.is.null`);
+      if (rev !== undefined) q.push(revFilter(rev));
+      const rows = await request('DELETE', `?${q.join('&')}`, { prefer: 'return=representation' });
+      return Array.isArray(rows) ? rows.length : 0;
     },
   };
 }
