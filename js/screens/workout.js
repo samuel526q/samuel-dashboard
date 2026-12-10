@@ -88,8 +88,8 @@ function warmupHtml(A, wkt, wu, prevDone, aktiv) {
     <button class="knot" data-act="wo-warm-all" aria-label="Warm-up ${done ? 'zurücknehmen' : 'erledigt'}"><i></i></button>
     <div class="nd-b"><button class="nd-t" data-act="wo-warm" aria-expanded="${open}">Warm-up <span class="dur">· ${esc(wu.titel)} · ${wu.minuten}&nbsp;Min</span></button>
     ${!done && k ? `<div class="nd-s quiet">${k} von ${wu.schritte.length}</div>` : ''}
-    ${aktiv ? '<div class="nd-s quiet tipp">Schritte einzeln abhaken · Kreis = alles erledigt</div>' : ''}
-    <div class="panel">${open ? `${wu.entwurf ? '<div class="quiet">Entwurf' + (wu.notiz ? ' · ' + esc(wu.notiz) : '') + '</div>' : ''}${steps}` : ''}</div></div></div>`;
+    ${aktiv ? '<div class="nd-s quiet tipp">Schritte einzeln abhaken · Kreis\u00a0=\u00a0alles\u00a0erledigt</div>' : ''}
+    <div class="panel">${open ? `${wu.entwurf ? '<div class="quiet">Entwurf' + (wu.notiz ? ' · ' + esc(wu.notiz) : '') + '</div>' : ''}<div class="steps">${steps}</div>` : ''}</div></div></div>`;
 }
 
 // ── Übung ───────────────────────────────────────────────────────────────────────────

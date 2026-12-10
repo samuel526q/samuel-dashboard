@@ -35,6 +35,21 @@ const MORGEN_FERTIG = [['aufstehen', '06:02'], ['wasser_salz', '06:05'], ['licht
 
 const warmDone = async p => { const k = p.locator('#ln-workout .nd[data-id="warmup"] [data-act="wo-warm-all"]'); if (await k.count()) { await k.click(); await p.waitForTimeout(700); } };
 
+const HEALTH = {
+  health_data: [{ date: DAY, hrv_ms: 58, rhr_bpm: 56, sleep_minutes: 442, sleep_deep_minutes: 64, sleep_rem_minutes: 96, sleep_light_minutes: 282, steps: 6420 }],
+  heart_rate_timeline: [[0, 54], [1, 52], [2, 51], [3, 50], [4, 52], [5, 55], [6, 61], [7, 72], [8, 78], [9, 70], [10, 74]].map(([hour, avg_bpm]) => ({ date: DAY, hour, avg_bpm })),
+};
+const tagMinus = n => { const d = new Date(`${DAY}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+const REHA = {
+  reha_xp: { _rev: 1, xp: 2640, streak: 5, lastDay: tagMinus(1), badges: ['streak3', 'perfectday', 'quadpop'], days: {} },
+  ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`reha_${tagMinus(i + 1)}`, { _rev: 1, items: {}, counters: {}, difficulty: {}, flags: {}, logged: i % 4 !== 3,
+    log: i % 4 === 3 ? {} : { quad_pop: ['ja', 'schwach', 'ja', 'nein'][i % 4], ext_trend: ['besser', 'gleich', 'gleich', 'schlechter'][i % 4], pain: [1, 2, 3, 2][i % 4] } }])),
+};
+
+const TRACKS2 = { _rev: 3, _v: 1, gates: { physio: false, arzt: false }, lastPromotion: tagMinus(9),
+  tracks: Object.fromEntries(['extension', 'quad', 'feet', 'flexion', 'hip', 'gait'].map((id, i) => [id, { level: i < 2 ? 2 : 1, sessions: 3, since: tagMinus(20), demotedAt: null, unlockedBy: null }])),
+  history: [{ date: tagMinus(9), track: 'extension', from: 1, to: 2, reason: 'Einheiten erreicht' }, { date: tagMinus(4), track: 'quad', from: 1, to: 2, reason: 'Einheiten erreicht' }] };
+
 const SZENEN = [
   { name: '01-start-morgen', time: '06:10', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02']) } },
   { name: '02-heute-morgen', time: '06:40', hash: 'heute', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02'], ['wasser_salz', '06:05']) } },
@@ -64,7 +79,19 @@ const SZENEN = [
     await warmDone(p); await p.locator('#ln-workout .nd.ex.is-active .main-act').click(); await p.waitForTimeout(150);
     await p.locator('#ln-workout .nd.fin [data-act="wo-finish"]').first().click(); await p.locator('[data-act="wo-finish-ja"]').click(); await p.waitForTimeout(400);
     await p.evaluate(() => { const x = document.querySelector('#sc-workout'); x.scrollTop = x.scrollHeight; }); await p.waitForTimeout(300); } },
-  { name: '17-koerper', time: '10:00', hash: 'koerper' },
+  { name: '17-koerper', time: '10:00', hash: 'koerper', tables: HEALTH, rows: REHA },
+  { name: '18-koerper-reha', time: '10:00', hash: 'koerper', tables: HEALTH, rows: REHA, act: async p => {
+    const x = p.locator('#ln-koerper .small-nd .nd-t').nth(2); await x.click(); await p.waitForTimeout(250);
+    await p.evaluate(() => { const m = [...document.querySelectorAll('#ln-koerper .mark')].find(e => /Reha/i.test(e.textContent)); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
+  { name: '19-koerper-trends', time: '10:00', hash: 'koerper', tables: HEALTH, rows: REHA, act: async p => {
+    await p.evaluate(() => { const m = document.querySelector('#ln-koerper .trends'); if (m) m.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(250); } },
+  { name: '20-koerper-warmups', time: '10:00', hash: 'koerper', tables: HEALTH, rows: REHA, act: async p => {
+    await p.locator('#ln-koerper [data-act="wu-open"]').first().click(); await p.waitForTimeout(250);
+    await p.locator('#ln-koerper [data-act="wu-step"]').first().click(); await p.waitForTimeout(200);
+    await p.evaluate(() => { const m = [...document.querySelectorAll('#ln-koerper .mark')].find(e => /Supplements/i.test(e.textContent)); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
+  { name: '21-einstellungen-reha', time: '10:00', hash: 'settings', rows: { ...REHA, reha_tracks: TRACKS2 }, act: async p => {
+    await p.locator('#ln-settings [data-act="rh-gate"][data-g="physio"]').click(); await p.waitForTimeout(200);
+    await p.evaluate(() => { const m = [...document.querySelectorAll('#ln-settings .mark')].find(e => /Reha/i.test(e.textContent)); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
 ];
 
 const server = spawn(process.execPath, ['tests/serve.mjs', String(PORT)], { stdio: 'ignore' });
@@ -82,7 +109,7 @@ try {
       page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fehler.push(`${s.name}: ${m.text()}`); });
       // Schrift echt laden (Space Grotesk von Google Fonts), damit Umbrüche wie am Handy sind
       const rows = { ...extra, ...(s.rows || {}) };
-      const fake = new FakeSupabase({ rows: baseRows(rows) });
+      const fake = new FakeSupabase({ rows: baseRows(rows), tables: s.tables || {} });
       await installFakeSupabase(page, fake);
       await page.clock.install({ time: at(s.time) });
       await page.goto(`${BASE}?sa=59,34${gray ? '&gray=1' : ''}${s.hash ? `#${s.hash}` : ''}`);

@@ -2,6 +2,8 @@
 
 /** HTML-Escaping für alles, was aus Daten kommt (Texte, Notizen, To-Dos). */
 export const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+/** Zahl, „×“ und Einheit zusammenhalten (geschützte Leerzeichen): „2 × 12 Min“, „1.500 mg“, „ab Woche 6“. */
+export const nb = v => String(v ?? '').replace(/\s×\s/g, '\u00a0×\u00a0').replace(/(\d)\s(?=(Min|min|s|Sek|mg|g|kg|ml|Wdh|x)\b)/g, '$1\u00a0').replace(/(Woche|Level|Satz)\s(?=\d)/g, '$1\u00a0');
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
