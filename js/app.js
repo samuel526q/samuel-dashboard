@@ -5,7 +5,7 @@ import { loadContent, problems } from './core/content.js';
 import { createStore } from './core/store.js';
 import { logicalDay, phaseOf, shift, lastDays, mondayOf, range } from './core/day.js';
 import * as R from './features/routine.js';
-import { $, haptic, reducedMotion } from './ui/dom.js';
+import { $, haptic, reducedMotion, faden, glowRun } from './ui/dom.js';
 import * as Start from './screens/start.js';
 import * as Heute from './screens/heute.js';
 import * as Workout from './screens/workout.js';
@@ -108,11 +108,14 @@ A.go = async (name, { anim = null } = {}) => {
   if (!SCREENS[name]) name = 'start';
   const prev = A.screen;
   if (anim && SCREENS[prev] && SCREENS[prev].leave && !reducedMotion()) await SCREENS[prev].leave(A, name, anim);
+  const tabWechsel = !anim && prev && prev !== name && prev !== 'start' && name !== 'start';
+  if (tabWechsel) faden();
   for (const s of Object.keys(SCREENS)) $(`#s-${s}`).classList.toggle('on', s === name);
   A.screen = name;
   if (history.replaceState) history.replaceState(null, '', name === 'start' ? location.pathname + location.search : `#${name}`);
   A.render(true);
   if (SCREENS[name].enter) SCREENS[name].enter(A, prev, anim);
+  if (tabWechsel || anim === 'open') setTimeout(() => glowRun(document.querySelector(`#s-${name} .scroll`)), tabWechsel ? 280 : 700);
 };
 
 // Ein Klick-Handler für die ganze App (data-act → A.actions)

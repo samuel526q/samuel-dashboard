@@ -463,3 +463,20 @@ h1, .nd-t { text-wrap: balance; }
 .supp-r .nm small { display: block; font-size: 14px; color: var(--tx2); margin-top: 2px; }
 .set-row.plain { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .set-row.plain > span:first-child { flex: 1; min-width: 0; }
+
+/* ═══ Glühfaden (v4.1 Variante B, mehr Leuchten) ═════════════════════ */
+.nd.prev-done::before, .nd.is-done::after, .head::after { box-shadow: 0 0 6px 1px rgba(255,255,255,.45), 0 0 14px rgba(255,255,255,.18); }
+.is-done > .knot i { box-shadow: 0 0 8px 2px rgba(255,255,255,.5); }
+.is-active > .knot i { box-shadow: 0 0 14px 3px rgba(255,255,255,.35), inset 0 0 6px rgba(255,255,255,.25); }
+.pulse { width: 12px; height: 12px; left: calc(var(--rail) - 6px); box-shadow: 0 0 14px 5px rgba(255,255,255,.85), 0 0 34px 10px rgba(255,255,255,.35); }
+.burst { position: absolute; left: calc(var(--rail) - 7px); width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--tx);
+  box-shadow: 0 0 16px 4px rgba(255,255,255,.6); pointer-events: none; z-index: 3; }
+.spark { position: absolute; left: calc(var(--rail) - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--tx);
+  box-shadow: 0 0 6px 2px rgba(255,255,255,.8); pointer-events: none; z-index: 3; }
+.faden { position: fixed; inset: 0; z-index: 60; background: var(--bg); pointer-events: none; overflow: hidden; }
+.faden i { position: absolute; left: calc(var(--rail) - 1px); top: 0; width: 2px; height: 200%;
+  background: linear-gradient(180deg, transparent, var(--ln) 15%, #fff 45%, #fff 55%, var(--ln) 85%, transparent);
+  box-shadow: 0 0 10px 2px rgba(255,255,255,.55), 0 0 28px 6px rgba(255,255,255,.2); }
+/* Angedeutete Trennlinien zwischen Punkten: Lichtkante ab der Textspalte, läuft nach rechts aus */
+.nd + .nd { background: linear-gradient(90deg, rgba(207,208,213,.30), rgba(207,208,213,.08) 55%, transparent 85%) no-repeat;
+  background-size: calc(100% - var(--gut)) 1px; background-position: var(--gut) 0; }
