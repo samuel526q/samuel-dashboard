@@ -22,7 +22,7 @@ test('Spiegel wird geschrieben und ist korrekt formatiert', async () => {
     for (const f of ['workout', 'routine', 'reha']) assert.match(t.read(f), STAND_RE, `${f}: Kopfzeile`);
 
     const w = t.read('workout');
-    assert.match(w, /Nächstes Workout laut App: \*\*Upper\*\* · zuletzt: Lower/);
+    assert.match(w, /Nächstes Workout laut App: \*\*Upper\*\* \(alter Plan `wo_current`\) · zuletzt: Lower/); // ohne cfg_plan: Rückfall
     assert.match(w, new RegExp(`### ${fmtTag(addDays(today, -2))} · Lower · 2 Sätze`));
     assert.match(w, /\*\*Goblet Squat\*\* \(Ziel 3 × 8–10 · 20 kg\): 20 kg × 10 \(RIR 2\) · 20 kg × 9 \(RIR 1\)/);
     assert.match(w, /\*\*Hamstring Curl\*\* \(Ziel 3 × 10–12 · 30 kg\): keine Sätze\n  - Notiz: Test-Notiz Maschine belegt/);

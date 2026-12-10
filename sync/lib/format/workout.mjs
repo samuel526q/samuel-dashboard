@@ -1,7 +1,9 @@
 // Formatierer Training: `[C] Workout-Log (aus App).md` + Teil von app-daten.json.
-// Quellen heute: wo_session_<tag>, wo_plan, wo_current, wo_last, wo_records.
-// v4.1: wkt_<tag> (App-Workout-Linie, Übungs-ids → Namen aus cfg_exercises) in derselben Normalform; wo_state = Ziele/Rekorde.
-import { fmtTag, daysBetween } from '../day.mjs';
+// Quellen v4.1: wkt_<tag> (App-Workout-Linie, Übungs-ids → Namen aus cfg_exercises), wo_state = Ziele/Rekorde,
+// cfg_plan + cfg_workouts = gültiger Plan. „Nächstes Workout“ nach derselben Regel wie die App (routine.js).
+// Alt und nur noch Rückfall: wo_session_<tag>, wo_plan, wo_current, wo_last, wo_records.
+import { fmtTag, daysBetween, addDays } from '../day.mjs';
+import { workoutOfDay, workoutsDoneOn } from '../../../js/features/routine.js';
 import { num, inline, table, isObj } from './md.mjs';
 
 export const FILE = '[C] Workout-Log (aus App).md';
@@ -81,6 +83,30 @@ export function collectSessions(data) {
   return out.sort((a, b) => b.tag.localeCompare(a.tag));
 }
 
+/**
+ * Nächstes Workout aus cfg_plan wie in der App: heute dran und offen → heute; sonst der erste Tag (bis 7 Tage voraus),
+ * an dem die Regel ein Workout ansetzt, wenn bis dahin keins dazukommt. Ohne gültigen Plan → null (dann Rückfall wo_current).
+ */
+export function naechstesWorkout(data, today) {
+  const plan = isObj(data.cfg_plan) ? data.cfg_plan : null;
+  const workouts = isObj(data.cfg_workouts) ? data.cfg_workouts : null;
+  if (!plan || !Array.isArray(plan.reihenfolge) || !plan.reihenfolge.length) return null;
+  const done = {};
+  for (let i = 0; i <= 13; i++) { const t = addDays(today, -i); done[t] = workoutsDoneOn(data[`wkt_${t}`], data[`wo_session_${t}`], workouts); }
+  for (let i = 0; i <= 7; i++) {
+    const tag = addDays(today, i);
+    const w = workoutOfDay({ plan, workouts, tag, done });
+    if (w.due && !w.done) return { id: w.id, name: (w.workout && w.workout.name) || w.id, tag, wann: i === 0 ? 'heute' : i === 1 ? 'morgen' : fmtTag(tag, { jahr: false }), entwurf: plan.entwurf === true };
+  }
+  return null;
+}
+
+/** Ziel eines Slots aus cfg_workouts für die Plan-Tabelle. */
+function slotZiel(sl) {
+  const reps = sl.sek ? `${sl.sek}s` : isObj(sl.reps) ? (sl.reps.min === sl.reps.max ? String(sl.reps.min) : `${sl.reps.min}–${sl.reps.max}`) : null;
+  return fmtZiel({ saetze: sl.saetze ?? null, reps: reps && sl.proSeite ? `${reps}/Seite` : reps, kg: sl.kg ?? null, bw: false });
+}
+
 export const satzZahl = s => s.uebungen.reduce((n, u) => n + u.saetze.length, 0);
 
 export function fmtSet(s) {
@@ -119,17 +145,19 @@ export function build(data, { today }) {
   const sessions = collectSessions(data);
   const shown = sessions.slice(0, MAX_SESSIONS);
   const plan = isObj(data.wo_plan) ? data.wo_plan : null;
-  const naechstes = typeof data.wo_current === 'string' ? data.wo_current : null;
-  const zuletzt = typeof data.wo_last === 'string' ? data.wo_last : null;
   const letztes = sessions[0] || null;
+  const nx = naechstesWorkout(data, today);
+  const naechstes = nx ? nx.name : typeof data.wo_current === 'string' ? data.wo_current : null;
+  const zuletzt = nx ? (letztes ? letztes.split : null) : typeof data.wo_last === 'string' ? data.wo_last : null;
+  const wann = nx ? [nx.wann, nx.entwurf ? 'Plan-Entwurf' : ''].filter(Boolean).join(', ') : naechstes ? 'alter Plan `wo_current`' : '';
   const L = [];
 
   L.push('# Workout-Log (aus App)', '');
-  L.push('Quelle: Supabase `wkt_<tag>` (App v4.1) und alt `wo_session_<tag>` (nur Sessions mit mindestens einem echten Satz), `wo_state` (Ziele/Rekorde nach Übungs-id), alt `wo_plan`, `wo_current`/`wo_last`, `wo_records`. Der gültige Plan steht in `Code/app-inhalte/` (workouts.json, plan.json).');
+  L.push('Quelle: Supabase `wkt_<tag>` (App v4.1) und alt `wo_session_<tag>` (nur Sessions mit mindestens einem echten Satz), `wo_state` (Ziele/Rekorde nach Übungs-id), `cfg_plan`/`cfg_workouts` (gültiger Plan, gepflegt in `Code/app-inhalte/`), alt `wo_records`.');
   L.push('Sätze: kg × Wiederholungen (RIR = Wiederholungen in Reserve). BW = Körpergewicht.', '');
 
   L.push('## Überblick', '');
-  L.push(`- Nächstes Workout laut App: ${naechstes ? `**${inline(naechstes)}**` : '–'}${zuletzt ? ` · zuletzt: ${inline(zuletzt)}` : ''}`);
+  L.push(`- Nächstes Workout laut App: ${naechstes ? `**${inline(naechstes)}**${wann ? ` (${wann})` : ''}` : '–'}${zuletzt ? ` · zuletzt: ${inline(zuletzt)}` : ''}`);
   L.push(`- Letztes Training mit Sätzen: ${letztes ? `${fmtTag(letztes.tag)} · ${inline(letztes.split)} (vor ${daysBetween(letztes.tag, today)} Tagen)` : 'keins'}`);
   L.push(`- Sessions mit Sätzen: ${sessions.length}${sessions.length > MAX_SESSIONS ? ` (hier die letzten ${MAX_SESSIONS})` : ''}`, '');
 
@@ -149,9 +177,25 @@ export function build(data, { today }) {
     L.push('');
   }
 
-  L.push('## Plan (`wo_plan`)', '');
-  const splits = plan ? Object.keys(plan).filter(k => Array.isArray(plan[k])) : [];
-  if (!splits.length) L.push('Kein Plan gespeichert.', '');
+  const cp = isObj(data.cfg_plan) && Array.isArray(data.cfg_plan.reihenfolge) ? data.cfg_plan : null;
+  const cw = isObj(data.cfg_workouts) && Array.isArray(data.cfg_workouts.workouts) ? data.cfg_workouts.workouts : [];
+  const exs = isObj(data.cfg_exercises) && Array.isArray(data.cfg_exercises.exercises) ? data.cfg_exercises.exercises : [];
+  const exName = id => (exs.find(e => e.id === id) || {}).name || String(id || '?');
+  if (cp) {
+    L.push(`## Plan (\`cfg_plan\`${cp.entwurf === true ? ', **Entwurf**' : ''})`, '');
+    L.push(`- ${cp.wochenziel ?? '?'}× pro Woche · Reihenfolge: ${cp.reihenfolge.map(id => inline((cw.find(w => w.id === id) || {}).name || id)).join(' → ')}`, '');
+    for (const id of cp.reihenfolge) {
+      const w = cw.find(x => x.id === id);
+      if (!w) continue;
+      L.push(`### ${inline(w.name)}${nx && nx.id === id ? ' (als Nächstes dran)' : ''}`, '');
+      const rows = [];
+      for (const b of w.bloecke || []) for (const sl of b.slots || []) rows.push([String(rows.length + 1), `${exName(sl.ex)}${b.id === 'warmup' ? ' (Primer)' : ''}`, slotZiel(sl)]);
+      L.push(rows.length ? table(['#', 'Übung', 'Ziel'], rows) : 'Keine Übungen.', '');
+    }
+  }
+  const splits = !cp && plan ? Object.keys(plan).filter(k => Array.isArray(plan[k])) : [];
+  if (!cp) L.push('## Plan (alt `wo_plan`)', '');
+  if (!cp && !splits.length) L.push('Kein Plan gespeichert.', '');
   for (const split of splits) {
     L.push(`### ${inline(split)}${split === naechstes ? ' (als Nächstes dran)' : ''}`, '');
     L.push(table(['#', 'Übung', 'Ziel'], plan[split].filter(isObj).map((p, i) => [
@@ -195,7 +239,7 @@ export function build(data, { today }) {
     md: L.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n',
     json: {
       training: {
-        naechstes, zuletzt,
+        naechstes, zuletzt, naechstesWann: wann || null, naechstesId: nx ? nx.id : null,
         letztesWorkout: letztes ? letztes.tag : null,
         tageSeitLetztemWorkout: letztes ? daysBetween(letztes.tag, today) : null,
         sessionsMitSaetzen: sessions.length,

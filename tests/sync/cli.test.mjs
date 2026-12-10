@@ -22,6 +22,7 @@ test('brief: ≤ 5 Zeilen, Exit 0, schnell – mit Spiegel-Dateien', async () =>
     assert.ok(L.length >= 3 && L.length <= 5, r.stdout);
     assert.match(L[0], /^App-Sync: Dienst aus · letzter Abgleich (gerade eben|vor \d+ Min)/);
     assert.match(L[1], /^Letztes Workout: Lower am .* \(vor 2 Tagen\) · 2 Übungen, 2 Sätze · nächstes laut App: Upper/);
+    assert.match(L[1], / · nächstes laut App: Upper \(alter Plan wo_current\)$/, "Brief nennt, woher das nächste Workout kommt");
     assert.match(L[2], /^Routine heute \(.*\): Morgen 2\/5 · Top 3 1\/2 erledigt · Reha 2 Übungen \+ Knie-Check/);
     // Eigentliche Arbeit (Dateien lesen + formatieren) im Prozess messen; der Prozessstart hängt von der Last ab.
     const t0 = performance.now();

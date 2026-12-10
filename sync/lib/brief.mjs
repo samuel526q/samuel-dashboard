@@ -51,7 +51,8 @@ export function buildBrief(cfg, now = new Date()) {
 
   // 2 · Letztes Workout
   const w = Array.isArray(json.letzteWorkouts) ? json.letzteWorkouts[0] : null;
-  const naechstes = json.training?.naechstes ? ` · nächstes laut App: ${json.training.naechstes}` : '';
+  const nw = json.training?.naechstesWann ? ` (${String(json.training.naechstesWann).replace(/`/g, '')})` : '';
+  const naechstes = json.training?.naechstes ? ` · nächstes laut App: ${json.training.naechstes}${nw}` : '';
   if (w && isTag(w.tag)) {
     const d = daysBetween(w.tag, today);
     lines.push(`Letztes Workout: ${w.split} am ${fmtTag(w.tag)} (${d === 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`}) · ${w.uebungen?.length ?? 0} Übungen, ${w.saetze ?? 0} Sätze${naechstes}`);
