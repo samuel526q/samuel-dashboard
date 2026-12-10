@@ -1,4 +1,4 @@
-const CACHE = 'samuel-v11';
+const CACHE = 'samuel-v12';
 const P = '/samuel-dashboard/';
 const ASSETS = ['', 'index.html', 'manifest.json', 'sw.js', 'icon.svg', 'css/app.css', 'js/app.js',
   'js/core/content.js', 'js/core/validate.js', 'js/core/day.js', 'js/core/merge.js', 'js/core/store.js',

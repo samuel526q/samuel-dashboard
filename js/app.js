@@ -109,14 +109,36 @@ A.go = async (name, { anim = null } = {}) => {
   const prev = A.screen;
   if (anim && SCREENS[prev] && SCREENS[prev].leave && !reducedMotion()) await SCREENS[prev].leave(A, name, anim);
   const tabWechsel = !anim && prev && prev !== name && prev !== 'start' && name !== 'start';
-  if (tabWechsel) faden();
+  if (tabWechsel) { const o = NAV.map(([id]) => id); faden(o.indexOf(name) < o.indexOf(prev) ? -1 : 1); }
   for (const s of Object.keys(SCREENS)) $(`#s-${s}`).classList.toggle('on', s === name);
   A.screen = name;
   if (history.replaceState) history.replaceState(null, '', name === 'start' ? location.pathname + location.search : `#${name}`);
   A.render(true);
   if (SCREENS[name].enter) SCREENS[name].enter(A, prev, anim);
-  if (tabWechsel || anim === 'open') setTimeout(() => glowRun(document.querySelector(`#s-${name} .scroll`)), tabWechsel ? 280 : 700);
+  if (tabWechsel || anim === 'open') setTimeout(() => glowRun(document.querySelector(`#s-${name} .scroll`)), tabWechsel ? 640 : 700);
 };
+
+// ── Wischen links/rechts zwischen den Tabs ────────────────────────────────────────────────
+// Touch-Events statt Pointer: Pointer brechen ab, sobald der Browser scrollt. Nicht auf Schiebern, Eingaben, beim Ziehen.
+// Im Heute-Pager (Heute ↔ To-Dos) erst am Rand: bei den To-Dos weiter nach links → Workout.
+let wisch = null;
+document.addEventListener('touchstart', ev => {
+  const t = ev.touches[0];
+  if (A.screen === 'start' || ev.touches.length > 1 || ev.target.closest('.slide, input, textarea, select, .stepper, .nav, [data-noswipe]')) { wisch = null; return; }
+  const pager = ev.target.closest('.pager');
+  wisch = { x: t.clientX, y: t.clientY, t: Date.now(), pager, sl: pager ? pager.scrollLeft : 0 };
+}, { passive: true });
+document.addEventListener('touchend', ev => {
+  const s = wisch; wisch = null; const t = ev.changedTouches[0];
+  if (!s || !t || A.screen === 'start' || document.querySelector('.dragging')) return;
+  const dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if (Date.now() - s.t > 650 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+  const dir = dx < 0 ? 1 : -1; // nach links wischen = Tab rechts daneben
+  if (s.pager) { const max = s.pager.scrollWidth - s.pager.clientWidth; if (dir > 0 ? s.sl < max - 2 : s.sl > 2) return; }
+  const o = NAV.map(([id]) => id), to = o[o.indexOf(A.screen) + dir];
+  if (!to || o.indexOf(A.screen) < 0) return;
+  haptic(10); A.go(to);
+}, { passive: true });
 
 // Ein Klick-Handler für die ganze App (data-act → A.actions)
 document.addEventListener('click', ev => {

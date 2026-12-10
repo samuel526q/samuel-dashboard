@@ -474,9 +474,10 @@ h1, .nd-t { text-wrap: balance; }
 .spark { position: absolute; left: calc(var(--rail) - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--tx);
   box-shadow: 0 0 6px 2px rgba(255,255,255,.8); pointer-events: none; z-index: 3; }
 .faden { position: fixed; inset: 0; z-index: 60; background: var(--bg); pointer-events: none; overflow: hidden; }
-.faden i { position: absolute; left: calc(var(--rail) - 1px); top: 0; width: 2px; height: 200%;
-  background: linear-gradient(180deg, transparent, var(--ln) 15%, #fff 45%, #fff 55%, var(--ln) 85%, transparent);
-  box-shadow: 0 0 10px 2px rgba(255,255,255,.55), 0 0 28px 6px rgba(255,255,255,.2); }
+.faden svg { position: absolute; left: 0; top: 0; overflow: visible; filter: drop-shadow(0 0 6px rgba(255,255,255,.7)) drop-shadow(0 0 16px rgba(255,255,255,.3)); }
+.faden path { fill: none; stroke-linecap: round; }
+.faden .f-b { stroke: var(--ln); stroke-width: 2; }
+.faden .f-g { stroke: #fff; stroke-width: 3.5; }
 /* Angedeutete Trennlinien zwischen Punkten: Lichtkante ab der Textspalte, läuft nach rechts aus */
 .nd + .nd { background: linear-gradient(90deg, rgba(207,208,213,.30), rgba(207,208,213,.08) 55%, transparent 85%) no-repeat;
   background-size: calc(100% - var(--gut)) 1px; background-position: var(--gut) 0; }
