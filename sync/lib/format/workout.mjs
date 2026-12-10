@@ -1,6 +1,6 @@
 // Formatierer Training: `[C] Workout-Log (aus App).md` + Teil von app-daten.json.
 // Quellen heute: wo_session_<tag>, wo_plan, wo_current, wo_last, wo_records.
-// I4 ergänzt in SOURCES einen Adapter für wkt_<tag> (gleiche Normalform), der Rest bleibt gleich.
+// v4.1: wkt_<tag> (App-Workout-Linie, Übungs-ids → Namen aus cfg_exercises) in derselben Normalform; wo_state = Ziele/Rekorde.
 import { fmtTag, daysBetween } from '../day.mjs';
 import { num, inline, table, isObj } from './md.mjs';
 
@@ -36,7 +36,36 @@ export function fromLegacySession(tag, v) {
   };
 }
 
-export const SOURCES = [{ re: /^wo_session_(\d{4}-\d{2}-\d{2})$/, read: fromLegacySession }];
+/** v4.1-Format `wkt_<tag>` → Normalform. Tausch/Einfügen/Entfernen (nur heute) steht beim Namen. */
+export function fromWkt(tag, v, data = {}) {
+  if (!isObj(v) || !Array.isArray(v.uebungen)) return null;
+  const exs = isObj(data.cfg_exercises) && Array.isArray(data.cfg_exercises.exercises) ? data.cfg_exercises.exercises : [];
+  const wks = isObj(data.cfg_workouts) && Array.isArray(data.cfg_workouts.workouts) ? data.cfg_workouts.workouts : [];
+  const name = id => (exs.find(e => e.id === id) || {}).name || String(id || 'Übung');
+  const w = wks.find(x => x.id === v.workout);
+  const slotName = id => { for (const b of (w && w.bloecke) || []) for (const sl of b.slots || []) if (sl.id === id) return name(sl.ex); return String(id); };
+  const repsZiel = u => (u.sek ? `${u.sek} s` : isObj(u.reps) ? (u.reps.min === u.reps.max ? String(u.reps.min) : `${u.reps.min}-${u.reps.max}`) : null);
+  return {
+    tag, quelle: 'wkt', split: w ? w.name : String(v.workout || '?'), abgeschlossen: v.fertig === true,
+    uebungen: v.uebungen.filter(isObj).map(u => ({
+      name: name(u.ex),
+      ziel: { saetze: u.zielSaetze ?? null, reps: repsZiel(u), kg: u.kg ?? null, bw: false },
+      saetze: (Array.isArray(u.saetze) ? u.saetze : []).filter(isRealSet).map(s => ({
+        kg: Number.isFinite(Number(s.kg)) ? Number(s.kg) : 0, reps: s.reps === 'F' ? 'F' : Number(s.reps), bw: false,
+        rir: s.rir == null || s.rir === '' ? null : String(s.rir),
+      })),
+      notiz: [u.getauscht ? `heute statt ${name(u.getauscht)}` : '', u.eingefuegt ? 'heute eingefügt' : '', typeof u.notiz === 'string' ? u.notiz.trim() : '']
+        .filter(Boolean).join(' · '),
+    })),
+    notiz: [typeof v.notiz === 'string' ? v.notiz.trim() : '', Array.isArray(v.entfernt) && v.entfernt.length ? `heute weggelassen: ${v.entfernt.map(slotName).join(', ')}` : '']
+      .filter(Boolean).join(' · '),
+  };
+}
+
+export const SOURCES = [
+  { re: /^wo_session_(\d{4}-\d{2}-\d{2})$/, read: fromLegacySession },
+  { re: /^wkt_(\d{4}-\d{2}-\d{2})$/, read: fromWkt },
+];
 
 /** Alle Sessions mit mindestens einem echten Satz, neueste zuerst. */
 export function collectSessions(data) {
@@ -45,7 +74,7 @@ export function collectSessions(data) {
     for (const src of SOURCES) {
       const m = key.match(src.re);
       if (!m) continue;
-      const s = src.read(m[1], value);
+      const s = src.read(m[1], value, data);
       if (s && s.uebungen.some(u => u.saetze.length)) out.push(s);
     }
   }
@@ -96,7 +125,7 @@ export function build(data, { today }) {
   const L = [];
 
   L.push('# Workout-Log (aus App)', '');
-  L.push('Quelle: Supabase `wo_session_<tag>` (nur Sessions mit mindestens einem echten Satz), `wo_plan`, `wo_current`/`wo_last`, `wo_records`.');
+  L.push('Quelle: Supabase `wkt_<tag>` (App v4.1) und alt `wo_session_<tag>` (nur Sessions mit mindestens einem echten Satz), `wo_state` (Ziele/Rekorde nach Übungs-id), alt `wo_plan`, `wo_current`/`wo_last`, `wo_records`. Der gültige Plan steht in `Code/app-inhalte/` (workouts.json, plan.json).');
   L.push('Sätze: kg × Wiederholungen (RIR = Wiederholungen in Reserve). BW = Körpergewicht.', '');
 
   L.push('## Überblick', '');
@@ -145,6 +174,15 @@ export function build(data, { today }) {
   const recRows = [...rec.entries()].sort((a, b) => a[0].localeCompare(b[0], 'de'))
     .map(([name, r]) => [name, r.wert, r.tag ? fmtTag(r.tag) : '–', r.quelle]);
   L.push(recRows.length ? table(['Übung', 'Bestwert', 'Datum', 'Quelle'], recRows) : 'Noch keine Rekorde.', '');
+
+  const ws = isObj(data.wo_state) ? data.wo_state : null;
+  if (ws && isObj(ws.ziele) && Object.keys(ws.ziele).length) {
+    const exs = isObj(data.cfg_exercises) && Array.isArray(data.cfg_exercises.exercises) ? data.cfg_exercises.exercises : [];
+    const nm = id => (exs.find(e => e.id === id) || {}).name || id;
+    L.push('## Nächste Ziel-Gewichte (`wo_state`, Progression der App)', '');
+    L.push(table(['Übung', 'Ziel', 'seit'], Object.entries(ws.ziele).filter(([, z]) => isObj(z))
+      .map(([id, z]) => [inline(nm(id)), `${num(Number(z.kg) || 0)} kg`, z.seit ? fmtTag(z.seit) : '–'])), '');
+  }
 
   const toJson = s => ({
     tag: s.tag, split: s.split, abgeschlossen: s.abgeschlossen, saetze: satzZahl(s),

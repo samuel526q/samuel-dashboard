@@ -39,7 +39,7 @@ window.__app = { ready: false, A, version: VERSION };
 // ── Tagesdaten ──────────────────────────────────────────────────────────────────────
 /** Alle Keys, die Start/Heute brauchen: Tageslog, Reha, Woche (Workout des Tages), 14 Tage (Streak). */
 export function dayKeys(tag) {
-  const ks = new Set([`log_${tag}`, `reha_${tag}`, 'reha_tracks', 'reha_xp', `top3_${shift(tag, 1)}`, 'todo_haken', 'consistency', 'wo_state']);
+  const ks = new Set([`log_${tag}`, `reha_${tag}`, 'reha_tracks', 'reha_xp', `top3_${shift(tag, 1)}`, 'todo_haken', 'consistency', 'wo_state', 'wo_records']);
   for (const d of new Set([...range(mondayOf(tag), tag), ...lastDays(tag, 14)])) { ks.add(`wkt_${d}`); ks.add(`wo_session_${d}`); ks.add(`log_${d}`); }
   return [...ks];
 }

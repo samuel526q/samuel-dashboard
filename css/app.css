@@ -334,3 +334,103 @@ a.act { text-decoration: none; }
 .todo-t.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #ln-todos .is-active .nd-t { font-size: 20px; line-height: 1.3; }
 .pick button:not(.on)::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; border: 1px solid var(--dash); box-sizing: border-box; }
+.wo-head h1 { font-size: 32px; line-height: 1.1; }
+.h-ort { display: flex; gap: 14px; margin: 2px 0 0 -2px; }
+.h-ort .h-tab { padding-left: 2px; padding-right: 2px; }
+.wo-step { align-items: flex-start; padding: 9px 0; min-height: 44px; }
+.wo-step > i { margin-top: 6px; flex: none; }
+.wo-step .nm { flex: 1; min-width: 0; }
+.wo-step .nm small { display: block; font-size: 13px; color: var(--tx3); margin-top: 2px; line-height: 1.35; }
+.wo-step .r { flex: none; max-width: 38%; text-align: right; padding-left: 10px; line-height: 1.35; }
+
+/* ── Körper (I5) ──────────────────────────────────────────────────── */
+#ln-koerper .mark > span + span { margin-left: 12px; text-transform: none; letter-spacing: .01em; font-size: 13px; }
+.mark.sub { padding-top: 16px; text-transform: none; letter-spacing: .01em; font-size: 15px; color: var(--tx2); }
+.mark.sub::after { width: 8px; left: calc(var(--rail) - 4px); top: 26px; }
+.mark.sub > span + span { display: block; margin: 2px 0 0 !important; font-size: 13px; color: var(--tx3); }
+.ko-ready .nd-b { display: flex; align-items: center; gap: 16px; padding-top: 2px; }
+.ready { position: relative; width: 84px; height: 84px; flex: none; display: grid; place-items: center; }
+.ready-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ready-ring .trk { fill: none; stroke: var(--dash); stroke-width: 3; }
+.ready-ring .prg { fill: none; stroke: var(--tx); stroke-width: 5; stroke-linecap: round; }
+.ready b { font-size: 30px; font-weight: 500; color: var(--tx); letter-spacing: -.02em; }
+.ready-t { min-width: 0; }
+.ready-t .nd-t { font-size: 20px; color: var(--tx); padding: 0; min-height: 0; }
+.vals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; padding-top: 10px; }
+.vals.three { grid-template-columns: repeat(3, 1fr); padding: 8px 0 0; }
+.vals span { display: block; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); }
+.vals b { font-size: 20px; font-weight: 400; color: var(--tx); }
+.phasen { display: flex; height: 8px; gap: 3px; margin: 8px 0 8px; }
+.phasen i { display: block; height: 100%; border-radius: 4px; min-width: 4px; }
+.p-tief { background: var(--tx); }
+.p-rem { background: repeating-linear-gradient(90deg, var(--tx2) 0 3px, transparent 3px 5px); }
+.p-leicht { background: var(--dash); }
+.phasen-l { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--tx2); }
+.phasen-l i { display: inline-block; width: 14px; height: 6px; border-radius: 3px; margin-right: 6px; vertical-align: 2px; }
+.hr { display: block; width: 100%; height: 86px; margin-top: 8px; overflow: visible; }
+.hr polyline { fill: none; stroke: var(--tx); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.hr circle { fill: var(--tx); }
+.hr .hr-g { stroke: #1d1e23; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.hr-x { display: flex; justify-content: space-between; font-size: 12px; color: var(--tx3); margin-top: 4px; }
+.rank { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 6px; }
+.rank b { font-size: 22px; font-weight: 500; color: var(--tx); }
+.rank span { color: var(--tx2); font-size: 15px; }
+.xpbar { position: relative; height: 2px; margin: 10px 0 8px; background: repeating-linear-gradient(to right, var(--dash) 0 4px, transparent 4px 8px); }
+.xpbar i { position: absolute; left: 0; top: -1px; height: 4px; border-radius: 2px; background: var(--tx); }
+.badges { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--tx2); }
+.badges span::before { content: "◆ "; font-size: 9px; vertical-align: 1px; color: var(--tx3); }
+.note-l { display: flex; align-items: center; gap: 12px; }
+.note-l p { flex: 1; color: var(--tx); margin: 0; }
+.small-nd .nd-t { font-size: 17px; }
+.small-nd .tval { margin-left: auto; padding-left: 10px; }
+.prio { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--tx); margin-right: 8px; vertical-align: 3px; }
+.how { font-size: 15px; color: var(--tx2); line-height: 1.5; margin: 4px 0 6px; }
+.trends { padding-top: 4px; }
+.tr-l { font-size: 13px; color: var(--tx3); margin-top: 10px; }
+.tr { display: flex; align-items: flex-end; justify-content: space-between; height: 22px; margin-top: 4px; }
+.tr i { display: block; width: 10px; border-radius: 50%; }
+.tr .tr-hoch { height: 10px; background: var(--tx); }
+.tr .tr-mitte { width: 6px; height: 6px; margin: 0 2px 2px; background: var(--tx2); }
+.tr .tr-tief { height: 10px; border: 1.5px solid var(--ln); box-sizing: border-box; }
+.tr .tr-leer { width: 6px; height: 2px; margin: 0 2px 4px; border-radius: 1px; background: var(--dash); }
+.tr .tr-pain { width: 4px; margin: 0 3px; border-radius: 2px; height: max(2px, var(--h)); background: var(--tx2); }
+.tr-key { font-size: 12px; margin-top: 10px; }
+.supp-r { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 16px; color: var(--tx); }
+.supp-r .st { flex: none; width: 34px; display: flex; gap: 5px; }
+.supp-r .st i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ln); box-sizing: border-box; }
+.supp-r .st i.on { background: var(--tx); border-color: var(--tx); }
+.supp-r .nm { flex: 1; min-width: 0; }
+.supp-r .r { flex: none; font-size: 13px; color: var(--tx3); text-align: right; max-width: 40%; }
+.pause-l { margin: 6px 0; font-size: 14px; }
+
+/* ── I4 Review-Fixes: Übung im Gym (eine Hand, kurzer Blick) ─────── */
+#sc-workout { scroll-padding-top: calc(var(--sat) + 24px); }
+h1, .nd-t { text-wrap: balance; }
+.head-orb.knot-head { background: transparent; border: 2px solid var(--ln); box-sizing: border-box; }
+.head:has(.knot-head)::after { top: calc(50% + 11px); background: repeating-linear-gradient(to bottom, var(--dash) 0 4px, transparent 4px 8px); }
+.h-ort .h-tab { min-width: 44px; }
+.dots-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 2px -11px; }
+.dots { display: flex; flex-wrap: wrap; gap: 0; margin: 0; }
+.dot { width: 44px; height: 44px; display: grid; place-items: center; }
+.dot i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ln); box-sizing: border-box; display: block; }
+.dot.on i { background: var(--tx); border-color: var(--tx); }
+.dot.next i { border-color: var(--tx); }
+.satz-pm { display: flex; align-items: center; flex: none; color: var(--tx2); font-size: 14px; }
+.satz-pm button { width: 44px; height: 44px; font-size: 24px; color: var(--tx); display: grid; place-items: center; }
+.rir { margin: 2px 0 4px; }
+.rir-r { display: grid; grid-template-columns: repeat(5, 1fr); margin-left: -6px; }
+.rir-r button { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--tx2); font-size: 18px; }
+.rir-r button b { font-weight: 400; }
+.rir-r button i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--dash); box-sizing: border-box; }
+.rir-r button.on { color: var(--tx); }
+.rir-r button.on b { font-weight: 500; }
+.rir-r button.on i { background: var(--tx); border-color: var(--tx); }
+.main-act { display: block; width: 100%; min-height: 56px; margin: 10px 0 18px; text-align: left; font-size: 20px; font-weight: 500; color: var(--tx);
+  border-bottom: 2px solid var(--tx); letter-spacing: .01em; }
+.main-act::before { content: "→ "; color: var(--tx2); font-weight: 400; }
+.mehr { margin-top: 4px; }
+.mehr-l { display: flex; flex-wrap: wrap; column-gap: 18px; margin-bottom: 6px; }
+.nd.skipped > .knot i { border-color: var(--dash); }
+.nd.skipped .nd-t { color: var(--tx3); }
+.wo-step { padding: 6px 0; min-height: 44px; }
+.set-l { padding: 2px 0; }

@@ -5,6 +5,7 @@
       "name": "Test Lower",
       "fokus": "Unterkörper",
       "minuten": 60,
+      "warmup": "lower_gym",
       "bloecke": [
         {
           "id": "haupt",
@@ -54,6 +55,22 @@
       "name": "Test Upper",
       "minuten": 45,
       "bloecke": [
+        {
+          "id": "warmup",
+          "slots": [
+            {
+              "id": "w1",
+              "ex": "mob_a",
+              "saetze": 2,
+              "reps": {
+                "min": 10,
+                "max": 10
+              },
+              "prio": 2,
+              "notiz": "locker"
+            }
+          ]
+        },
         {
           "id": "haupt",
           "slots": [

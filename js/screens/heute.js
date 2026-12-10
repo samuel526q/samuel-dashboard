@@ -84,7 +84,7 @@ function nodeHtml(A, n, b, prevDone, log) {
     const w = n.workoutInfo || {};
     label = n.active ? `→ Workout · ${esc(n.workoutName || '')}` : `Workout · ${esc(n.workoutName || '')}`;
     dur = '';
-    const ex = (w.bloecke || []).reduce((a, bl) => a + (bl.slots || []).length, 0);
+    const ex = (w.bloecke || []).filter(bl => bl.id !== 'warmup').reduce((a, bl) => a + (bl.slots || []).length, 0);
     const info = `${ex ? `${ex} Übungen · ` : ''}${w.minuten ? `ca. ${w.minuten} Min` : ''}`.replace(/ · $/, '');
     sub = n.done ? 'erledigt' : n.active ? `Als Nächstes · ${info}` : info;
     if (n.active) tipp = 'tippen = Workout öffnen';

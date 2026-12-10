@@ -33,6 +33,8 @@ const iso = hhmm => at(hhmm).toISOString();
 const log = (...ids) => ({ _rev: 1, items: Object.fromEntries(ids.map(([id, t]) => [id, { done: true, t: iso(t) }])) });
 const MORGEN_FERTIG = [['aufstehen', '06:02'], ['wasser_salz', '06:05'], ['licht', '06:20'], ['stretching', '06:30'], ['meditation', '06:45']];
 
+const warmDone = async p => { const k = p.locator('#ln-workout .nd[data-id="warmup"] [data-act="wo-warm-all"]'); if (await k.count()) { await k.click(); await p.waitForTimeout(700); } };
+
 const SZENEN = [
   { name: '01-start-morgen', time: '06:10', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02']) } },
   { name: '02-heute-morgen', time: '06:40', hash: 'heute', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02'], ['wasser_salz', '06:05']) } },
@@ -47,8 +49,22 @@ const SZENEN = [
   { name: '09-start-schlechter-tag', time: '10:00', rows: { [`log_${DAY}`]: { _rev: 1, items: {}, schlechterTag: true } } },
   { name: '10-einstellungen', time: '10:00', hash: 'settings' },
   { name: '11-start-alles-durch', time: '22:30', rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), mood: { stimmung: 7, energie: 6, t: iso('21:20') }, journal: 'Guter Tag.', items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07') }, med_mittag: { done: true, t: iso('12:30') } } }, [`reha_${DAY}`]: { logged: true, log: {}, items: {} }, [`top3_2026-12-11`]: [{ t: 'Video schneiden', done: false }], [`wkt_${DAY}`]: { _rev: 1, workout: 'x', fertig: true } } },
-  { name: '12-workout', time: '10:00', hash: 'workout' },
-  { name: '13-koerper', time: '10:00', hash: 'koerper' },
+  { name: '12-workout-warmup', time: '10:00', hash: 'workout' },
+  { name: '13-workout-uebung', time: '10:00', hash: 'workout', act: async p => { await warmDone(p); } },
+  { name: '14-workout-saetze', time: '10:00', hash: 'workout', act: async p => {
+    await warmDone(p); const a = p.locator('#ln-workout .nd.ex.is-active');
+    await a.locator('.main-act').click(); await p.waitForTimeout(150);
+    await a.locator('[data-act="wo-rir"][data-r="2"]').click(); await p.waitForTimeout(150);
+    await a.locator('[data-act="wo-val"][data-f="kg"][data-d="1"]').click(); await a.locator('.main-act').click(); await p.waitForTimeout(300);
+    await p.evaluate(() => { const x = document.querySelector('#ln-workout .nd.ex.is-active'); if (x) x.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); } },
+  { name: '15-workout-tauschen', time: '10:00', hash: 'workout', act: async p => {
+    await warmDone(p); await p.locator('#ln-workout .nd.ex.is-active > .nd-b > .nd-t').click(); await p.waitForTimeout(300);
+    await p.evaluate(() => { const x = document.querySelector('#ln-workout .nd.ex.open'); if (x) x.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); } },
+  { name: '16-workout-fertig', time: '11:30', hash: 'workout', act: async p => {
+    await warmDone(p); await p.locator('#ln-workout .nd.ex.is-active .main-act').click(); await p.waitForTimeout(150);
+    await p.locator('#ln-workout .nd.fin [data-act="wo-finish"]').first().click(); await p.locator('[data-act="wo-finish-ja"]').click(); await p.waitForTimeout(400);
+    await p.evaluate(() => { const x = document.querySelector('#sc-workout'); x.scrollTop = x.scrollHeight; }); await p.waitForTimeout(300); } },
+  { name: '17-koerper', time: '10:00', hash: 'koerper' },
 ];
 
 const server = spawn(process.execPath, ['tests/serve.mjs', String(PORT)], { stdio: 'ignore' });
@@ -66,7 +82,6 @@ try {
       page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fehler.push(`${s.name}: ${m.text()}`); });
       // Schrift echt laden (Space Grotesk von Google Fonts), damit Umbrüche wie am Handy sind
       const rows = { ...extra, ...(s.rows || {}) };
-      if (s.name.includes('workout') && !s.rows) { /* Workout des Tages: Standard */ }
       const fake = new FakeSupabase({ rows: baseRows(rows) });
       await installFakeSupabase(page, fake);
       await page.clock.install({ time: at(s.time) });
