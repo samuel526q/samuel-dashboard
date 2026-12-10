@@ -28,6 +28,7 @@ Inhalte (Code/app-inhalte/<name>.json ↔ Supabase cfg_<name>):
   push        einmal abgleichen: gültige Änderungen hochladen, neuere Supabase-Stände holen
   pull        nur holen (Supabase → Dateien); lokale Änderungen bleiben
   diff        je Inhalt: synchron / Datei geändert / Supabase neuer / beide / ungültig / fehlt
+  todos       To-Do-Liste ↔ App: Haken aus der App eintragen, offene Punkte als cfg_todos hochladen
   rollback    Migration zurücknehmen: zeigt nur an; mit --confirm löschen (cfg_* mit _migriert und rev 1)
   Konflikt (Datei und Supabase geändert): Supabase gewinnt, die Datei landet in _konflikte/.
 

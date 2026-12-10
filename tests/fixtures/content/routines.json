@@ -5,38 +5,14 @@
       "title": "Morgen",
       "phase": "morgen",
       "bis": "11:00",
+      "hinweise": [{ "id": "koffein", "text": "Koffein ab {zeit}", "nachAufstehen": 90 }],
       "items": [
-        {
-          "id": "aufstehen",
-          "type": "check",
-          "label": "Aufstehen",
-          "hint": "feste Zeit",
-          "core": true
-        },
-        {
-          "id": "med_morgen",
-          "type": "dose",
-          "ref": "test_med",
-          "zeit": "morgen"
-        },
-        {
-          "id": "supps_morgen",
-          "type": "doses",
-          "zeit": "morgen"
-        },
-        {
-          "id": "block1",
-          "type": "timer",
-          "label": "45 Min Hauptprojekt",
-          "minuten": 45,
-          "core": true
-        },
-        {
-          "id": "mobility",
-          "type": "flow",
-          "ref": "mobility",
-          "core": true
-        }
+        { "id": "aufstehen", "type": "check", "label": "Aufstehen", "hint": "feste Zeit", "core": true },
+        { "id": "wasser_salz", "type": "check", "label": "Wasser + Salz", "hint": "großes Glas" },
+        { "id": "einnahme_morgen", "type": "doses", "zeit": "morgen", "label": "Medikament + Supplements" },
+        { "id": "licht", "type": "check", "label": "Licht", "dauer": "2–5 Min", "hint": "raus ins Licht", "core": true },
+        { "id": "stretching", "type": "check", "label": "Stretching", "dauer": "5–10 Min" },
+        { "id": "meditation", "type": "timer", "label": "Meditation", "minuten": 10, "core": true }
       ]
     },
     {
@@ -44,14 +20,8 @@
       "title": "Tag",
       "phase": "tag",
       "items": [
-        {
-          "id": "top3",
-          "type": "top3"
-        },
-        {
-          "id": "training",
-          "type": "workout"
-        }
+        { "id": "training", "type": "workout" },
+        { "id": "med_mittag", "type": "dose", "ref": "test_med", "zeit": "mittag" }
       ]
     },
     {
@@ -59,77 +29,20 @@
       "title": "Abend",
       "phase": "abend",
       "ab": "20:00",
+      "schlaf": true,
       "items": [
-        {
-          "id": "meditation",
-          "type": "timer",
-          "label": "Meditation",
-          "minuten": 10
-        },
-        {
-          "id": "stimmung",
-          "type": "mood"
-        },
-        {
-          "id": "journal",
-          "type": "journal"
-        },
-        {
-          "id": "morgen3",
-          "type": "top3_morgen"
-        }
+        { "id": "stimmung", "type": "mood", "label": "Stimmung & Energie" },
+        { "id": "knie", "type": "knie", "label": "Knie-Check" },
+        { "id": "journal", "type": "journal", "label": "Journal" },
+        { "id": "morgen3", "type": "top3_morgen", "label": "3 Punkte für morgen" },
+        { "id": "meditation_abend", "type": "timer", "label": "Meditation", "minuten": 10, "optional": true, "hint": "optional" }
       ]
-    }
-  ],
-  "flows": [
-    {
-      "id": "mobility",
-      "title": "Mobility",
-      "varianten": {
-        "kurz": {
-          "minuten": 8,
-          "schritte": [
-            {
-              "id": "m1",
-              "ex": "mob_a",
-              "dosis": "10×"
-            }
-          ]
-        },
-        "voll": {
-          "minuten": 18,
-          "schritte": [
-            {
-              "id": "m1",
-              "ex": "mob_a",
-              "dosis": "10×"
-            },
-            {
-              "id": "m2",
-              "ex": "mob_b",
-              "dosis": "30 s/Seite",
-              "sek": 30
-            },
-            {
-              "id": "m3",
-              "name": "Test-Dehnung frei",
-              "dosis": "30 s"
-            }
-          ]
-        }
-      }
     }
   ],
   "schlechterTag": {
     "items": [
-      {
-        "id": "raus_10",
-        "label": "10 Min raus"
-      },
-      {
-        "id": "duschen",
-        "label": "Duschen"
-      }
+      { "id": "st_raus", "label": "10 Min raus" },
+      { "id": "st_duschen", "label": "Duschen" }
     ]
   }
 }

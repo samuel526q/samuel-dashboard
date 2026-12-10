@@ -17,7 +17,7 @@ const fx = name => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.
 export const WO_PLAN = fx('wo_plan.json');
 export const REHA_PLAN = fx('reha_plan.json');
 /** App-Inhalte (cfg_*), synthetisch und zusammen gültig. Mit Verwaltungsfeldern wie vom Sync-Dienst geschrieben. */
-export const CONTENT_NAMES = ['settings', 'supplements', 'exercises', 'workouts', 'plan', 'routines', 'reha'];
+export const CONTENT_NAMES = ['settings', 'supplements', 'exercises', 'warmups', 'workouts', 'plan', 'routines', 'reha', 'todos'];
 export const CONTENT = Object.fromEntries(CONTENT_NAMES.map(n => [n,
   { _rev: 1, _updated_by: 'claude', _updated_at: '2026-12-09T08:00:00.000Z', _schema: 1, ...fx(`content/${n}.json`) }]));
 /** cfg_*-Rows für baseRows: { cfg_settings: …, … } */
@@ -209,15 +209,19 @@ export class App {
    * (TODAY === logicalDay()), dann Netz ruhig. Fehler beim Auswerten (Seite lädt gerade neu) zählen als „noch nicht“.
    */
   async ready() {
-    await expect.poll(() => this.page.evaluate(() =>
-      DATA_READY === true && TODAY === logicalDay() && !!document.querySelector('.jw-panel.open')
-    ).catch(() => false), { timeout: 15_000, message: 'App wird nicht fertig (DATA_READY/Tag/Panel)' }).toBe(true);
+    await expect.poll(() => this.page.evaluate(() => !!(window.__app && window.__app.ready) && !!document.querySelector('.screen.on'))
+      .catch(() => false), { timeout: 15_000, message: 'App wird nicht fertig (__app.ready)' }).toBe(true);
     await waitQuiet(this.page);
   }
+  /** Uhr ein Stück laufen lassen (Debounce, Sync-Timer), dann Netz ruhig. */
+  async settle(ms = 1000) { await this.page.clock.runFor(ms); await waitQuiet(this.page); }
+  /** Screen wechseln wie über die Navigation. */
+  async go(name) { await this.page.evaluate(n => window.__app.A.go(n), name); await expect(this.page.locator(`#s-${name}`)).toHaveClass(/(^|\s)on(\s|$)/); await this.quiet(); }
+  /** Stand eines Keys in der Fake-Supabase. */
+  val(key) { return this.fake.get(key); }
   quiet(ms) { return waitQuiet(this.page, ms); }
   /** GET-Requests, die bei der Fake-Supabase angekommen sind (Query dekodiert), gefiltert per RegExp. */
   gets(re = /./) { return this.fake.requests.filter(r => r.method === 'GET' && re.test(decodeURIComponent(r.query))); }
-  async tab(name) { await openTab(this.page, name); await this.quiet(); }
   /** Neu laden. clearLocal: localStorage leeren (außer Zugangsdaten) → beweist, dass der Stand aus Supabase kommt. */
   async reload({ clearLocal = false } = {}) {
     if (clearLocal) await this.page.evaluate(() => {
@@ -235,28 +239,10 @@ export class App {
   }
 }
 
-/** Tab öffnen über die vorhandene globale Funktion openTab (wie Tipp auf ein Radial-Orb). */
-export async function openTab(page, name) {
-  await page.evaluate(n => openTab(n), name);
-  await expect(page.locator(`#tab-${name}`)).toHaveClass(/(^|\s)open(\s|$)/);
-}
 
 // ── UI-Bausteine ─────────────────────────────────────────────────────────────────────
-export const heuteRow = (page, text) => page.locator('#pb-heute .chk', { hasText: text });
+/** Knoten der Tageslinie (Heute) bzw. der To-Do-Linie. */
+export const nd = (page, id) => page.locator(`#ln-heute .nd[data-id="${id}"]`);
+export const todo = (page, id) => page.locator(`#ln-todos .nd[data-id="${id}"]`);
 
-/**
- * Satz über das Satz-Sheet loggen (Workout-Tab muss offen sein).
- * plus = Anzahl Tipps auf „+“ beim Gewicht (je +2,5 kg), reps/rir = Chip-Beschriftung.
- */
-export async function logSet(page, { ex = 0, set = 0, plus = 0, reps, rir } = {}) {
-  await page.locator('#pb-workout .ex-card').nth(ex).locator('.set-tile:not(.add)').nth(set).click();
-  const modal = page.locator('#set-modal');
-  await expect(modal).toHaveClass(/open/);
-  const wButtons = modal.locator('.sm-block').first().locator('.sm-pm button');
-  for (let i = 0; i < plus; i++) await wButtons.last().click();
-  if (reps != null) await page.locator('#sm-rchips .chip').getByText(String(reps), { exact: true }).click();
-  if (rir != null) await page.locator('#sm-rirchips .chip').getByText(String(rir), { exact: true }).click();
-  await modal.getByRole('button', { name: 'Speichern' }).click();
-  await expect(modal).not.toHaveClass(/open/);
-}
 export const countSets = session => (session?.exercises || []).reduce((n, e) => n + (e.sets || []).filter(s => s != null).length, 0);

@@ -213,6 +213,31 @@ export const COMMANDS = {
   pull: { run: cmdPull, needsWorkspace: true },
   diff: { run: cmdDiff, needsWorkspace: false },        // liest nur
   rollback: { run: cmdRollback, needsWorkspace: true },
+  todos: { run: (...a) => cmdTodos(...a), needsWorkspace: true }, // v4.1: To-Do-Liste ↔ App
 };
 
 export { assertWorkspace, ConfigError };
+
+/**
+ * v4.1 · `todos`: einmal Haken aus der App holen, in die To-Do-Liste übertragen, todos.json erzeugen und hochladen.
+ * Läuft auch im SessionStart-Hook („beim nächsten Claude-Kontakt“), wenn der Dienst nicht dauerhaft läuft.
+ */
+export async function cmdTodos(cfg, io) {
+  assertWorkspace(cfg);
+  const { todoLauf, HAKEN_KEY } = await import('./todos.mjs');
+  const { logicalDay } = await import('./day.mjs');
+  const { syncContent } = await import('./content.mjs');
+  const { Status } = await import('./status.mjs');
+  const client = createClient({ ...loadSecrets(cfg), timeoutMs: Math.min(cfg.timeoutMs, 8000) });
+  const row = await client.getKey(HAKEN_KEY);
+  const r = await todoLauf(cfg, row?.value, { tag: logicalDay(new Date()) });
+  if (r.fehler) { io.err(r.fehler); return 1; }
+  if (r.keineListe) { io.err('To-Do-Liste nicht gefunden ([C] To-Do Liste.md im Workspace)'); return 1; }
+  if (r.spaeter) { io.out('To-Dos: Liste wird gerade bearbeitet – später erneut.'); return 0; }
+  const status = await Status.load(cfg);
+  const c = await syncContent(cfg, { client, status, mode: 'push' });
+  await status.save(new Date()).catch(() => {});
+  const rev = c?.namen?.todos?.rev;
+  io.out(`To-Dos: ${r.uebertragen.length} Haken übertragen${r.fehlt.length ? ` (${r.fehlt.length} schon erledigt)` : ''} · ${r.offen} offen · App-Stand ${rev != null ? 'rev ' + rev : 'unverändert'}`);
+  return 0;
+}

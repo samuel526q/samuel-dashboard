@@ -4,14 +4,19 @@
 // Fehlertexte sind deutsch und nennen den Pfad, z. B. „workouts[0:lower].bloecke[1].slots[2:squat].ex: Übung „xy“ gibt es nicht“.
 
 /** Reihenfolge beim Hochladen: Ziele von Verweisen zuerst (Übungen vor Workouts, Supplements vor Routinen). */
-export const NAMES = ['settings', 'supplements', 'exercises', 'workouts', 'plan', 'routines', 'reha'];
+export const NAMES = ['settings', 'supplements', 'exercises', 'warmups', 'workouts', 'plan', 'routines', 'reha', 'todos'];
 export const LABELS = {
   settings: 'Einstellungen', supplements: 'Supplements', exercises: 'Übungen', workouts: 'Workouts',
-  plan: 'Wochenplan', routines: 'Routinen', reha: 'Reha',
+  plan: 'Wochenplan', routines: 'Routinen', reha: 'Reha', warmups: 'Warm-ups', todos: 'To-Dos',
 };
-export const SCHEMA_VERSION = 1;
+/**
+ * Schema-Version, die dieser Code versteht. Inhalte tragen `_schema`. Ist `_schema` größer, stammt der Inhalt von einem
+ * neueren Stand → App: „App-Update nötig“ (nicht „ungültig“), Dienst: pusht nicht. v4.1 (10.12.2026) = 2.
+ * Regel: Ändert sich ein Schema, erst die App deployen, dann die Inhalte pushen.
+ */
+export const SCHEMA_VERSION = 2;
 /** Wer verweist auf wen (Workout → Übung …). Ändert sich ein Ziel, müssen die Nutzer neu geprüft werden. */
-export const REFS = { workouts: ['exercises'], plan: ['workouts'], routines: ['supplements', 'exercises'], reha: ['exercises'] };
+export const REFS = { warmups: ['exercises'], workouts: ['exercises', 'warmups'], plan: ['workouts'], routines: ['supplements', 'exercises'], reha: ['exercises'] };
 export const cfgKey = name => `cfg_${name}`;
 export const nameOfKey = key => (typeof key === 'string' && key.startsWith('cfg_') && NAMES.includes(key.slice(4))) ? key.slice(4) : null;
 
@@ -21,7 +26,7 @@ export const MUSTER = ['squat', 'hinge', 'lunge', 'push', 'pull', 'core', 'plyo'
 export const EQUIPMENT = ['gym', 'band', 'db', 'kb', 'bw', 'bar'];
 export const MODUS = ['hypertrophy', 'strength', 'power', 'iso', 'plyo', 'prehab', 'mobility'];
 export const BLOCK_IDS = ['warmup', 'haupt', 'zubehoer', 'isoplyo', 'finisher'];
-export const ITEM_TYPES = ['check', 'timer', 'count', 'dose', 'doses', 'flow', 'top3', 'top3_morgen', 'workout', 'mood', 'journal'];
+export const ITEM_TYPES = ['check', 'timer', 'count', 'dose', 'doses', 'flow', 'top3', 'top3_morgen', 'workout', 'mood', 'journal', 'knie'];
 /** Reha-Übungs-ids beginnen mit dem Kürzel ihres Tracks (die App leitet den Track daraus ab). */
 export const REHA_PREFIX = { ext: 'extension', quad: 'quad', feet: 'feet', flex: 'flexion', hip: 'hip', gait: 'gait' };
 
@@ -100,6 +105,9 @@ const DAYS = custom(v => {
   return `${show(v)} ist nicht erlaubt (daily, training, rest oder Liste aus ${WOCHENTAGE.join(', ')})`;
 });
 
+const SCHRITTE = arr(obj({ id: id(), ex: opt(id()), name: opt(text()), dosis: opt(str()), sek: opt(int({ min: 1, max: 3600 })) }), { min: 1 });
+const VARIANTEN = map(obj({ minuten: int({ min: 1, max: 120 }), schritte: SCHRITTE }), { keyRe: ID, min: 1 });
+
 const SCHEMAS = {
   settings: obj({
     aufstehen: hhmm(), tagesgrenze: int({ min: 0, max: 12 }), zeitzone: text(), schlafZiel: opt(hhmm()),
@@ -131,7 +139,7 @@ const SCHEMAS = {
 
   workouts: obj({
     workouts: arr(obj({
-      id: id(), name: text(), fokus: opt(str()), minuten: int({ min: 10, max: 180 }), notiz: opt(str()),
+      id: id(), name: text(), fokus: opt(str()), minuten: int({ min: 10, max: 180 }), notiz: opt(str()), warmup: opt(id()),
       bloecke: arr(obj({
         id: str({ enum: BLOCK_IDS }),
         slots: arr(obj({
@@ -145,26 +153,37 @@ const SCHEMAS = {
 
   plan: obj({
     wochenziel: int({ min: 1, max: 7 }), reihenfolge: arr(id(), { min: 1 }),
-    ort: str({ enum: ['gym', 'zuhause'] }), notiz: opt(str()),
+    ort: str({ enum: ['gym', 'zuhause'] }), notiz: opt(str()), entwurf: opt(bool()),
   }, { meta: true }),
 
   routines: obj({
     blocks: arr(obj({
       id: id(), title: text(), phase: str({ enum: ['morgen', 'tag', 'abend'] }), ab: opt(hhmm()), bis: opt(hhmm()),
+      schlaf: opt(bool()), // v4.1: Bedtime-Anzeige am Ende des Blocks (Ziel aus settings.schlafZiel)
+      // v4.1: leise Hinweise ohne Knoten, z. B. { id: "koffein", text: "Koffein ab {zeit}", nachAufstehen: 90 }
+      hinweise: opt(arr(obj({ id: id(), text: text(), nachAufstehen: opt(int({ min: 0, max: 600 })), bis: opt(hhmm()) }))),
       items: arr(obj({
         id: id(), type: str({ enum: ITEM_TYPES }), label: opt(text()), hint: opt(str()), emoji: opt(str()),
         core: opt(bool()), minuten: opt(int({ min: 1, max: 240 })), ziel: opt(int({ min: 1, max: 50 })),
         ref: opt(id()), zeit: opt(str({ enum: ZEITEN })), days: opt(DAYS),
+        dauer: opt(str()), optional: opt(bool()), // v4.1: „2–5 Min“ neben dem Knoten · optional = zählt nicht für den Ring
       })),
     }), { min: 1 }),
-    flows: opt(arr(obj({
-      id: id(), title: text(),
-      varianten: map(obj({
-        minuten: int({ min: 1, max: 120 }),
-        schritte: arr(obj({ id: id(), ex: opt(id()), name: opt(text()), dosis: opt(str()), sek: opt(int({ min: 1, max: 3600 })) }), { min: 1 }),
-      }), { keyRe: ID, min: 1 }),
-    }))),
+    flows: opt(arr(obj({ id: id(), title: text(), varianten: VARIANTEN }))),
     schlechterTag: opt(obj({ items: arr(obj({ id: id(), label: text() }), { min: 1 }) })),
+  }, { meta: true }),
+
+  // v4.1: Warm-up-Bibliothek (Körper → Warm-ups, Workout → erster Knoten). entwurf = noch nicht mit Samuel abgestimmt.
+  warmups: obj({
+    kategorien: arr(obj({
+      id: id(), titel: text(), entwurf: opt(bool()), notiz: opt(str()), varianten: VARIANTEN,
+    }), { min: 1 }),
+  }, { meta: true }),
+
+  // v4.1: offene To-Dos aus „[C] To-Do Liste.md“ (schreibt nur der Sync-Dienst). Haken der App stehen in todo_haken.
+  todos: obj({
+    quelle: opt(str()),
+    items: arr(obj({ id: str({ re: /^t_[a-z0-9]{6,16}$/, hint: 't_ + Kurz-Hash' }), text: text(), gruppe: opt(str()), heute: opt(bool()) })),
   }, { meta: true }),
 
   reha: obj({
@@ -219,10 +238,29 @@ const RULES = {
     });
   },
 
+  warmups(d, ctx, errs) {
+    const list = d.kategorien || [];
+    unique(list, 'kategorien', errs, 'Warm-up');
+    const ex = ctx.exercises ? idsOf(ctx.exercises.exercises) : null;
+    list.forEach((k, ki) => Object.entries(k.varianten || {}).forEach(([vn, v]) => {
+      const steps = (v && v.schritte) || [];
+      unique(steps, `kategorien[${ki}:${k.id}].varianten.${vn}.schritte`, errs, 'Schritt');
+      steps.forEach((s, si) => {
+        const p = `kategorien[${ki}:${k.id}].varianten.${vn}.schritte[${si}:${s.id}]`;
+        if (!s.ex && !s.name) errs.push(`${p}: braucht „ex“ (Übungs-id) oder „name“`);
+        if (s.ex && ex && !ex.has(s.ex)) errs.push(`${p}.ex: Übung „${s.ex}“ gibt es nicht`);
+      });
+    }));
+  },
+
+  todos(d, ctx, errs) { unique(d.items, 'items', errs, 'To-Do'); },
+
   workouts(d, ctx, errs) {
     const list = d.workouts || [];
     unique(list, 'workouts', errs, 'Workout');
     const ex = ctx.exercises ? idsOf(ctx.exercises.exercises) : null;
+    const wu = ctx.warmups ? idsOf(ctx.warmups.kategorien) : null;
+    list.forEach((w, wi) => { if (w.warmup && wu && !wu.has(w.warmup)) errs.push(`workouts[${wi}:${w.id}].warmup: Warm-up „${w.warmup}“ gibt es nicht`); });
     list.forEach((w, wi) => {
       const slots = (w.bloecke || []).flatMap(b => b.slots || []);
       unique(slots, `workouts[${wi}:${w.id}].slots`, errs, 'Slot');
@@ -245,6 +283,7 @@ const RULES = {
     unique(blocks, 'blocks', errs, 'Block');
     unique(blocks.flatMap(b => b.items || []), 'items', errs, 'Item');
     unique(d.flows, 'flows', errs, 'Flow');
+    blocks.forEach((b, bi) => unique(b.hinweise, `blocks[${bi}:${b.id}].hinweise`, errs, 'Hinweis'));
     const flows = idsOf(d.flows);
     const supps = ctx.supplements ? idsOf(ctx.supplements.items) : null;
     const ex = ctx.exercises ? idsOf(ctx.exercises.exercises) : null;
@@ -287,6 +326,9 @@ const RULES = {
 };
 
 // ── API ──────────────────────────────────────────────────────────
+/** Präfix der Fehlermeldung, wenn ein Inhalt neuer ist als dieser Code (App-Update bzw. Dienst-Neustart nötig). */
+export const NEUER_SCHEMA = 'Neueres Schema';
+export const istNeueresSchema = fehler => Array.isArray(fehler) && fehler.length === 1 && String(fehler[0]).startsWith(NEUER_SCHEMA);
 /**
  * Prüft einen Inhalt. `ctx` = andere Inhalte ({ exercises, workouts, supplements }) für Verweise;
  * fehlt ein Ziel in ctx, wird der Verweis nicht geprüft. Gibt eine Liste deutscher Fehlertexte zurück (leer = gültig).
@@ -294,6 +336,9 @@ const RULES = {
 export function validate(name, data, ctx = {}) {
   if (!SCHEMAS[name]) return [`unbekannter Inhalt „${name}“ (erlaubt: ${NAMES.join(', ')})`];
   const errs = [];
+  if (isPlain(data) && Number.isInteger(data._schema) && data._schema > SCHEMA_VERSION) {
+    return [`${NEUER_SCHEMA}: Inhalt hat Schema ${data._schema}, dieser Stand kennt nur bis ${SCHEMA_VERSION}`];
+  }
   check(SCHEMAS[name], data, '', errs);
   if (!isPlain(data)) return errs;
   const meta = {};
@@ -337,9 +382,11 @@ export function describe(name, d) {
     case 'supplements': return `${(d.items || []).filter(i => i.aktiv).length} aktiv · ${n(d.items, 'Eintrag', 'Einträge')}`;
     case 'exercises': return n(d.exercises, 'Übung', 'Übungen');
     case 'workouts': return n(d.workouts, 'Workout', 'Workouts');
-    case 'plan': return `${d.wochenziel}×/Woche · ${(d.reihenfolge || []).join(' → ')}`;
+    case 'plan': return `${d.entwurf ? 'Entwurf · ' : ''}${d.wochenziel}×/Woche · ${(d.reihenfolge || []).join(' → ')}`;
     case 'routines': return `${n(d.blocks, 'Block', 'Blöcke')} · ${(d.blocks || []).reduce((a, b) => a + (b.items || []).length, 0)} Items`;
     case 'reha': return `${n(d.tracks, 'Track', 'Tracks')} · Schmerzbremse ab ${d.schmerzBremse}/10`;
+    case 'warmups': return n(d.kategorien, 'Kategorie', 'Kategorien');
+    case 'todos': return `${(d.items || []).length} offen`;
     default: return '';
   }
 }

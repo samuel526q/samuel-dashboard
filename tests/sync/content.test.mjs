@@ -34,7 +34,7 @@ test('validate (CLI): gültig → Exit 0; kaputtes JSON und Verweisfehler → Ex
     const ok = await runCli(['validate', '--workspace', t.ws], { env: t.env });
     assert.equal(ok.code, 0, ok.stdout + ok.stderr);
     assert.match(ok.stdout, /Übungen \(exercises\.json\): ok – 8 Übungen/);
-    assert.match(ok.stdout, /Ergebnis: alles gültig \(7 Dateien\)/);
+    assert.match(ok.stdout, /Ergebnis: alles gültig \(9 Dateien\)/);
 
     t.writeContent('settings', '{ "aufstehen": "09:00", ');
     const w = t.readContent('workouts'); w.workouts[0].bloecke[0].slots[0].ex = 'gibts_nicht'; t.writeContent('workouts', w);
@@ -45,7 +45,7 @@ test('validate (CLI): gültig → Exit 0; kaputtes JSON und Verweisfehler → Ex
     assert.match(bad.stdout, /Workouts \(workouts\.json\): UNGÜLTIG – 1 Fehler\n\s+- workouts\[0:lower_t\]\.bloecke\[0\]\.slots\[0:s1\]\.ex: Übung „gibts_nicht“ gibt es nicht/);
     assert.match(bad.stdout, /Wochenplan \(plan\.json\): ok/);
     assert.match(bad.stdout, /Reha \(reha\.json\): fehlt/);
-    assert.match(bad.stdout, /Ergebnis: 2 von 6 Dateien ungültig/);
+    assert.match(bad.stdout, /Ergebnis: 2 von 8 Dateien ungültig/);
     assert.equal(t.fake.requests.length, 0, 'validate fragt Supabase nicht');
 
     fs.rmSync(t.cfg.contentDir, { recursive: true });
@@ -65,7 +65,7 @@ test('Push-Roundtrip: neu mit rev 1, Änderung → rev 2 mit Versionsprüfung; V
       assert.equal(r1.namen[n].ergebnis, 'angelegt', n);
       assert.equal(v._rev, 1);
       assert.equal(v._updated_by, 'claude');
-      assert.equal(v._schema, 1);
+      assert.equal(v._schema, 2); // v4.1: Schema 2
       assert.ok(Date.parse(v._updated_at));
       assert.ok(sameContent(v, fixture(n)), `${n}: Inhalt unverändert`);
       const datei = t.readContent(n);
@@ -479,15 +479,15 @@ test('push (CLI) zweimal ohne Änderung: beim zweiten Mal keine Schreibzugriffe 
   try {
     const a = await runCli(['push', '--workspace', t.ws], { env: t.env });
     assert.equal(a.code, 0, a.stdout + a.stderr);
-    assert.equal((a.stdout.match(/neu in Supabase angelegt \(rev 1\)/g) || []).length, 7);
+    assert.equal((a.stdout.match(/neu in Supabase angelegt \(rev 1\)/g) || []).length, 9);
     const n = t.fake.writes().length;
-    assert.equal(n, 7);
+    assert.equal(n, 9);
     const mt = () => Object.fromEntries(CONTENT_NAMES.map(x => [x, fs.statSync(t.contentFile(x)).mtimeMs]));
     const vorher = mt();
     await sleep(30);
     const b = await runCli(['push', '--workspace', t.ws], { env: t.env });
     assert.equal(b.code, 0, b.stdout + b.stderr);
-    assert.equal((b.stdout.match(/synchron \(rev 1\)/g) || []).length, 7);
+    assert.equal((b.stdout.match(/synchron \(rev 1\)/g) || []).length, 9);
     assert.match(b.stdout, /Schreibzugriffe: 0 in Supabase, 0 Dateien/);
     assert.equal(t.fake.writes().length, n, 'keine Schreibzugriffe in Supabase');
     assert.deepEqual(mt(), vorher, 'keine Datei neu geschrieben');

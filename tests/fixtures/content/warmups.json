@@ -1,0 +1,9 @@
+{
+  "kategorien": [
+    { "id": "general_mobility", "titel": "General Mobility", "varianten": {
+      "kurz": { "minuten": 8, "schritte": [ { "id": "m1", "ex": "mob_a", "dosis": "60 s" }, { "id": "m2", "ex": "mob_b", "dosis": "10×" } ] },
+      "voll": { "minuten": 18, "schritte": [ { "id": "m1", "ex": "mob_a", "dosis": "90 s" }, { "id": "m2", "ex": "mob_b", "dosis": "15×" }, { "id": "m3", "name": "Freie Übung", "sek": 60 } ] } } },
+    { "id": "lower_gym", "titel": "Lower Body Gym", "entwurf": true, "notiz": "Testnotiz Knie", "varianten": {
+      "standard": { "minuten": 6, "schritte": [ { "id": "l1", "ex": "squat_home", "dosis": "2× 10" }, { "id": "l2", "name": "Hüftkreise", "dosis": "10×/Seite" } ] } } }
+  ]
+}

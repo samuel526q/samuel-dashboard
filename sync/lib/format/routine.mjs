@@ -1,12 +1,24 @@
 // Formatierer Tagesroutinen: `[C] Routinen-Log (aus App).md` + Teil von app-daten.json.
 // Quellen heute: r_<tag>, mob_<tag>, top3_<tag>, mood_<tag>, evening_<tag>, journal_<tag> (letzte 14 Tage), supp_state.
-// I3 ergänzt log_<tag> (Routine-Haken mit Labels) über einen weiteren Leser in dayInfo().
+// v4.1: log_<tag> (Tageslinie: Haken mit Uhrzeit, Stimmung, Journal, schlechter Tag); Labels aus cfg_routines.
 import { fmtTag, lastDays } from '../day.mjs';
 import { inline, quote, table, isObj } from './md.mjs';
 import { ROUTINE, ROUTINE_SINCE, MOB_NAMES, MOB_IDS, EVENING_ITEMS, SUPPS } from './labels.mjs';
 
 export const FILE = '[C] Routinen-Log (aus App).md';
 export const DAYS = 14;
+
+/** id → Label aus cfg_routines (v4.1). Einnahmen ohne Label heißen nach ihrem Supplement. */
+function routineLabels(data) {
+  const out = {};
+  const r = data.cfg_routines;
+  const supps = isObj(data.cfg_supplements) && Array.isArray(data.cfg_supplements.items) ? data.cfg_supplements.items : [];
+  for (const b of (isObj(r) && Array.isArray(r.blocks) ? r.blocks : [])) for (const it of b.items || []) {
+    out[it.id] = it.label || (it.type === 'dose' && (supps.find(x => x.id === it.ref) || {}).name) || (it.type === 'workout' ? 'Workout' : it.id);
+  }
+  return out;
+}
+const uhr = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : d.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }); };
 
 const trueKeys = o => (isObj(o) ? Object.keys(o).filter(k => o[k] === true) : []);
 
@@ -30,17 +42,32 @@ export function dayInfo(data, tag) {
   const top3 = top3list.length ? top3list : null;
 
   const m = data[`mood_${tag}`];
-  const stimmung = isObj(m) && (m.mood != null || m.energy != null) ? { mood: m.mood ?? null, energy: m.energy ?? null } : null;
+  let stimmung = isObj(m) && (m.mood != null || m.energy != null) ? { mood: m.mood ?? null, energy: m.energy ?? null } : null;
 
   const ev = data[`evening_${tag}`];
   const abend = isObj(ev) ? Object.keys(ev).map(Number).filter(Number.isInteger).sort((a, b) => a - b)
     .map(i => ({ label: EVENING_ITEMS[i] || `Punkt ${i + 1}`, done: ev[i] === true })) : null;
 
   const j = data[`journal_${tag}`];
-  const journal = typeof j === 'string' && j.trim() ? j.trim() : null;
+  let journal = typeof j === 'string' && j.trim() ? j.trim() : null;
 
-  const leer = !morgen && !mobility && !top3 && !stimmung && !abend && !journal;
-  return { tag, morgen, mobility, top3, stimmung, abend, journal, leer };
+  // v4.1 Tageslinie
+  const lg = data[`log_${tag}`];
+  let tageslinie = null;
+  if (isObj(lg)) {
+    const labels = routineLabels(data);
+    const items = isObj(lg.items) ? lg.items : {};
+    const erledigt = Object.entries(items).filter(([, e]) => isObj(e) && e.done === true)
+      .map(([id, e]) => ({ id, label: labels[id] || id, um: e.t ? uhr(e.t) : null }))
+      .sort((a, b) => String(a.um || '99').localeCompare(String(b.um || '99')));
+    const mini = isObj(lg.mini) && String(lg.mini.t || '').trim() ? { t: String(lg.mini.t).trim(), done: lg.mini.done === true } : null;
+    tageslinie = { erledigt, schlechterTag: lg.schlechterTag === true, mini };
+    if (isObj(lg.mood) && (lg.mood.stimmung != null || lg.mood.energie != null)) stimmung = { mood: lg.mood.stimmung ?? null, energy: lg.mood.energie ?? null };
+    if (typeof lg.journal === 'string' && lg.journal.trim()) journal = lg.journal.trim();
+  }
+
+  const leer = !morgen && !mobility && !top3 && !stimmung && !abend && !journal && !tageslinie;
+  return { tag, morgen, mobility, top3, stimmung, abend, journal, tageslinie, leer };
 }
 
 const MONATE = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
@@ -73,6 +100,7 @@ function dayJson(d) {
     stimmung: d.stimmung,
     abend: d.abend,
     journal: !!d.journal, // Text nur in der .md
+    tageslinie: d.tageslinie ? { erledigt: d.tageslinie.erledigt.map(x => x.id), schlechterTag: d.tageslinie.schlechterTag } : null,
   };
 }
 
@@ -81,13 +109,14 @@ export function build(data, { today }) {
   const supp = supplements(data);
   const L = [];
   L.push('# Routinen-Log (aus App)', '');
-  L.push('Quelle: Supabase `r_`, `mob_`, `top3_`, `mood_`, `evening_`, `journal_` je Tag (letzte 14 Tage) und `supp_state`.');
+  L.push('Quelle: Supabase `log_` (App v4.1: Tageslinie), dazu alt `r_`, `mob_`, `top3_`, `mood_`, `evening_`, `journal_` je Tag (letzte 14 Tage) und `supp_state`.');
   L.push('Logischer Tag: Europe/Berlin, 00:00–04:59 zählt zum Vortag. „–“ = nichts gespeichert.', '');
 
   L.push('## Übersicht (heute zuerst)', '');
-  L.push(table(['Tag', `Morgen (${ROUTINE.length})`, `Mobility (${MOB_IDS.length})`, 'Top 3', 'Stimmung / Energie', 'Abend', 'Journal'],
+  L.push(table(['Tag', 'Tageslinie', `Morgen alt (${ROUTINE.length})`, `Mobility (${MOB_IDS.length})`, 'Top 3', 'Stimmung / Energie', 'Abend', 'Journal'],
     days.map(d => [
       `${fmtTag(d.tag)}${d.tag === today ? ' (heute)' : ''}`,
+      d.tageslinie ? `${d.tageslinie.erledigt.length} erledigt${d.tageslinie.schlechterTag ? ' · schlechter Tag' : ''}` : '–',
       frac(d.morgen), frac(d.mobility),
       d.top3 ? `${d.top3.filter(x => x.done).length}/${d.top3.length}` : '–',
       d.stimmung ? `${d.stimmung.mood ?? '–'} / ${d.stimmung.energy ?? '–'}` : '–',
@@ -100,6 +129,10 @@ export function build(data, { today }) {
   if (!filled.length) L.push('Keine Einträge in den letzten 14 Tagen.', '');
   for (const d of filled) {
     L.push(`### ${fmtTag(d.tag)}${d.tag === today ? ' (heute)' : ''}`, '');
+    if (d.tageslinie) {
+      L.push(`- Tageslinie: ${d.tageslinie.erledigt.length ? d.tageslinie.erledigt.map(x => `${inline(x.label)}${x.um ? ` ${x.um}` : ''}`).join(', ') : 'nichts abgehakt'}`);
+      if (d.tageslinie.schlechterTag) L.push(`- Schlechter Tag${d.tageslinie.mini ? `: Mini-Aufgabe ${d.tageslinie.mini.done ? '[x]' : '[ ]'} ${inline(d.tageslinie.mini.t)}` : ''}`);
+    }
     if (d.morgen) L.push(`- Morgenroutine ${frac(d.morgen)}${d.morgen.erledigt.length ? `: ${d.morgen.erledigt.map(inline).join(', ')}` : ''}`);
     if (d.mobility) L.push(`- Mobility ${frac(d.mobility)}${d.mobility.erledigt.length === d.mobility.von ? ' (komplett)' : d.mobility.erledigt.length ? `: ${d.mobility.erledigt.map(inline).join(', ')}` : ''}`);
     if (d.top3) L.push(`- Top 3: ${d.top3.map(x => `${x.done ? '[x]' : '[ ]'} ${inline(x.t)}`).join(' · ')}`);

@@ -1,0 +1,9 @@
+{
+  "quelle": "[C] To-Do Liste.md",
+  "items": [
+    { "id": "t_aaaaaaaaaa", "text": "Testaufgabe heute eins", "heute": true },
+    { "id": "t_bbbbbbbbbb", "text": "Testaufgabe heute zwei", "heute": true },
+    { "id": "t_cccccccccc", "text": "Video-Skript <b>fett</b> & \"zitiert\"", "gruppe": "YouTube" },
+    { "id": "t_dddddddddd", "text": "Bewerbung abschicken", "gruppe": "Job" }
+  ]
+}

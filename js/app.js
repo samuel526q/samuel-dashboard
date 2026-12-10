@@ -1,0 +1,181 @@
+// Samuel · App v4.1 „Orb und Tageslinie“ – Einstieg.
+// Ein Kontext-Objekt A hält Tag, Inhalte (cfg_*), Speicher (store) und den aktuellen Screen.
+// Screens rendern HTML-Strings und reagieren über data-act (ein Klick-Handler für alles).
+import { loadContent, problems } from './core/content.js';
+import { createStore } from './core/store.js';
+import { logicalDay, phaseOf, shift, lastDays, mondayOf, range } from './core/day.js';
+import * as R from './features/routine.js';
+import { $, haptic, reducedMotion } from './ui/dom.js';
+import * as Start from './screens/start.js';
+import * as Heute from './screens/heute.js';
+import * as Workout from './screens/workout.js';
+import * as Koerper from './screens/koerper.js';
+import * as Settings from './screens/settings.js';
+
+const VERSION = 'v4.1';
+const q = new URLSearchParams(location.search);
+
+// Testmodus: simulierte Safe Areas (?sa=59,34 → Dynamic Island + Home-Leiste) und Graustufen (?gray=1)
+if (q.has('sa')) {
+  const [t, b] = q.get('sa').split(',').map(Number);
+  const s = document.documentElement.style;
+  s.setProperty('--sat', `${t || 0}px`); s.setProperty('--sab', `${b || 0}px`);
+  document.body.classList.add('sim-safe');
+}
+if (q.get('gray') === '1') document.documentElement.style.filter = 'grayscale(1)';
+
+export const getCfg = () => ({ url: (localStorage.getItem('sb_url') || '').trim().replace(/\/+$/, ''), key: (localStorage.getItem('sb_key') || '').trim() });
+
+const SCREENS = { start: Start, heute: Heute, workout: Workout, koerper: Koerper, settings: Settings };
+const NAV = [['heute', 'Heute'], ['workout', 'Workout'], ['koerper', 'Körper'], ['settings', 'Einstellungen']];
+
+export const A = {
+  version: VERSION, tag: logicalDay(), screen: null, content: {}, res: null, store: null, loadError: null,
+  ui: { open: {}, closed: {}, hist: false }, actions: {}, inputs: {}, ready: false, dirty: false,
+  getCfg,
+};
+window.__app = { ready: false, A, version: VERSION };
+
+// ── Tagesdaten ──────────────────────────────────────────────────────────────────────
+/** Alle Keys, die Start/Heute brauchen: Tageslog, Reha, Woche (Workout des Tages), 14 Tage (Streak). */
+export function dayKeys(tag) {
+  const ks = new Set([`log_${tag}`, `reha_${tag}`, 'reha_tracks', 'reha_xp', `top3_${shift(tag, 1)}`, 'todo_haken', 'consistency', 'wo_state']);
+  for (const d of new Set([...range(mondayOf(tag), tag), ...lastDays(tag, 14)])) { ks.add(`wkt_${d}`); ks.add(`wo_session_${d}`); ks.add(`log_${d}`); }
+  return [...ks];
+}
+A.keys = new Set();
+A.phase = () => phaseOf(new Date(), A.content.settings && A.content.settings.phasen);
+A.log = (tag = A.tag) => R.normLog(A.store.get(`log_${tag}`));
+A.setLog = (fn, opts) => A.store.set(`log_${A.tag}`, fn(A.log()), opts);
+A.workoutsDone = d => R.workoutsDoneOn(A.store.get(`wkt_${d}`), A.store.get(`wo_session_${d}`), A.content.workouts);
+A.model = () => {
+  const c = A.content, done = {};
+  for (const d of range(mondayOf(A.tag), A.tag)) done[d] = A.workoutsDone(d);
+  return R.dayModel({ routines: c.routines, supplements: c.supplements, settings: c.settings, plan: c.plan, workouts: c.workouts,
+    log: A.store.get(`log_${A.tag}`), reha: A.store.get(`reha_${A.tag}`), top3Next: A.store.get(`top3_${shift(A.tag, 1)}`),
+    workoutsDone: done, tag: A.tag, phase: A.phase() });
+};
+A.streak = () => {
+  const cons = A.store.get('consistency') || {};
+  const days = lastDays(A.tag, 14).map(d => ({ tag: d, counts: R.dayCounts({ log: A.store.get(`log_${d}`), routines: A.content.routines, consistency: cons[d], workoutDone: A.workoutsDone(d).length > 0 }) }));
+  return { n: R.streakOf(days), days };
+};
+/** Weitere Keys nachladen (z. B. Reha-Verlauf). Wirft nie; false = nicht geladen. */
+A.loadMore = async keys => {
+  const neu = keys.filter(k => !A.keys.has(k));
+  if (!neu.length) return true;
+  try { await A.store.load(neu); neu.forEach(k => A.keys.add(k)); return true; }
+  catch { A.store.fromCache(neu); return false; }
+};
+
+// ── Rendern ─────────────────────────────────────────────────────────────────────────
+function typing() {
+  const a = document.activeElement;
+  return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'checkbox')) && a.closest('#app');
+}
+A.render = (force = false) => {
+  if (!A.screen) return;
+  if (!force && typing()) { A.dirty = true; return; }
+  A.dirty = false;
+  try { SCREENS[A.screen].render(A); }
+  catch (e) { console.error('render', A.screen, e); const el = $(`#s-${A.screen}`); if (el) el.insertAdjacentHTML('beforeend', `<p class="empty">Anzeige-Fehler: ${String(e.message).replace(/</g, '&lt;')}</p>`); }
+  renderNav(); renderNotes();
+};
+let soon = null;
+A.renderSoon = () => { clearTimeout(soon); soon = setTimeout(() => A.render(), 30); };
+document.addEventListener('focusout', () => setTimeout(() => { if (A.dirty && !typing()) A.render(); }, 0));
+
+function renderNav() {
+  const cur = A.screen === 'start' ? 'heute' : A.screen;
+  $('#nav').innerHTML = NAV.map(([id, label]) => `<button data-act="nav" data-to="${id}" class="${id === cur ? 'on' : ''}"${id === cur ? ' aria-current="page"' : ''}>${label}</button>`).join('');
+}
+function renderNotes() {
+  if (!A.store) return;
+  const out = [];
+  if (!A.store.connected()) out.push({ warn: true, text: 'Nicht verbunden' });
+  else if (A.store.error) out.push({ warn: true, text: A.store.pending() ? `${A.store.pending()} nicht gesynct` : 'Sync-Fehler' });
+  else if (A.store.pending()) out.push({ warn: false, text: `${A.store.pending()} wird gesynct` });
+  if (A.loadError && A.store.connected()) out.push({ warn: true, text: /HTTP 40[13]/.test(A.loadError) ? 'Zugang prüfen (Key)' : 'Offline · letzter Stand' });
+  const pr = A.res ? problems(A.res) : [];
+  if (pr.some(p => /App-Update/.test(p))) out.push({ warn: true, text: 'App-Update nötig' });
+  else if (pr.length) out.push({ warn: true, text: pr.length === 1 ? 'Inhalt prüfen' : `${pr.length} Inhalte prüfen` });
+  $('#notes').innerHTML = out.map(n => `<button data-act="nav" data-to="settings" class="${n.warn ? 'warn' : ''}"><i></i>${n.text}</button>`).join('');
+}
+A.renderNotes = renderNotes;
+
+// ── Navigation ──────────────────────────────────────────────────────────────────────
+A.go = async (name, { anim = null } = {}) => {
+  if (!SCREENS[name]) name = 'start';
+  const prev = A.screen;
+  if (anim && SCREENS[prev] && SCREENS[prev].leave && !reducedMotion()) await SCREENS[prev].leave(A, name, anim);
+  for (const s of Object.keys(SCREENS)) $(`#s-${s}`).classList.toggle('on', s === name);
+  A.screen = name;
+  if (history.replaceState) history.replaceState(null, '', name === 'start' ? location.pathname + location.search : `#${name}`);
+  A.render(true);
+  if (SCREENS[name].enter) SCREENS[name].enter(A, prev, anim);
+};
+
+// Ein Klick-Handler für die ganze App (data-act → A.actions)
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]');
+  if (!el || !A.ready) return;
+  const fn = A.actions[el.dataset.act];
+  if (fn) { ev.preventDefault(); fn(el, ev); }
+});
+document.addEventListener('input', ev => {
+  const el = ev.target.closest('[data-in]');
+  if (!el || !A.ready) return;
+  const fn = A.inputs[el.dataset.in];
+  if (fn) fn(el, ev);
+});
+A.actions.nav = el => {
+  const to = el.dataset.to;
+  haptic(8);
+  if (to === 'heute' && A.screen === 'heute') return A.go('start', { anim: 'home' });
+  A.go(to, { anim: A.screen === 'start' && to === 'heute' ? 'open' : null });
+};
+
+// ── Start ───────────────────────────────────────────────────────────────────────────
+async function refresh() {
+  if (logicalDay() !== A.tag) { location.reload(); return; }
+  if (!A.store.connected()) return;
+  await A.store.flush();
+  try { await A.store.load([...A.keys]); A.loadError = null; } catch (e) { A.loadError = e.message; }
+  A.res = await loadContent(getCfg()); A.content = A.res.content;
+  A.render();
+}
+A.refresh = refresh;
+
+async function boot() {
+  A.store = createStore({ getCfg, onChange: () => A.renderSoon(), onStatus: () => renderNotes() });
+  // S1: Was noch wartet, geht zuerst raus – danach erst laden (sonst überschreibt der alte Server-Stand die Anzeige)
+  if (A.store.connected()) { try { await A.store.flushLegacy(); } catch { /* bleibt liegen */ } await A.store.flush(); }
+  A.res = await loadContent(getCfg());
+  A.content = A.res.content;
+  const keys = dayKeys(A.tag);
+  if (A.store.connected()) {
+    try { await A.store.load(keys); A.loadError = null; } catch (e) { A.store.fromCache(keys); A.loadError = e.message; }
+  } else A.store.fromCache(keys);
+  keys.forEach(k => A.keys.add(k));
+  A.store.pruneCache(keys);
+  for (const s of Object.values(SCREENS)) if (s.init) s.init(A);
+  const start = (location.hash || '').slice(1);
+  A.ready = true;
+  await A.go(SCREENS[start] ? start : 'start');
+  window.__app.ready = true;
+
+  addEventListener('online', () => A.store.flush());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); else A.store.flush(); });
+  setInterval(() => { if (A.store.pending()) A.store.flush(); }, 30_000);
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    if (logicalDay() !== A.tag) { location.reload(); return; } // Tageswechsel (B3)
+    A.render();
+  }, 60_000);
+}
+
+if ('serviceWorker' in navigator && !q.has('nosw')) navigator.serviceWorker.register('sw.js').catch(() => {});
+boot().catch(e => {
+  console.error(e);
+  document.body.insertAdjacentHTML('beforeend', `<p class="empty" style="position:fixed;top:80px">Start fehlgeschlagen: ${String(e.message).replace(/</g, '&lt;')}</p>`);
+});

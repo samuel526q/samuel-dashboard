@@ -57,21 +57,24 @@ test('Workouts verweisen auf Übungen; Plan auf Workouts (Verweise über validat
 
 test('Routinen: Pflichtfelder je Typ, Verweise auf Supplements und Flows, doppelte Item-ids', () => {
   const c = all();
+  // v4.1-Fixture hat keine Flows/alten Typen mehr → hier gezielt ergänzen (Validator kennt sie weiter)
+  c.routines.flows = [{ id: 'mobility', title: 'Mobility', varianten: { voll: { minuten: 18, schritte: [
+    { id: 'm1', ex: 'mob_a', dosis: '60 s' }, { id: 'm2', ex: 'mob_b' }, { id: 'm3', name: 'Frei' }] } } }];
   const items = c.routines.blocks[0].items;
-  items[1].ref = 'unbekannt';                 // dose → Supplement fehlt
-  items[3] = { id: 'block1', type: 'timer', label: 'Block 1' }; // minuten fehlt
-  items[4].ref = 'yoga';                      // Flow fehlt
-  c.routines.blocks[2].items[0].id = 'aufstehen'; // doppelt
-  c.routines.flows[0].varianten.voll.schritte[2] = { id: 'm3', dosis: '30 s' }; // weder ex noch name
-  c.routines.blocks[1].items[0].days = ['mo', 'feiertag'];
+  items.push({ id: 'med_morgen', type: 'dose', ref: 'unbekannt', zeit: 'morgen' });   // dose → Supplement fehlt
+  items.push({ id: 'block1', type: 'timer', label: 'Block 1' });                     // minuten fehlt
+  items.push({ id: 'mobility', type: 'flow', ref: 'yoga' });                         // Flow fehlt
+  c.routines.blocks[2].items[0].id = 'aufstehen';                                    // doppelt
+  c.routines.flows[0].varianten.voll.schritte[2] = { id: 'm3', dosis: '30 s' };      // weder ex noch name
+  c.routines.blocks[1].items.push({ id: 'top3', type: 'top3', days: ['mo', 'feiertag'] });
   const e = validateAll(c).fehler.routines;
-  has(e, /blocks\[1:tag\]\.items\[0:top3\]\.days: \["mo","feiertag"\] ist nicht erlaubt/);
-  c.routines.blocks[1].items[0].days = ['mo', 'mi'];
+  has(e, /blocks\[1:tag\]\.items\[2:top3\]\.days: \["mo","feiertag"\] ist nicht erlaubt/);
+  c.routines.blocks[1].items[2].days = ['mo', 'mi'];
   const e2 = validateAll(c).fehler.routines;
   has(e2, /Item-id „aufstehen“ kommt doppelt vor/);
-  has(e2, /items\[1:med_morgen\]\.ref: Supplement „unbekannt“ gibt es nicht/);
-  has(e2, /items\[3:block1\]\.minuten: fehlt \(Typ timer\)/);
-  has(e2, /items\[4:mobility\]\.ref: Flow „yoga“ gibt es nicht/);
+  has(e2, /items\[\d+:med_morgen\]\.ref: Supplement „unbekannt“ gibt es nicht/);
+  has(e2, /items\[\d+:block1\]\.minuten: fehlt \(Typ timer\)/);
+  has(e2, /items\[\d+:mobility\]\.ref: Flow „yoga“ gibt es nicht/);
   has(e2, /schritte\[2:m3\]: braucht „ex“ \(Übungs-id\) oder „name“/);
 });
 

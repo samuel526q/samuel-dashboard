@@ -1,6 +1,9 @@
-const CACHE = 'samuel-v6';
-const ASSETS = ['/samuel-dashboard/', '/samuel-dashboard/index.html', '/samuel-dashboard/manifest.json', '/samuel-dashboard/sw.js', '/samuel-dashboard/icon.svg',
-  '/samuel-dashboard/js/core/content.js', '/samuel-dashboard/js/core/validate.js'];
+const CACHE = 'samuel-v7';
+const P = '/samuel-dashboard/';
+const ASSETS = ['', 'index.html', 'alt.html', 'manifest.json', 'sw.js', 'icon.svg', 'css/app.css', 'js/app.js',
+  'js/core/content.js', 'js/core/validate.js', 'js/core/day.js', 'js/core/merge.js', 'js/core/store.js',
+  'js/features/routine.js', 'js/features/reha.js', 'js/ui/dom.js',
+  'js/screens/start.js', 'js/screens/heute.js', 'js/screens/workout.js', 'js/screens/koerper.js', 'js/screens/settings.js'].map(a => P + a);
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));

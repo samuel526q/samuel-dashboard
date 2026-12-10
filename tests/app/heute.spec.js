@@ -1,109 +1,209 @@
-// Charakterisierung Heute-Tab (+ Morgen-Tab, der dieselbe Routine zeigt).
+// Heute (v4.1): Orb → Tageslinie, Abhaken, Einnahmen, Timer, Abend (Stimmung, Journal, 3 Punkte, Knie-Check).
 import { test, expect } from '@playwright/test';
-import { openApp, heuteRow, DAY, shiftDay } from '../helpers.mjs';
+import { openApp, nd, DAY, shiftDay, at } from '../helpers.mjs';
 
-test('Morgenroutine abhaken → r_<tag> in Supabase → nach Reload (ohne lokale Kopie) weiter abgehakt', async ({ page }) => {
-  const app = await openApp(page);
-  const row = heuteRow(page, 'Aufstehen zur festen Zeit');
-  await expect(row).not.toHaveClass(/done/);
-  await row.click();
-  await expect(row).toHaveClass(/done/);
-  await expect(page.locator('#pb-heute h3', { hasText: 'Morgenroutine' })).toHaveText('Morgenroutine · 1/5');
-  await app.quiet();
-  expect(app.fake.get(`r_${DAY}`)).toEqual({ 0: true });
+const LOG = `log_${DAY}`;
 
-  await app.reload({ clearLocal: true });
-  await expect(heuteRow(page, 'Aufstehen zur festen Zeit')).toHaveClass(/done/);
-  await expect(heuteRow(page, 'Kein Handy')).not.toHaveClass(/done/);
-
-  // Morgen-Tab zeigt dieselben Daten
-  await app.tab('morgen');
-  await expect(page.locator('#pb-morgen .chk', { hasText: 'Aufstehen' })).toHaveClass(/done/);
-  await expect(page.locator('#pb-morgen h3').first()).toHaveText('Morgenroutine · 1/5');
+test('Start: Orb mit Satz; Tipp auf den Orb öffnet die Tageslinie; Kopf-Orb führt zurück', async ({ page }) => {
+  const app = await openApp(page, { time: '06:30' });
+  await expect(page.locator('#s-start')).toHaveClass(/on/);
+  await expect(page.locator('#st-satz')).toHaveText('Aufstehen ist dran.');
+  await expect(page.locator('#s-start .st-date')).toHaveText('Mi 09.12. · Morgen');
+  await page.locator('#orb').click();
+  await expect(page.locator('#s-heute')).toHaveClass(/on/);
+  await expect(nd(page, 'aufstehen')).toHaveClass(/is-active/);
+  await expect(page.locator('#ln-heute .h-sub')).toHaveText('0 von 12');
+  await page.locator('#ln-heute .head-orb').click();
+  await expect(page.locator('#s-start')).toHaveClass(/on/);
   expect(app.errors).toEqual([]);
 });
 
-test('Morgenroutine im Morgen-Tab abhaken → gleicher Key, Heute zeigt es', async ({ page }) => {
-  const app = await openApp(page);
-  await app.tab('morgen');
-  await page.locator('#pb-morgen .chk', { hasText: 'Wasser · Duschen' }).click();
-  await app.quiet();
-  expect(app.fake.get(`r_${DAY}`)).toEqual({ 2: true });
-  await app.tab('heute');
-  await expect(heuteRow(page, 'Wasser · Duschen')).toHaveClass(/done/);
-});
-
-test('Top 3 eintragen (Debounce 600 ms) und abhaken → top3_<tag>, bleibt nach Reload', async ({ page }) => {
-  const app = await openApp(page);
-  await page.getByPlaceholder('Punkt 1').fill('Testpunkt eins');
-  await page.getByPlaceholder('Punkt 2').fill('Testpunkt zwei');
-  await page.clock.runFor(700);
-  await app.quiet();
-  expect(app.fake.get(`top3_${DAY}`)).toEqual([
-    { t: 'Testpunkt eins', done: false }, { t: 'Testpunkt zwei', done: false }, { t: '', done: false }]);
-
-  await heuteRow(page, '').filter({ has: page.getByPlaceholder('Punkt 1') }).locator('.box').click();
-  await app.quiet();
-  expect(app.fake.get(`top3_${DAY}`)[0]).toEqual({ t: 'Testpunkt eins', done: true });
-  await expect(page.locator('#pb-heute h3', { hasText: /^Heute ·/ })).toHaveText('Heute · 1/3');
+test('Abhaken → log_<tag> mit _rev in Supabase → nach Reload ohne lokale Kopie weiter abgehakt; nochmal tippen = zurück', async ({ page }) => {
+  const app = await openApp(page, { time: '06:30' });
+  await app.go('heute');
+  await nd(page, 'aufstehen').locator('.knot').click();
+  await app.settle();
+  expect(app.val(LOG).items.aufstehen.done).toBe(true);
+  expect(app.val(LOG)._rev).toBe(1);
+  await expect(nd(page, 'aufstehen')).toHaveClass(/is-done/);
+  await expect(nd(page, 'wasser_salz')).toHaveClass(/is-active/);
+  await expect(nd(page, 'wasser_salz')).toHaveClass(/prev-done/);
 
   await app.reload({ clearLocal: true });
-  await expect(page.getByPlaceholder('Punkt 1')).toHaveValue('Testpunkt eins');
-  await expect(page.getByPlaceholder('Punkt 2')).toHaveValue('Testpunkt zwei');
-  await expect(page.locator('#pb-heute h3', { hasText: /^Heute ·/ })).toHaveText('Heute · 1/3');
+  await app.go('heute');
+  await expect(nd(page, 'aufstehen')).toHaveClass(/is-done/);
+  await nd(page, 'aufstehen').locator('.knot').click();
+  await app.settle();
+  expect(app.val(LOG).items.aufstehen.done).toBe(false);
+  expect(app.val(LOG)._rev).toBe(2);
+  await expect(nd(page, 'aufstehen')).toHaveClass(/is-active/);
+  expect(app.errors).toEqual([]);
 });
 
-test('Leerer Top-3-Punkt lässt sich nicht abhaken', async ({ page }) => {
-  const app = await openApp(page);
-  await heuteRow(page, '').filter({ has: page.getByPlaceholder('Punkt 3') }).locator('.box').click();
-  await app.quiet();
-  expect(app.writesOf(`top3_${DAY}`)).toEqual([]);
+test('Einnahmen: Liste klappt an der Linie auf, einzeln abhaken, mit allen aktiven erledigt', async ({ page }) => {
+  const app = await openApp(page, { time: '07:00', rows: { [LOG]: { _rev: 1, items: { aufstehen: { done: true }, wasser_salz: { done: true } } } } });
+  await app.go('heute');
+  const n = nd(page, 'einnahme_morgen');
+  await expect(n).toHaveClass(/is-active/);
+  await expect(n).toHaveClass(/open/); // aktiv → offen
+  await expect(n.locator('.sub-nd')).toHaveCount(2); // nur aktive Supplements dieser Zeit
+  await n.locator('.sub-nd', { hasText: 'Testmittel M' }).click();
+  await app.settle();
+  expect(app.val(LOG).items.einnahme_morgen.dosen.test_med).toBeTruthy();
+  await expect(n).not.toHaveClass(/is-done/);
+  await n.locator('.sub-nd', { hasText: 'Testpulver A' }).click();
+  await app.settle();
+  await expect(n).toHaveClass(/is-done/);
+  expect(app.val(LOG).items.einnahme_morgen.done).toBe(true);
+  await expect(nd(page, 'licht')).toHaveClass(/is-active/);
 });
 
-test('3 Punkte für morgen → top3_<morgen>', async ({ page }) => {
-  const app = await openApp(page);
-  await page.getByPlaceholder('Morgen 1').fill('Plan für morgen');
-  await page.clock.runFor(700);
-  await app.quiet();
-  expect(app.fake.get(`top3_${shiftDay(DAY, 1)}`)[0]).toEqual({ t: 'Plan für morgen', done: false });
+test('B15: Meditation-Timer läuft nach Wanduhr – auch wenn JS pausiert war, ist er danach erledigt', async ({ page }) => {
+  const items = Object.fromEntries(['aufstehen', 'wasser_salz', 'licht', 'stretching'].map(i => [i, { done: true }]));
+  items.einnahme_morgen = { done: true };
+  const app = await openApp(page, { time: '07:00', rows: { [LOG]: { _rev: 1, items } } });
+  await app.go('heute');
+  const n = nd(page, 'meditation');
+  await expect(n).toHaveClass(/is-active/);
+  await n.locator('[data-act="t-start"]').click();
+  await expect(n.locator('.big-t')).toHaveText('10:00');
+  await page.clock.fastForward('03:00');
+  await expect(n.locator('.big-t')).toHaveText('7:00');
+  await page.clock.fastForward('08:00'); // Handy gesperrt, dann wieder auf
+  await app.settle();
+  await expect(n).toHaveClass(/is-done/);
+  expect(app.val(LOG).items.meditation.done).toBe(true);
 });
 
-test('Sprint-Meilenstein abhaken → sprint.done; Anzeige „Als Nächstes“', async ({ page }) => {
-  const app = await openApp(page);
-  await expect(page.locator('#pb-heute')).toContainText('Als Nächstes: Meilenstein B');
-  await heuteRow(page, 'Meilenstein B').click();
-  await app.quiet();
-  expect(app.fake.get('sprint').done).toEqual({ m1: true, m2: true });
-  await expect(page.locator('#pb-heute')).toContainText('Als Nächstes: Review');
+test('Workout ist „Als Nächstes“, sobald der Morgen durch ist; Tipp öffnet den Workout-Screen', async ({ page }) => {
+  const items = Object.fromEntries(['aufstehen', 'wasser_salz', 'licht', 'stretching', 'meditation', 'einnahme_morgen'].map(i => [i, { done: true }]));
+  const app = await openApp(page, { time: '07:30', rows: { [LOG]: { _rev: 1, items } } });
+  await expect(page.locator('#st-satz')).toHaveText('Workout · Test Lower ist dran.');
+  await app.go('heute');
+  await expect(nd(page, 'training')).toHaveClass(/is-active/);
+  await expect(nd(page, 'training').locator('.nd-s').first()).toContainText('Als Nächstes');
+  await expect(nd(page, 'med_mittag')).not.toHaveClass(/is-active/);
+  await nd(page, 'training').locator('.nd-t').click();
+  await expect(page.locator('#s-workout')).toHaveClass(/on/);
 });
 
-test('Schlechter-Tag-Modus: heute_<tag>.bad, Mini-Aufgabe, Körper-Ding, Krisendienst sichtbar', async ({ page }) => {
-  const app = await openApp(page);
-  await page.getByRole('button', { name: /Schlechter Tag/ }).click();
-  await expect(page.locator('#pb-heute')).toContainText('Heute zählt nur das hier');
-  await expect(page.locator('#pb-heute a[href="tel:08006553000"]')).toBeVisible();
-  await page.getByPlaceholder('z. B. eine Mail beantworten').fill('Kleine Aufgabe');
-  await page.clock.runFor(700);
-  await heuteRow(page, 'Duschen').click();
-  await app.quiet();
-  expect(app.fake.get(`heute_${DAY}`)).toEqual({ bad: true, mini: { t: 'Kleine Aufgabe', done: false }, body: { 1: true } });
+test('Abend: Stimmung per Regler, Journal, 3 Punkte für morgen → log_/top3_<morgen>; bleibt nach Reload', async ({ page }) => {
+  const app = await openApp(page, { time: '21:00' });
+  await app.go('heute');
+  const s = nd(page, 'stimmung');
+  await expect(s).toHaveClass(/is-active/);
+  const slide = s.locator('.slide[data-slide="stimmung"]');
+  const box = await slide.boundingBox();
+  await page.mouse.click(box.x + box.width * (6 / 9), box.y + box.height / 2); // Wert 7
+  await app.settle();
+  expect(app.val(LOG).mood.stimmung).toBe(7);
+  await expect(s).toHaveClass(/is-done/);
+
+  await nd(page, 'journal').locator('.nd-t').click();
+  await nd(page, 'journal').locator('textarea').fill('Guter Tag <b>fett</b>');
+  await app.settle(1500);
+  expect(app.val(LOG).journal).toBe('Guter Tag <b>fett</b>');
+
+  await nd(page, 'morgen3').locator('.nd-t').click();
+  const ins = nd(page, 'morgen3').locator('input');
+  await ins.nth(0).fill('Video schneiden');
+  await ins.nth(1).fill('Bewerbung');
+  await app.settle(1500);
+  expect(app.val(`top3_${shiftDay(DAY, 1)}`).map(x => x.t)).toEqual(['Video schneiden', 'Bewerbung', '']);
 
   await app.reload({ clearLocal: true });
-  await expect(page.locator('#pb-heute')).toContainText('Heute zählt nur das hier');
-  await page.getByRole('button', { name: /Zurück zur normalen Ansicht/ }).click();
-  await app.quiet();
-  expect(app.fake.get(`heute_${DAY}`).bad).toBe(false);
+  await app.go('heute');
+  await expect(nd(page, 'journal')).toHaveClass(/is-done/);
+  await expect(nd(page, 'morgen3')).toHaveClass(/is-done/);
+  await nd(page, 'journal').locator('.nd-t').click();
+  await expect(nd(page, 'journal').locator('textarea')).toHaveValue('Guter Tag <b>fett</b>');
+  expect(app.errors).toEqual([]);
 });
 
-test('Null-Tag-Banner: gestern benutzt, nichts erledigt → Hinweis', async ({ page }) => {
-  const y = shiftDay(DAY, -1);
-  await openApp(page, { rows: { [`top3_${y}`]: [{ t: 'Etwas', done: false }, { t: '', done: false }, { t: '', done: false }] } });
-  await expect(page.locator('#pb-heute')).toContainText('Gestern war ein Null-Tag');
+test('Knie-Check an der Linie → reha_<tag> (logged, log), +25 XP; Warnzeichen zeigt Hinweis', async ({ page }) => {
+  const app = await openApp(page, { time: '21:00', rows: { [LOG]: { _rev: 1, items: {}, mood: { stimmung: 6 } } } });
+  await app.go('heute');
+  const k = nd(page, 'knie');
+  await expect(k).toHaveClass(/is-active/);
+  await k.locator('[data-f="quad_pop"][data-v="ja"]').click();
+  await k.locator('[data-f="ext_trend"][data-v="gleich"]').click();
+  await k.locator('[data-act="knie-flag"][data-f="wade"]').click();
+  await expect(k.locator('.warn-l')).toContainText('ärztlich abklären');
+  await k.locator('[data-act="knie-save"]').click();
+  await app.settle();
+  const r = app.val(`reha_${DAY}`);
+  expect(r.logged).toBe(true);
+  expect(r.log.quad_pop).toBe('ja');
+  expect(r.flags.wade).toBe(true);
+  expect(app.val('reha_xp').days[DAY]).toBe(25);
+  await expect(k).toHaveClass(/is-done/);
+  await expect(nd(page, 'journal')).toHaveClass(/is-active/);
 });
 
-test('Kein Null-Tag-Banner, wenn gestern ein Top-3-Punkt erledigt war', async ({ page }) => {
-  const y = shiftDay(DAY, -1);
-  await openApp(page, { rows: { [`top3_${y}`]: [{ t: 'Etwas', done: true }, { t: '', done: false }, { t: '', done: false }] } });
-  await expect(page.locator('#pb-heute h3').first()).toBeVisible();
-  await expect(page.locator('#pb-heute')).not.toContainText('Null-Tag');
+test('Alles erledigt → Linie zieht sich in den Orb zurück, Ring voll, „Alles durch.“', async ({ page }) => {
+  const ids = ['aufstehen', 'wasser_salz', 'einnahme_morgen', 'licht', 'stretching', 'meditation', 'med_mittag'];
+  const items = Object.fromEntries(ids.map(i => [i, { done: true }]));
+  const app = await openApp(page, { time: '22:00', rows: {
+    [LOG]: { _rev: 1, items, mood: { stimmung: 6 }, journal: 'ok' }, [`reha_${DAY}`]: { logged: true, log: {}, items: {} },
+    [`wkt_${DAY}`]: { _rev: 1, workout: 'lower_t', fertig: true } } });
+  await app.go('heute');
+  await expect(nd(page, 'morgen3')).toHaveClass(/is-active/);
+  await nd(page, 'morgen3').locator('input').first().fill('Ein Punkt');
+  await nd(page, 'morgen3').locator('input').first().blur();
+  await app.settle(2000);
+  await expect(page.locator('#s-start')).toHaveClass(/on/);
+  await expect(page.locator('#st-satz')).toHaveText('Alles durch.');
+  const off = await page.locator('.orb-ring .prg').getAttribute('stroke-dashoffset');
+  expect(Number(off)).toBe(0);
+});
+
+test('Schlechter Tag: Orb lang drücken → nur Mini-Aufgabe + Körper-Ding + Krisendienst; zählt für die Serie', async ({ page }) => {
+  const app = await openApp(page, { time: '10:00' });
+  const orb = page.locator('#orb');
+  const b = await orb.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.clock.runFor(800);
+  await page.mouse.up();
+  await app.settle();
+  expect(app.val(LOG).schlechterTag).toBe(true);
+  await expect(page.locator('#st-satz')).toHaveText('Heute zählt nur das hier.');
+  await expect(page.locator('a[href="tel:08006553000"]')).toBeVisible();
+  await page.locator('[data-in="bd-mini"]').fill('Eine Mail');
+  await page.locator('[data-act="bd-mini"]').click();
+  await page.locator('[data-act="bd-body"]').first().click();
+  await app.settle(1500);
+  const l = app.val(LOG);
+  expect(l.mini).toEqual({ t: 'Eine Mail', done: true });
+  expect(Object.values(l.koerper)).toContain(true);
+  await expect(page.locator('#s-start')).toBeVisible();
+  await page.locator('[data-act="bd-off"]').click();
+  await app.settle();
+  expect(app.val(LOG).schlechterTag).toBe(false);
+});
+
+test('Tag-Grenze: 04:59 zählt zum Vortag (liest/schreibt log_ des 08.12.), 05:00 ist der neue Tag', async ({ page }) => {
+  const prev = shiftDay(DAY, -1);
+  const app = await openApp(page, { now: at(DAY, '04:59') });
+  await app.go('heute');
+  await nd(page, 'stimmung').locator('.nd-t').click();
+  await nd(page, 'journal').locator('.nd-t').click();
+  await nd(page, 'journal').locator('textarea').fill('spät');
+  await app.settle(1500);
+  expect(app.val(`log_${prev}`).journal).toBe('spät');
+  expect(app.val(LOG)).toBeUndefined();
+  // B3: App bleibt offen über die Tagesgrenze → neuer Tag
+  await page.clock.runFor('02:00');
+  await app.ready();
+  await expect.poll(() => page.evaluate(() => window.__app.A.tag)).toBe(DAY);
+});
+
+test('Review I3: aktiver Knoten sagt, was zu tun ist; Workout ist nur dann „Als Nächstes“, wenn es dran ist', async ({ page }) => {
+  const app = await openApp(page, { time: '06:40' });
+  await app.go('heute');
+  const aktiv = page.locator('#ln-heute .nd.is-active');
+  await expect(aktiv).toHaveCount(1);
+  await expect(aktiv.locator('.tipp')).toBeVisible();
+  await expect(nd(page, 'training')).not.toHaveClass(/\bnx\b/);
+  await expect(nd(page, 'training').locator('.nd-s').first()).not.toContainText('Als Nächstes');
 });

@@ -1,0 +1,87 @@
+// Screenshots für das Visual Review (iPhone 390×844, simulierte Dynamic Island + Home-Leiste, normal + Graustufen).
+// Nie echte Supabase: Fake-Supabase im Browser. Inhalte: synthetische Fixtures oder (--inhalte <ordner>) echte
+// App-Inhalte vom Laptop – die Bilder landen dann nur lokal (--out), nie im Repo.
+//
+//   node tests/visual/shots.mjs --out <ordner> [--inhalte ../app-inhalte] [--nur start,heute]
+import { chromium } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { readFileSync, mkdirSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { FakeSupabase, installFakeSupabase } from '../fake-supabase.mjs';
+import { baseRows, CONTENT_NAMES } from '../helpers.mjs';
+
+const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
+const OUT = resolve(arg('out', 'test-results/shots'));
+const INHALTE = arg('inhalte', null);
+const NUR = (arg('nur', '') || '').split(',').filter(Boolean);
+const PORT = 8794;
+const BASE = `http://127.0.0.1:${PORT}/samuel-dashboard/`;
+const DAY = '2026-12-10'; // Donnerstag
+const at = (hhmm, day = DAY) => new Date(`${day}T${hhmm}:00+01:00`);
+mkdirSync(OUT, { recursive: true });
+
+function content() {
+  if (!INHALTE) return {};
+  const out = {};
+  for (const n of CONTENT_NAMES) {
+    const f = join(INHALTE, `${n}.json`);
+    if (existsSync(f)) out[`cfg_${n}`] = JSON.parse(readFileSync(f, 'utf8'));
+  }
+  return out;
+}
+const iso = hhmm => at(hhmm).toISOString();
+const log = (...ids) => ({ _rev: 1, items: Object.fromEntries(ids.map(([id, t]) => [id, { done: true, t: iso(t) }])) });
+const MORGEN_FERTIG = [['aufstehen', '06:02'], ['wasser_salz', '06:05'], ['licht', '06:20'], ['stretching', '06:30'], ['meditation', '06:45']];
+
+const SZENEN = [
+  { name: '01-start-morgen', time: '06:10', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02']) } },
+  { name: '02-heute-morgen', time: '06:40', hash: 'heute', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02'], ['wasser_salz', '06:05']) } },
+  { name: '03-heute-nach-haken', time: '06:40', hash: 'heute', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02'], ['wasser_salz', '06:05']) },
+    act: async p => { await p.locator('#ln-heute .is-active .knot').click(); await p.waitForTimeout(500); } },
+  { name: '04-heute-einnahme-teilweise', time: '06:40', hash: 'heute', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02'], ['wasser_salz', '06:05']) },
+    act: async p => { await p.locator('#ln-heute .nd[data-id="einnahme_morgen"] .sub-nd').first().click(); await p.waitForTimeout(300); } },
+  { name: '05-heute-als-naechstes', time: '07:10', hash: 'heute', rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07'), dosen: {} } } } } },
+  { name: '06-heute-abend', time: '21:15', hash: 'heute', scroll: true, rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07') }, med_mittag: { done: true, t: iso('12:30') } } } } },
+  { name: '07-heute-knie-offen', time: '21:40', hash: 'heute', scroll: true, rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), mood: { stimmung: 7, energie: 5, t: iso('21:20') }, items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07') }, med_mittag: { done: true, t: iso('12:30') } } } } },
+  { name: '08-todos', time: '10:00', hash: 'heute', act: async p => { await p.locator('[data-act="to-todos"]').click(); await p.waitForTimeout(700); } },
+  { name: '09-start-schlechter-tag', time: '10:00', rows: { [`log_${DAY}`]: { _rev: 1, items: {}, schlechterTag: true } } },
+  { name: '10-einstellungen', time: '10:00', hash: 'settings' },
+  { name: '11-start-alles-durch', time: '22:30', rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), mood: { stimmung: 7, energie: 6, t: iso('21:20') }, journal: 'Guter Tag.', items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07') }, med_mittag: { done: true, t: iso('12:30') } } }, [`reha_${DAY}`]: { logged: true, log: {}, items: {} }, [`top3_2026-12-11`]: [{ t: 'Video schneiden', done: false }], [`wkt_${DAY}`]: { _rev: 1, workout: 'x', fertig: true } } },
+  { name: '12-workout', time: '10:00', hash: 'workout' },
+  { name: '13-koerper', time: '10:00', hash: 'koerper' },
+];
+
+const server = spawn(process.execPath, ['tests/serve.mjs', String(PORT)], { stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 600));
+const browser = await chromium.launch({ channel: 'msedge' });
+const fehler = [];
+try {
+  const extra = content();
+  for (const s of SZENEN) {
+    if (NUR.length && !NUR.some(n => s.name.includes(n))) continue;
+    for (const gray of [false, true]) {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: 'block' });
+      const page = await ctx.newPage();
+      page.on('pageerror', e => fehler.push(`${s.name}: ${e.message}`));
+      page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fehler.push(`${s.name}: ${m.text()}`); });
+      // Schrift echt laden (Space Grotesk von Google Fonts), damit Umbrüche wie am Handy sind
+      const rows = { ...extra, ...(s.rows || {}) };
+      if (s.name.includes('workout') && !s.rows) { /* Workout des Tages: Standard */ }
+      const fake = new FakeSupabase({ rows: baseRows(rows) });
+      await installFakeSupabase(page, fake);
+      await page.clock.install({ time: at(s.time) });
+      await page.goto(`${BASE}?sa=59,34${gray ? '&gray=1' : ''}${s.hash ? `#${s.hash}` : ''}`);
+      await page.waitForFunction(() => window.__app && window.__app.ready, null, { timeout: 15000 });
+      await page.waitForTimeout(900);
+      if (s.act) await s.act(page);
+      if (s.scroll) { await page.evaluate(() => { const a = document.querySelector('#ln-heute .is-active'); if (a) a.scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(300); }
+      await page.screenshot({ path: join(OUT, `${s.name}${gray ? '-grau' : ''}.png`) });
+      await ctx.close();
+    }
+  }
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(`Screenshots in ${OUT}`);
+if (fehler.length) { console.log('FEHLER:'); fehler.forEach(f => console.log('  ' + f)); process.exitCode = 1; }

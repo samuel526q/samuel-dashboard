@@ -23,6 +23,7 @@ export default defineConfig({
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
     serviceWorkers: 'block',
+    reducedMotion: 'reduce', // Übergänge aus: Tests prüfen Verhalten, nicht Bewegung (die prüft das Visual Review)
     trace: 'retain-on-failure',
   },
   webServer: {

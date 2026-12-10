@@ -1,6 +1,6 @@
 // App-Inhalte (cfg_*) laden, prüfen und offline vorhalten. Die App schreibt cfg_* nie (Besitzer: Sync-Dienst).
 // Regel (Leitplanke 5): ungültig oder fehlend → letzter gültiger Stand aus dem Cache + sichtbarer Hinweis, nie Code-Defaults.
-import { NAMES, LABELS, cfgKey, validate, describe } from './validate.js';
+import { NAMES, LABELS, cfgKey, validate, describe, istNeueresSchema } from './validate.js';
 
 export { NAMES, LABELS, describe };
 export const CACHE_PREFIX = 'cfg_cache_';
@@ -43,7 +43,7 @@ export function resolveContent(rows, { storage = localStorage, loadError = null 
     if (remote !== undefined) {
       fehler = validate(n, remote, content);
       if (!fehler.length) { used = remote; quelle = 'server'; storage.setItem(CACHE_PREFIX + n, JSON.stringify(remote)); }
-      else grund = 'ungueltig';
+      else grund = istNeueresSchema(fehler) ? 'update' : 'ungueltig'; // neueres Schema → App ist zu alt
     } else grund = rows ? 'fehlt' : 'offline';
     if (!used && cached !== undefined && !validate(n, cached, content).length) { used = cached; quelle = 'cache'; }
     content[n] = used;
@@ -71,7 +71,8 @@ export function problems(res) {
     const s = res.status[n];
     if (s.quelle === 'server') continue;
     if (s.grund === 'offline') { if (s.quelle === 'fehlt') out.push(`${LABELS[n]}: nicht geladen (${res.loadError || 'offline'}), kein gespeicherter Stand`); continue; }
-    if (s.grund === 'ungueltig') out.push(`${LABELS[n]}: ungültig in Supabase – ${s.quelle === 'cache' ? 'letzter gültiger Stand aktiv' : 'kein gültiger Stand vorhanden'}`);
+    if (s.grund === 'update') out.push(`${LABELS[n]}: neuere Version vom Laptop – App-Update nötig (Einstellungen → neu laden)${s.quelle === 'cache' ? ', bis dahin letzter Stand' : ''}`);
+    else if (s.grund === 'ungueltig') out.push(`${LABELS[n]}: ungültig in Supabase – ${s.quelle === 'cache' ? 'letzter gültiger Stand aktiv' : 'kein gültiger Stand vorhanden'}`);
     else if (s.grund === 'fehlt') out.push(`${LABELS[n]}: fehlt in Supabase${s.quelle === 'cache' ? ' – letzter gespeicherter Stand aktiv' : ''}`);
   }
   for (const e of (res.notice && res.notice.eintraege) || []) out.push(`Laptop: ${LABELS[e.name] || e.name || 'Inhalt'} – ${e.text || e.art}`);

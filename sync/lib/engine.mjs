@@ -10,6 +10,8 @@ import { Status } from './status.mjs';
 import { acquireLock, probeBanner } from './lock.mjs';
 import { loadSecrets, assertWorkspace, DIENST } from './config.mjs';
 import { createContentRunner } from './content.mjs';
+import { todoLauf, HAKEN_KEY } from './todos.mjs';
+import { logicalDay } from './day.mjs';
 
 export const OWN_KEYS = new Set(['sync_heartbeat', 'sync_notice']); // schreibt der Dienst selbst → kein Grund zum Nachladen
 const istCfg = k => typeof k === 'string' && k.startsWith('cfg_');
@@ -225,6 +227,19 @@ export async function startWatch(cfg, { now = () => new Date(), onTick = null } 
     } catch (e) {
       if (ac.signal.aborted) return;
       status.error('abgleich', e.message, t);
+    }
+    // v4.1 To-Dos: Haken der App in die Liste übertragen, todos.json aus der Liste erzeugen (Push macht der Inhalts-Abgleich)
+    if (abgleichOk && cfg.todos !== false) {
+      try {
+        const r = await todoLauf(cfg, engine.data[HAKEN_KEY], { tag: logicalDay(t) });
+        if (r.fehler) status.error('todos', r.fehler, t);
+        else if (r.keineListe) { /* Workspace ohne To-Do-Liste: nichts zu tun */ }
+        else {
+          status.ok('todos', t);
+          if (r.uebertragen.length) status.log(`To-Dos: ${r.uebertragen.length} Haken aus der App in die Liste übertragen`, t);
+          if (r.inhaltGeaendert) { status.log(`To-Dos: todos.json neu (${r.offen} offen)`, t); cfgGeaendert = true; }
+        }
+      } catch (e) { status.error('todos', `To-Do-Abgleich: ${e.message}`, t); }
     }
     // Inhalte nur nach plausiblem Abgleich (B1: leere Antwort ≠ „alles gelöscht“). lauf() wirft nie.
     if (abgleichOk && (cfgGeaendert || inhalt.offen)) await inhalt.lauf(cfgGeaendert ? 'Supabase' : 'Wiederholung');
