@@ -207,3 +207,20 @@ test('Review I3: aktiver Knoten sagt, was zu tun ist; Workout ist nur dann „Al
   await expect(nd(page, 'training')).not.toHaveClass(/\bnx\b/);
   await expect(nd(page, 'training').locator('.nd-s').first()).not.toContainText('Als Nächstes');
 });
+
+test('B19: zweiter Knie-Check-Tipp lädt die Vortage nicht noch einmal', async ({ page }) => {
+  const app = await openApp(page, { time: '21:30', rows: { [LOG]: { _rev: 1, items: {}, mood: { stimmung: 6 } } } });
+  await app.go('heute');
+  const k = nd(page, 'knie');
+  await expect(k).toHaveClass(/is-active/);
+  await k.locator('[data-act="knie-save"]').click();
+  await app.settle();
+  const vorher = app.gets(/reha_/).length;
+  await expect(k).toHaveClass(/is-done/);
+  if (!/\bopen\b/.test(await k.getAttribute('class'))) await k.locator('.nd-t').click();
+  await k.locator('[data-act="knie"][data-f="quad_pop"][data-v="ja"]').click();
+  await k.locator('[data-act="knie-save"]').click();
+  await app.settle();
+  expect(app.gets(/reha_/).length).toBe(vorher);
+  expect(app.errors).toEqual([]);
+});

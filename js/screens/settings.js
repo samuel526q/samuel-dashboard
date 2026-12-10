@@ -48,9 +48,6 @@ export function render(A) {
       <div class="acts"><button class="act" data-act="set-sync"><u>jetzt syncen</u></button><button class="act" data-act="set-reload"><u>neu laden</u></button></div>
     </div>
     ${rehaHtml(A)}
-    <div class="mark lit">Übergang</div>
-    <div class="para on-line">Die bisherige App gibt es zur Sicherheit noch bis zum Aufräumen:
-      <div class="acts"><a class="act q" href="alt.html"><u>bisherige Ansicht öffnen</u></a></div></div>
     <div class="tail"></div>`;
 }
 

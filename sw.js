@@ -1,6 +1,6 @@
-const CACHE = 'samuel-v9';
+const CACHE = 'samuel-v10';
 const P = '/samuel-dashboard/';
-const ASSETS = ['', 'index.html', 'alt.html', 'manifest.json', 'sw.js', 'icon.svg', 'css/app.css', 'js/app.js',
+const ASSETS = ['', 'index.html', 'manifest.json', 'sw.js', 'icon.svg', 'css/app.css', 'js/app.js',
   'js/core/content.js', 'js/core/validate.js', 'js/core/day.js', 'js/core/merge.js', 'js/core/store.js',
   'js/features/routine.js', 'js/features/reha.js', 'js/features/workout.js', 'js/ui/dom.js',
   'js/screens/start.js', 'js/screens/heute.js', 'js/screens/workout.js', 'js/screens/koerper.js', 'js/screens/settings.js'].map(a => P + a);

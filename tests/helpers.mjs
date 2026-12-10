@@ -6,7 +6,7 @@
 //   (Debounce 600 ms, finishWorkout 1,6 s, Halten 320 ms …) laufen nur über page.clock.runFor/fastForward/pauseAt.
 // - CDN (Chart.js, Google Fonts) wird lokal gestubbt → kein Internet nötig, deterministisch.
 // - „Fertig geladen“ = Heute-Panel offen (letzter Schritt von init) + Netz ruhig (keine offenen Requests an die Fake-Supabase).
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { FakeSupabase, installFakeSupabase, playwrightHandler, FAKE_URL } from './fake-supabase.mjs';
 
@@ -40,15 +40,6 @@ export function rehaTracks({ level = 1, since = '2026-11-01', sessions = 0, gate
 export function rehaDay({ log = {}, items = {}, counters = {}, difficulty = {}, logged = true, flags = {} } = {}) {
   return { items, counters, difficulty, ext_rounds: 0, log, flags, logged, ts: logged ? FIXED_TS : null };
 }
-/** Workout-Session wie initWorkoutSession sie anlegt; sets = { <Übungsindex>: [Satz, …] }. */
-export function woSession(split = 'Lower', sets = {}, extra = {}) {
-  return {
-    split,
-    exercises: WO_PLAN[split].map((ex, i) => ({ planId: ex.id, name: ex.name, targetKg: ex.kg, targetSets: ex.sets, targetReps: ex.reps, bw: !!ex.bw, setCount: ex.sets, sets: sets[i] || [], note: '', sessionMod: null })),
-    sessionNote: '',
-    ...extra,
-  };
-}
 export const SPRINT = { title: 'Test-Sprint', ms: [
   { id: 'm1', d: '2026-12-06', t: 'Meilenstein A' },
   { id: 'm2', d: '2026-12-20', t: 'Meilenstein B' },
@@ -70,17 +61,6 @@ export function baseRows(extra = {}) {
 }
 export function makeFake({ rows, tables } = {}) {
   return new FakeSupabase({ rows: baseRows(rows || {}), tables });
-}
-
-// ── Belegtests ───────────────────────────────────────────────────────────────────────
-/**
- * Markiert ab dieser Stelle: Bug offen → der Test MUSS scheitern (test.fail). Vorher geprüfte Voraussetzungen
- * scheitern dagegen normal (rot). Nach dem Fix meldet Playwright „expected to fail, but passed“ → Aufruf löschen.
- * Diagnose: BUGS_SHOW=1 npx playwright test bugs → test.fail wird ausgelassen, man sieht, WORAN jeder Belegtest scheitert.
- */
-export function bugOpen(id) {
-  if (process.env.BUGS_SHOW) return;
-  test.fail(true, `${id} offen – siehe tests/REGRESSIONS.md. Nach dem Fix diesen bugOpen-Aufruf löschen.`);
 }
 
 // ── Netz + Fehler beobachten ─────────────────────────────────────────────────────────
@@ -245,4 +225,3 @@ export class App {
 export const nd = (page, id) => page.locator(`#ln-heute .nd[data-id="${id}"]`);
 export const todo = (page, id) => page.locator(`#ln-todos .nd[data-id="${id}"]`);
 
-export const countSets = session => (session?.exercises || []).reduce((n, e) => n + (e.sets || []).filter(s => s != null).length, 0);

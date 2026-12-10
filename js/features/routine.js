@@ -3,8 +3,6 @@
 // offene Pflicht-Knoten, dessen Abschnitt schon dran ist. Der Ring am Orb = erledigte / alle Pflicht-Knoten des Tages.
 import { phaseIdx, addMin, hhmm, shift, mondayOf, range } from '../core/day.js';
 
-export const LOG_KEY = tag => `log_${tag}`;
-export const emptyLog = () => ({ items: {} });
 export function normLog(v) {
   const l = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   return { ...l, items: l.items && typeof l.items === 'object' && !Array.isArray(l.items) ? l.items : {} };
