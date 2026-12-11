@@ -3,6 +3,7 @@
 // Langes Drücken → Schlechter-Tag-Modus (nur 1 Mini-Aufgabe + 1 Körper-Ding).
 import { kurz, PHASE_LABEL, WT } from '../core/day.js';
 import { esc, haptic, ringSvg, animate, $ } from '../ui/dom.js';
+import { sunSvg } from '../ui/sigil.js';
 
 const KRISE = 'tel:08006553000';
 
@@ -23,7 +24,7 @@ export function render(A) {
     <div class="st-date">${kurz(A.tag)}${ph ? ` · ${ph}` : ''}</div>
     <div class="st-mid">
       <button class="orb-btn" id="orb" data-act="orb" aria-label="${bad ? 'Schlechter Tag aktiv. Lang drücken beendet ihn' : 'Tag öffnen. Lang drücken: schlechter Tag'}">
-        ${ringSvg('orb-ring', ring)}<span class="orb"></span>
+        ${ringSvg('orb-ring', ring)}<span class="orb sun-orb">${sunSvg()}</span>
       </button>
       <div class="st-satz" id="st-satz">${esc(satz)}</div>
       <div class="st-sub">${esc(sub)}</div>
@@ -95,7 +96,7 @@ export async function leave(A, to, anim) {
   if (!orb) return;
   const r = orb.getBoundingClientRect();
   const fly = document.createElement('div');
-  fly.className = 'fly-orb';
+  fly.className = 'fly-orb sun-orb'; fly.innerHTML = sunSvg();
   Object.assign(fly.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
   document.body.appendChild(fly);
   A.ui.fly = fly;

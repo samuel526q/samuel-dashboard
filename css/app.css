@@ -619,3 +619,12 @@ textarea.field.small { font-size: 20px; }
   .hb-now, .hb-svg .breathe, .hb-svg .flow { animation: none; }
   .hb-svg .flow { display: none; }
 }
+
+/* ── Sonne überall (11.12.2026): Start-Orb und Köpfe aller Tabs, Echo wie auf Heute ── */
+.orb.sun-orb, .fly-orb.sun-orb { background: none; box-shadow: none; border-radius: 0; }
+.sun-orb svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.head-orb.sun-head { width: 56px; height: 56px; margin-top: -28px; left: calc(var(--rail) - 28px); background: none; box-shadow: none; border-radius: 0; }
+.head-orb.sun-head svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.head.small::after { top: calc(50% + 23px); }
+.head .e1 { display: block; margin: 2px 0 0 4px; font: 18px/1 var(--hand); letter-spacing: 3px; color: #e6e6e6; opacity: .42; }
+.head .e2 { display: block; margin: 2px 0 0 9px; font: 12px/1 var(--hand); letter-spacing: 7px; color: #e6e6e6; opacity: .2; }

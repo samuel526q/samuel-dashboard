@@ -3,6 +3,7 @@ import { NAMES, LABELS, problems, heartbeatInfo, ago } from '../core/content.js'
 import { kurz, shift } from '../core/day.js';
 import * as Reha from '../features/reha.js';
 import { esc, $ } from '../ui/dom.js';
+import { sunSvg, echo } from '../ui/sigil.js';
 
 function skeleton() {
   const el = $('#s-settings');
@@ -24,7 +25,7 @@ export function render(A) {
   }).join('');
   const pend = A.store ? A.store.pending() : 0;
   $('#ln-settings').innerHTML = `
-    <div class="head small"><span class="head-orb knot-head"></span><div><h1>Einstellungen</h1><div class="h-sub">App ${esc(A.version)} · ${esc(kurz(A.tag))}</div></div></div>
+    <div class="head small"><span class="head-orb sun-head">${sunSvg()}</span><div><h1>Einstellungen</h1>${echo('Einstellungen')}<div class="h-sub">App ${esc(A.version)} · ${esc(kurz(A.tag))}</div></div></div>
     <div class="mark lit">Verbindung</div>
     <div class="para on-line">
       ${verbunden ? `Verbunden mit Supabase${A.loadError ? ` · <b>offline</b> (${esc(A.loadError)}), letzter Stand aktiv` : ''}.` : 'Noch nicht verbunden. URL und Key aus deinem Supabase-Projekt eintragen.'}

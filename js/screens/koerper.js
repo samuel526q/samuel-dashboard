@@ -4,6 +4,7 @@
 import * as Reha from '../features/reha.js';
 import { esc, nb, $, haptic, ringSvg, reducedMotion } from '../ui/dom.js';
 import { kurz, shift, ymd, hhmm } from '../core/day.js';
+import { sunSvg, echo } from '../ui/sigil.js';
 
 const TREND_TAGE = 14;
 
@@ -249,8 +250,8 @@ const stand = date => (date === ymd(new Date()) ? 'Stand heute' : `Stand ${kurz(
 export function render(A) {
   skeleton();
   const wk = Reha.weeksPostOp(A.tag) + 1;
-  $('#ln-koerper').innerHTML = `<div class="head small"><span class="head-orb knot-head"></span>
-      <div><h1>Körper</h1><div class="h-sub">Gesundheit · Reha · Woche ${wk}</div></div></div>
+  $('#ln-koerper').innerHTML = `<div class="head small"><span class="head-orb sun-head">${sunSvg()}</span>
+      <div><h1>Körper</h1>${echo('Körper')}<div class="h-sub">Gesundheit · Reha · Woche ${wk}</div></div></div>
     ${healthHtml(A)}${rehaHtml(A)}${suppHtml(A)}${warmupsHtml(A)}<div class="tail"></div>`;
 }
 

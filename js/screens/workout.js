@@ -4,6 +4,7 @@
 import * as W from '../features/workout.js';
 import { esc, haptic, pulse, $, reducedMotion } from '../ui/dom.js';
 import { hhmm } from '../core/day.js';
+import { sunSvg, echo } from '../ui/sigil.js';
 
 function skeleton() {
   const el = $('#s-workout');
@@ -53,7 +54,7 @@ export function render(A) {
 }
 
 function headHtml(h1, sub, side = '', unter = '') {
-  return `<div class="head small wo-head"><span class="head-orb knot-head"></span><div><h1>${h1}</h1><div class="h-sub">${sub}</div>${unter ? `<div class="h-ort">${unter}</div>` : ''}</div>${side ? `<div class="h-side">${side}</div>` : ''}</div>`;
+  return `<div class="head small wo-head"><span class="head-orb sun-head">${sunSvg()}</span><div><h1>${h1}</h1>${echo(h1)}<div class="h-sub">${sub}</div>${unter ? `<div class="h-ort">${unter}</div>` : ''}</div>${side ? `<div class="h-side">${side}</div>` : ''}</div>`;
 }
 function ortHtml(wkt, saved) {
   if (saved && W.satzSumme(wkt) > 0) return '';

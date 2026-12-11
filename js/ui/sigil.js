@@ -253,3 +253,16 @@ export function edgeVine(W, y0, y1, xMin, R) {
   s += 'M' + P2(e.x - 0.9, e.y) + ' L' + P2(e.x, e.y + 24) + ' L' + P2(e.x + 0.9, e.y) + ' ';
   return { d: s, y0: y0 - 38, y1: e.y + 24 };
 }
+
+/** Die Heute-Sonne als eigenes SVG (Start-Orb, Köpfe aller Tabs) – gleiche Zeichnung wie auf Heute. */
+export function sunSvg(cls = '', style = 'dornen') {
+  const s = sun(50, 50, style);
+  return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">` +
+    `<path d="${s.dots}" stroke="#6a6a6a" stroke-width="0.7" stroke-dasharray="1 5"/><path d="${s.d}" stroke="#e6e6e6" stroke-width="0.8"/>` +
+    `<path d="${s.red}" style="stroke:var(--acc)" stroke-width="0.8"/></g></svg>`;
+}
+/** Echo unter einer Überschrift wie auf Heute: erstes Wort klein, dann gesperrt zerfallend (rein dekorativ). */
+export function echo(t) {
+  const w = String(t).replace(/<[^>]*>/g, '').trim().split(/\s+/)[0].toLowerCase();
+  return `<span class="e1" aria-hidden="true">${w}</span><span class="e2" aria-hidden="true">${[...w].slice(0, 4).join(' ')}</span>`;
+}

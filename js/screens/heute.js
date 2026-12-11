@@ -5,7 +5,7 @@ import { shift, hhmm, minOf, minutesUntil, dauerText } from '../core/day.js';
 import * as R from '../features/routine.js';
 import * as Reha from '../features/reha.js';
 import { esc, haptic, animate, ringSvg, $, $$, reducedMotion } from '../ui/dom.js';
-import { rng, hash, scrib, lineSig, sun, wav, ring, ticks, edgeVine } from '../ui/sigil.js';
+import { rng, hash, scrib, lineSig, sun, wav, ring, ticks, edgeVine, sunSvg, echo } from '../ui/sigil.js';
 import { ACC } from '../ui/rahmen.js';
 
 const PANEL_TYPES = new Set(['doses', 'timer', 'mood', 'knie', 'journal', 'top3_morgen']);
@@ -331,8 +331,8 @@ function todosHtml(A) {
   const items = (td && td.items) || [];
   const isDone = id => !!(haken[id] && !haken[id].rueckgaengig);
   const offen = items.filter(x => !isDone(x.id)).length;
-  let html = `<div class="head small"><span class="head-orb knot-head"></span>
-    <div><h1>To-Dos</h1><div class="h-sub">${td ? `${offen} offen · aus deiner Liste` : 'noch nicht geladen'}</div></div>
+  let html = `<div class="head small"><span class="head-orb sun-head">${sunSvg()}</span>
+    <div><h1>To-Dos</h1>${echo('To-Dos')}<div class="h-sub">${td ? `${offen} offen · aus deiner Liste` : 'noch nicht geladen'}</div></div>
     <div class="h-side"><button class="h-tab" data-act="to-heute">← Heute</button></div></div>`;
   if (!td) return html + `<p class="empty">Die Liste kommt vom Laptop. Sobald der Sync-Dienst läuft oder eine Claude-Session startet, stehen hier deine To-Dos.</p>`;
   const groups = [];
