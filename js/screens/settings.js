@@ -115,7 +115,19 @@ export function init(A) {
   };
   A.actions['set-sync'] = async () => { await A.store.flush(); await A.refresh(); };
   A.actions['set-reload'] = async () => {
-    try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch { /* egal */ }
+    // Neue Version komplett laden lassen, dann gezielt aktivieren (der SW wartet sonst bis zum nächsten Start)
+    try {
+      const r = await navigator.serviceWorker?.getRegistration();
+      if (r) {
+        await r.update();
+        const w = r.installing;
+        if (w) await new Promise(ok => { w.addEventListener('statechange', () => { if (w.state !== 'installing') ok(); }); setTimeout(ok, 15_000); });
+        if (r.waiting) {
+          const da = new Promise(ok => { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 5_000); });
+          r.waiting.postMessage('aktivieren'); await da;
+        }
+      }
+    } catch { /* egal */ }
     location.reload();
   };
 }

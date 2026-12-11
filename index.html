@@ -14,7 +14,9 @@
 <title>Samuel · Heute</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&family=Reenie+Beanie&display=swap" rel="stylesheet">
+<!-- Schriften blockieren das erste Bild nicht (B31): laden nebenher, display=swap tauscht sie ein, sobald sie da sind -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&family=Reenie+Beanie&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&family=Reenie+Beanie&display=swap"></noscript>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>

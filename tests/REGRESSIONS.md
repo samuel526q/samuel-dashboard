@@ -1,4 +1,4 @@
-# Regressionen: Bugs B1–B30 und ihre Tests
+# Regressionen: Bugs B1–B31 und ihre Tests
 
 Quelle: `02 Projects/Samuel Dashboard Upgrade/v4/[C] v4 Audit — Features.md` (Abschnitt 2). Stand 10.12.2026 (v4.1).
 
@@ -46,6 +46,7 @@ Dateien v4.1: `tests/app/*.spec.js` (Oberfläche), `tests/app/sw.spec.js` (mit e
 | B28 | `upsert` ohne Verbindung legt nichts in die Warteschlange → vor dem Verbinden Geschriebenes erreicht Supabase nie | `daten.spec.js` › S1/B28 | behoben 10.12.2026 (I3) |
 | B29 | `abendMood` setzt `energy = mood` (überflüssiges Feld) | kein Test (v4.1 speichert `log_<tag>.mood = { stimmung, energie }` getrennt) | behoben 10.12.2026 (I3) |
 | B30 | Inhalte widersprechen sich (Wasser 2 L ↔ 4 L, 75 Hard „kein Unterkörper“, feste Lagerhinweise) | kein Test (Inhalt; Wasser und 75 Hard sind in v4.1 raus, Routinen kommen aus `cfg_routines`) | entfällt (v4.1) |
+| B31 | Start wartet auf Netz: boot() lud Warteschlange, Inhalte und Tagesdaten nacheinander (je 10 s Timeout), SW war network-first, Schrift blockierte → bei schwachem Netz ~40 s weißer Screen | `start.spec.js` › B31 (×3) · `sw.spec.js` › B31 · `npm run gate` prüft CACHE-Bump | behoben 11.12.2026 |
 
 ## Kandidaten (beim Testen aufgefallen, noch ohne Bug-Nummer im Audit)
 

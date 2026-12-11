@@ -1,7 +1,7 @@
 // Samuel · App v4.1 „Orb und Tageslinie“ – Einstieg.
 // Ein Kontext-Objekt A hält Tag, Inhalte (cfg_*), Speicher (store) und den aktuellen Screen.
 // Screens rendern HTML-Strings und reagieren über data-act (ein Klick-Handler für alles).
-import { loadContent, problems } from './core/content.js';
+import { loadContent, resolveContent, problems, CACHE_PREFIX } from './core/content.js';
 import { createStore } from './core/store.js';
 import { logicalDay, phaseOf, shift, lastDays, mondayOf, range } from './core/day.js';
 import * as R from './features/routine.js';
@@ -98,6 +98,7 @@ function renderNotes() {
   if (!A.store.connected()) out.push({ warn: true, text: 'Nicht verbunden' });
   else if (A.store.error) out.push({ warn: true, text: A.store.pending() ? `${A.store.pending()} nicht gesynct` : 'Sync-Fehler' });
   else if (A.store.pending()) out.push({ warn: false, text: `${A.store.pending()} wird gesynct` });
+  else if (A.syncing) out.push({ warn: false, text: 'Sync läuft' });
   if (A.loadError && A.store.connected()) out.push({ warn: true, text: /HTTP 40[13]/.test(A.loadError) ? 'Zugang prüfen (Key)' : 'Offline · letzter Stand' });
   const pr = A.res ? problems(A.res) : [];
   if (pr.some(p => /App-Update/.test(p))) out.push({ warn: true, text: 'App-Update nötig' });
@@ -169,7 +170,7 @@ A.actions.nav = el => {
 // ── Start ───────────────────────────────────────────────────────────────────────────
 async function refresh() {
   if (logicalDay() !== A.tag) { location.reload(); return; }
-  if (!A.store.connected()) return;
+  if (!A.store.connected() || A.syncing) return;
   await A.store.flush();
   try { await A.store.load([...A.keys]); A.loadError = null; } catch (e) { A.loadError = e.message; }
   A.res = await loadContent(getCfg()); A.content = A.res.content;
@@ -177,23 +178,48 @@ async function refresh() {
 }
 A.refresh = refresh;
 
+/** Gibt es einen lokalen Stand (Tagesdaten-Cache + gespeicherte Inhalte)? Dann startet die App sofort damit (B31). */
+function hasLocal() {
+  try {
+    const c = JSON.parse(localStorage.getItem('v4_cache') || 'null');
+    if (!c || !Object.keys(c).length) return false;
+    for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(CACHE_PREFIX)) return true;
+  } catch { /* kaputt → wie erster Start */ }
+  return false;
+}
+/** Sync in fester Reihenfolge. S1: Was noch wartet, geht zuerst raus – danach Inhalte + Tagesdaten parallel laden. */
+async function sync(keys) {
+  try { await A.store.flushLegacy(); } catch { /* bleibt liegen */ }
+  await A.store.flush();
+  const [res, err] = await Promise.all([
+    loadContent(getCfg()),
+    A.store.load(keys).then(() => null, e => { A.store.fromCache(keys); return e.message; }),
+  ]);
+  A.res = res; A.content = res.content; A.loadError = err;
+}
+
 async function boot() {
   A.store = createStore({ getCfg, onChange: () => A.renderSoon(), onStatus: () => renderNotes() });
-  // S1: Was noch wartet, geht zuerst raus – danach erst laden (sonst überschreibt der alte Server-Stand die Anzeige)
-  if (A.store.connected()) { try { await A.store.flushLegacy(); } catch { /* bleibt liegen */ } await A.store.flush(); }
-  A.res = await loadContent(getCfg());
-  A.content = A.res.content;
   const keys = dayKeys(A.tag);
-  if (A.store.connected()) {
-    try { await A.store.load(keys); A.loadError = null; } catch (e) { A.store.fromCache(keys); A.loadError = e.message; }
-  } else A.store.fromCache(keys);
+  // B31: Mit lokalem Stand sofort rendern, Sync danach im Hintergrund. Erster Start wartet auf die Daten (B7).
+  const lokal = A.store.connected() && hasLocal();
+  if (lokal) {
+    A.res = resolveContent(null, { loadError: null }); A.content = A.res.content;
+    A.store.fromCache(keys);
+    A.syncing = true;
+  } else if (A.store.connected()) await sync(keys);
+  else { A.res = await loadContent(getCfg()); A.content = A.res.content; A.store.fromCache(keys); }
   keys.forEach(k => A.keys.add(k));
-  A.store.pruneCache(keys);
+  if (!lokal) A.store.pruneCache(keys);
   for (const s of Object.values(SCREENS)) if (s.init) s.init(A);
   const start = (location.hash || '').slice(1);
   A.ready = true;
   await A.go(SCREENS[start] ? start : 'start');
   window.__app.ready = true;
+  if (lokal) {
+    sync(keys).catch(e => { A.loadError = e.message; })
+      .finally(() => { A.syncing = false; A.store.pruneCache(keys); A.render(); });
+  }
 
   addEventListener('online', () => A.store.flush());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); else A.store.flush(); });
@@ -205,7 +231,19 @@ async function boot() {
   }, 60_000);
 }
 
-if ('serviceWorker' in navigator && !q.has('nosw')) navigator.serviceWorker.register('sw.js').catch(() => {});
+// App-Update (B31): Der neue Service Worker lädt seine Version komplett im Hintergrund. Aktiv wird sie erst,
+// wenn die App im Hintergrund ist – dann lädt die Seite neu, und beim nächsten Öffnen läuft alles aus der neuen Version.
+if ('serviceWorker' in navigator && !q.has('nosw')) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const hidden = () => document.visibilityState === 'hidden';
+    const swap = () => { if (hidden() && reg.waiting && navigator.serviceWorker.controller) reg.waiting.postMessage('aktivieren'); };
+    document.addEventListener('visibilitychange', swap);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const neu = () => { if (hidden()) location.reload(); };
+      if (hidden()) neu(); else document.addEventListener('visibilitychange', neu);
+    });
+  }).catch(() => {});
+}
 boot().catch(e => {
   console.error(e);
   document.body.insertAdjacentHTML('beforeend', `<p class="empty" style="position:fixed;top:80px">Start fehlgeschlagen: ${String(e.message).replace(/</g, '&lt;')}</p>`);

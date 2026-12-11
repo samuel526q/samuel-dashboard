@@ -28,6 +28,9 @@ export function createStore({ getCfg, storage = globalThis.localStorage, fetchIm
   let queue = readJSON(storage, QUEUE_KEY, {});   // key → { value, base }
   let cache = readJSON(storage, CACHE_KEY, {});
   let lastError = null, flushing = null, again = false, timer = null;
+  // B31: Zähler je Key, wann der Server-Stand zuletzt durch Schreiben bekannt wurde. Eine Lade-Antwort, die
+  // vorher losgeschickt wurde, ist dann veraltet und darf den neueren Stand nicht überschreiben.
+  let gen = 0; const fresh = new Map();
 
   const persist = () => {
     try { storage.setItem(QUEUE_KEY, JSON.stringify(queue)); } catch { /* voll → bleibt im Speicher */ }
@@ -63,7 +66,7 @@ export function createStore({ getCfg, storage = globalThis.localStorage, fetchIm
   /** Lädt Keys vom Server (ein Request je 40 Keys). Wirft bei Fehlern; dann gilt der Cache (fromCache). */
   async function load(keys) {
     keys = [...new Set(keys)];
-    const got = {};
+    const got = {}, seit = gen;
     for (let i = 0; i < keys.length; i += CHUNK) {
       const part = keys.slice(i, i + CHUNK);
       const rows = await req('GET', `?key=in.(${part.map(encodeURIComponent).join(',')})&select=key,value`);
@@ -71,6 +74,7 @@ export function createStore({ getCfg, storage = globalThis.localStorage, fetchIm
       for (const r of rows) if (r && typeof r.key === 'string') got[r.key] = r.value;
     }
     for (const k of keys) {
+      if ((fresh.get(k) || 0) > seit) continue; // inzwischen geschrieben → der Stand ist neuer als diese Antwort
       const exists = Object.prototype.hasOwnProperty.call(got, k);
       server.set(k, { exists, value: exists ? got[k] : null });
       const q = queue[k];
@@ -132,7 +136,7 @@ export function createStore({ getCfg, storage = globalThis.localStorage, fetchIm
         if (Array.isArray(rows) && rows.length) return done(k, q, rows[0].value ?? next);
         // Konflikt: jemand war schneller → zusammenführen, nichts geht verloren
         srv = await fetchOne(k);
-        server.set(k, srv);
+        server.set(k, srv); fresh.set(k, ++gen);
         value = merge3(base, value, srv.exists ? srv.value : null);
         base = srv.exists ? srv.value : null;
         if (queue[k] === q) { q = queue[k] = { value, base: clone(base) }; cur.set(k, value); cache[k] = value; persist(); onChange(k); }
@@ -147,7 +151,7 @@ export function createStore({ getCfg, storage = globalThis.localStorage, fetchIm
     throw new Error(`Konflikt bei ${k} nicht auflösbar`);
   }
   function done(k, q, v) {
-    server.set(k, { exists: true, value: v });
+    server.set(k, { exists: true, value: v }); fresh.set(k, ++gen);
     if (queue[k] === q) {
       delete queue[k];
       if (!sameValue(cur.get(k), v)) onChange(k);

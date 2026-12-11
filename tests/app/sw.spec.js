@@ -39,6 +39,18 @@ test('B2: offline mit aktivem Service Worker → Haken bleibt in der Warteschlan
   expect(app.val(LOG).items.wasser_salz).toBeUndefined();
 });
 
+test('B31: zweiter Start lädt die App-Dateien aus dem Cache, auch wenn das Netz hängt', async ({ page, context }) => {
+  const app = await openWithSW(page, context);
+  await stableCacheUrls(page);
+  // Ab jetzt hängt jeder Request an den App-Server (Supabase-Fake bleibt erreichbar)
+  await context.route(/127\.0\.0\.1:\d+\/samuel-dashboard\//, () => new Promise(() => {}));
+  const t0 = Date.now();
+  await page.reload({ timeout: 8_000 });
+  await app.ready();
+  expect(Date.now() - t0).toBeLessThan(5_000);
+  await expect(page.locator('#s-start')).toHaveClass(/on/);
+});
+
 test('B18: Service Worker cacht die App-Module, aber keine Supabase-Antworten', async ({ page, context }) => {
   const app = await openWithSW(page, context);
   await app.reload();

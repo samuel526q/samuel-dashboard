@@ -187,3 +187,19 @@ test('Review I4: nächster Satz-Punkt trägt ein; Übungszahl auf Heute und im W
   await expect(ex(page, 0).locator('.dot.on')).toHaveCount(1);
   expect(app.errors).toEqual([]);
 });
+
+test('Zeit-Übung: Timer zählt die Sekunden runter und trägt danach den Satz ein', async ({ page }) => {
+  const app = await openApp(page, { time: '10:00' });
+  await start(app, page);
+  await ex(page, 2).locator('.knot').click();
+  const t = ex(page, 2).locator('.big-t');
+  await expect(t).toHaveText('0:45');
+  await ex(page, 2).locator('[data-act="wo-timer"]').click();
+  await page.clock.runFor(20_000);
+  await expect(t).toHaveText('0:25');
+  await page.clock.runFor(26_000);
+  await app.settle();
+  expect(app.val(WKT).uebungen[2].saetze[0]).toMatchObject({ reps: 45 });
+  await expect(ex(page, 2).locator('.dot.on')).toHaveCount(1);
+  expect(app.errors).toEqual([]);
+});

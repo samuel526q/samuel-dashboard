@@ -113,6 +113,33 @@ function exHtml(A, wkt, u, i, active, prevDone) {
 const saetze = n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`;
 const fmtKg = kg => String(Math.round(kg * 100) / 100).replace('.', ',');
 
+// ── Timer für Zeit-Übungen (Sekunden): nach Wanduhr, damit er auch nach Sperrbildschirm stimmt.
+// Läuft er ab, wird der Satz mit dieser Dauer eingetragen.
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const restOf = t => Math.max(0, t.dauer - Math.floor((Date.now() - t.start) / 1000));
+let woTicker = null;
+function woTick(A) {
+  const t = A.ui.woTimer;
+  if (!t) { clearInterval(woTicker); woTicker = null; return; }
+  const rest = restOf(t);
+  if (rest <= 0) {
+    clearInterval(woTicker); woTicker = null; A.ui.woTimer = null;
+    haptic([60, 40, 60]);
+    A.actions['wo-log']({ dataset: { i: String(t.i) } }, { sek: t.dauer });
+    return;
+  }
+  const el = document.querySelector(`[data-wo-timer="${t.i}"]`);
+  if (el) el.textContent = mmss(rest);
+  if (!woTicker) woTicker = setInterval(() => woTick(A), 1000);
+}
+function timerHtml(A, u, i, v) {
+  if (!u.sek) return '';
+  const tm = A.ui.woTimer && A.ui.woTimer.i === i ? A.ui.woTimer : null;
+  return `<div class="big-t" data-wo-timer="${i}">${mmss(tm ? restOf(tm) : v.reps)}</div><div class="acts">${tm
+    ? `<button class="act" data-act="wo-timer-stop" data-i="${i}"><u>abbrechen</u></button>`
+    : `<button class="act" data-act="wo-timer" data-i="${i}"><u>Timer starten</u></button>`}</div>`;
+}
+
 function panelHtml(A, wkt, u, i) {
   if (A.ui.woSwap === i) return swapHtml(A, wkt, u, i);
   const v = A.ui.woVal && A.ui.woVal.i === i ? A.ui.woVal : W.vorschlag(u);
@@ -136,6 +163,7 @@ function panelHtml(A, wkt, u, i) {
     ${sets}${rir}
     <div class="stepper"><button data-act="wo-val" data-i="${i}" data-f="kg" data-d="-1" aria-label="Gewicht weniger">−</button><span><b>${fmtKg(v.kg)}</b> kg</span><button data-act="wo-val" data-i="${i}" data-f="kg" data-d="1" aria-label="Gewicht mehr">+</button></div>
     <div class="stepper"><button data-act="wo-val" data-i="${i}" data-f="reps" data-d="-1" aria-label="${einheit} weniger">−</button><span><b>${v.reps}</b> ${einheit}</span><button data-act="wo-val" data-i="${i}" data-f="reps" data-d="1" aria-label="${einheit} mehr">+</button></div>
+    ${timerHtml(A, u, i, v)}
     <button class="main-act" data-act="wo-log" data-i="${i}">Satz ${n + 1} eintragen</button>
     ${letztes}
     <button class="act q mehr" data-act="wo-mehr" data-i="${i}" aria-expanded="${mehr}">${mehr ? 'weniger' : 'ändern …'}</button>
@@ -218,9 +246,17 @@ export function init(A) {
     else v.reps = Math.max(1, v.reps + d * (u.sek ? 5 : 1));
     A.ui.woVal = { ...v, i }; haptic(4); A.render(true);
   };
-  A.actions['wo-log'] = el => {
+  A.actions['wo-timer'] = el => {
     const i = +el.dataset.i; const { wkt } = get(); const u = wkt.uebungen[i];
     const v = A.ui.woVal && A.ui.woVal.i === i ? A.ui.woVal : W.vorschlag(u);
+    A.ui.woTimer = { i, start: Date.now(), dauer: v.reps }; haptic(12); A.render(true); woTick(A);
+  };
+  A.actions['wo-timer-stop'] = () => { A.ui.woTimer = null; woTick(A); A.render(true); };
+  A.actions['wo-log'] = (el, ev) => {
+    const i = +el.dataset.i; const { wkt } = get(); const u = wkt.uebungen[i];
+    if (A.ui.woTimer && A.ui.woTimer.i === i) { A.ui.woTimer = null; woTick(A); }
+    let v = A.ui.woVal && A.ui.woVal.i === i ? A.ui.woVal : W.vorschlag(u);
+    if (ev && ev.sek) v = { ...v, reps: ev.sek };
     const w = W.logSet(wkt, i, v, A.store.get(W.STATE));
     save(A, w); A.ui.woVal = null; haptic(18);
     const fertig = W.logged(w.uebungen[i]) >= w.uebungen[i].zielSaetze;
