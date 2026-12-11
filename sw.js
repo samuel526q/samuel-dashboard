@@ -6,7 +6,7 @@
 // - CACHE hochzählen bei JEDER Änderung an js/, css/ oder index.html (npm run gate prüft das).
 // - Supabase und alle POST/PATCH gehen unverändert ans Netz (B2, B18): offline schlagen sie echt fehl
 //   und landen in der Warteschlange der App.
-const CACHE = 'samuel-v14';
+const CACHE = 'samuel-v15';
 const P = '/samuel-dashboard/';
 const ASSETS = ['', 'index.html', 'manifest.json', 'icon.svg', 'css/app.css', 'js/app.js',
   'js/core/content.js', 'js/core/validate.js', 'js/core/day.js', 'js/core/merge.js', 'js/core/store.js',
