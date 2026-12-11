@@ -5,7 +5,8 @@ import { loadContent, problems } from './core/content.js';
 import { createStore } from './core/store.js';
 import { logicalDay, phaseOf, shift, lastDays, mondayOf, range } from './core/day.js';
 import * as R from './features/routine.js';
-import { $, haptic, reducedMotion, faden, glowRun } from './ui/dom.js';
+import { $, haptic, reducedMotion, glowRun } from './ui/dom.js';
+import { rahmen, wechsel, navDivider, welle } from './ui/rahmen.js';
 import * as Start from './screens/start.js';
 import * as Heute from './screens/heute.js';
 import * as Workout from './screens/workout.js';
@@ -87,7 +88,9 @@ document.addEventListener('focusout', () => setTimeout(() => { if (A.dirty && !t
 
 function renderNav() {
   const cur = A.screen === 'start' ? 'heute' : A.screen;
-  $('#nav').innerHTML = NAV.map(([id, label]) => `<button data-act="nav" data-to="${id}" class="${id === cur ? 'on' : ''}"${id === cur ? ' aria-current="page"' : ''}>${label}</button>`).join('');
+  $('#nav').innerHTML = navDivider() + NAV.map(([id, label]) => id === cur
+    ? `<button data-act="nav" data-to="${id}" class="on" aria-current="page"><i class="glut" aria-hidden="true"></i>${label}${welle}</button>`
+    : `<button data-act="nav" data-to="${id}">${label}</button>`).join('');
 }
 function renderNotes() {
   if (!A.store) return;
@@ -109,13 +112,16 @@ A.go = async (name, { anim = null } = {}) => {
   const prev = A.screen;
   if (anim && SCREENS[prev] && SCREENS[prev].leave && !reducedMotion()) await SCREENS[prev].leave(A, name, anim);
   const tabWechsel = !anim && prev && prev !== name && prev !== 'start' && name !== 'start';
-  if (tabWechsel) { const o = NAV.map(([id]) => id); faden(o.indexOf(name) < o.indexOf(prev) ? -1 : 1); }
   for (const s of Object.keys(SCREENS)) $(`#s-${s}`).classList.toggle('on', s === name);
   A.screen = name;
   if (history.replaceState) history.replaceState(null, '', name === 'start' ? location.pathname + location.search : `#${name}`);
+  // Neuer Tab: Ecken breiten sich einmal aus (Motiv aus Datum + Tab), Screen bereitet sein Einzeichnen vor
+  if (prev !== name) { rahmen(A.tag, name); if (SCREENS[name].prepare) SCREENS[name].prepare(A, prev, anim); }
   A.render(true);
+  // Tab-Wechsel: eine Sigil-Ranke zieht quer über den Screen, hinter ihr wechselt der Tab
+  if (tabWechsel) { const o = NAV.map(([id]) => id); wechsel($(`#s-${prev}`), $(`#s-${name}`), o.indexOf(name) < o.indexOf(prev) ? -1 : 1); }
   if (SCREENS[name].enter) SCREENS[name].enter(A, prev, anim);
-  if (tabWechsel || anim === 'open') setTimeout(() => glowRun(document.querySelector(`#s-${name} .scroll`)), tabWechsel ? 640 : 700);
+  if (tabWechsel && name !== 'heute') setTimeout(() => glowRun(document.querySelector(`#s-${name} .scroll`)), 640);
 };
 
 // ── Wischen links/rechts zwischen den Tabs ────────────────────────────────────────────────

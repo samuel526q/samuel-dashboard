@@ -12,7 +12,7 @@ test('Start: Orb mit Satz; Tipp auf den Orb öffnet die Tageslinie; Kopf-Orb fü
   await page.locator('#orb').click();
   await expect(page.locator('#s-heute')).toHaveClass(/on/);
   await expect(nd(page, 'aufstehen')).toHaveClass(/is-active/);
-  await expect(page.locator('#ln-heute .h-sub')).toHaveText('0 von 12');
+  await expect(page.locator('#ln-heute .h-sub')).toHaveText('0 / 12');
   await page.locator('#ln-heute .head-orb').click();
   await expect(page.locator('#s-start')).toHaveClass(/on/);
   expect(app.errors).toEqual([]);
@@ -150,7 +150,7 @@ test('Alles erledigt → Linie zieht sich in den Orb zurück, Ring voll, „Alle
   await expect(nd(page, 'morgen3')).toHaveClass(/is-active/);
   await nd(page, 'morgen3').locator('input').first().fill('Ein Punkt');
   await nd(page, 'morgen3').locator('input').first().blur();
-  await app.settle(2000);
+  await app.settle(4500); // erst zeichnen sich Linie + Knoten fertig, dann zieht sich alles in den Orb zurück
   await expect(page.locator('#s-start')).toHaveClass(/on/);
   await expect(page.locator('#st-satz')).toHaveText('Alles durch.');
   const off = await page.locator('.orb-ring .prg').getAttribute('stroke-dashoffset');

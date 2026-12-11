@@ -82,27 +82,6 @@ export function glowRun(scrollEl) {
   run(scrollEl, 0, lastY, ms);
   for (const n of hit) { const y = knotY(scrollEl, n); if (y <= lastY + 1) setTimeout(() => glowHit(n), ms * .9 * Math.pow(y / lastY, .8)); }
 }
-/** Tab-Wechsel: kurz schwarz, der Faden läuft vom unteren Ende der alten Linie hoch zum Anfang der neuen.
- *  dir 1 = Tab rechts daneben (Blick schwenkt nach rechts), -1 = links daneben. */
-export function faden(dir = 1) {
-  if (reducedMotion() || !document.body.animate) return;
-  const W = innerWidth, H = innerHeight;
-  const rail = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail')) || 40;
-  const x0 = dir > 0 ? rail : W + rail, x1 = dir > 0 ? W + rail : rail;
-  const path = `M${x0},${H + 4} C${x0},${H * .3} ${x1},${H * .7} ${x1},-4`;
-  const v = document.createElement('div'); v.className = 'faden';
-  v.innerHTML = `<svg width="${2 * W}" height="${H}" viewBox="0 0 ${2 * W} ${H}"><path class="f-b" d="${path}"/><path class="f-g" d="${path}"/></svg>`;
-  document.body.appendChild(v);
-  const svg = v.firstChild, [base, glow] = svg.querySelectorAll('path'), L = base.getTotalLength();
-  base.style.strokeDasharray = L; glow.style.strokeDasharray = `110 ${L}`;
-  const ms = 760, e = 'cubic-bezier(.45,0,.2,1)';
-  svg.animate([{ transform: `translateX(${dir > 0 ? 0 : -W}px)` }, { transform: `translateX(${dir > 0 ? -W : 0}px)` }], { duration: ms, easing: e, fill: 'forwards' });
-  base.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: ms * .85, easing: e, fill: 'forwards' });
-  glow.animate([{ strokeDashoffset: 110 }, { strokeDashoffset: -L }], { duration: ms, easing: e, fill: 'forwards' });
-  v.animate([{ opacity: 1 }, { opacity: 1, offset: .78 }, { opacity: 0 }], { duration: ms + 140, easing: 'ease-in', fill: 'forwards' });
-  setTimeout(() => v.remove(), ms + 200);
-}
-
 /** Wartet auf eine Web-Animation (oder sofort, wenn Bewegung reduziert ist). */
 export function animate(el, frames, opts) {
   if (!el || reducedMotion() || !el.animate) return Promise.resolve();

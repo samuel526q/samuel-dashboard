@@ -1,8 +1,8 @@
-const CACHE = 'samuel-v12';
+const CACHE = 'samuel-v13';
 const P = '/samuel-dashboard/';
 const ASSETS = ['', 'index.html', 'manifest.json', 'sw.js', 'icon.svg', 'css/app.css', 'js/app.js',
   'js/core/content.js', 'js/core/validate.js', 'js/core/day.js', 'js/core/merge.js', 'js/core/store.js',
-  'js/features/routine.js', 'js/features/reha.js', 'js/features/workout.js', 'js/ui/dom.js',
+  'js/features/routine.js', 'js/features/reha.js', 'js/features/workout.js', 'js/ui/dom.js', 'js/ui/sigil.js', 'js/ui/rahmen.js',
   'js/screens/start.js', 'js/screens/heute.js', 'js/screens/workout.js', 'js/screens/koerper.js', 'js/screens/settings.js'].map(a => P + a);
 
 self.addEventListener('install', e => {

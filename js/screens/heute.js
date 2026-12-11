@@ -1,16 +1,18 @@
-// Heute: die Tageslinie. Nur Routinen hängen an der Linie (Morgen → Tag → Abend), erledigt = gefüllter Punkt,
-// die Linie ist bis dorthin hell; offen = Ring auf gestrichelter Linie; jetzt = großer Ring mit Punkt + eine Zeile.
-// Alles klappt direkt an der Linie auf (keine Pop-ups). Seitlich wischen → To-Dos.
+// Heute „Notizbuch um Mitternacht“: Kopf mit Echo, Sonne (Heute-Punkt), Routinen als handschriftliche Zeilen.
+// Die Sigil-Linie läuft von der Sonne bis zur letzten erledigten Routine: erst die Linie (Wischkante + Stiftspitze),
+// dann kritzelt derselbe Stift den Knoten, dann wird die Routine durchgestrichen. Logik (Abhaken, Panels, Timer) wie v4.1.
 import { shift, hhmm, minOf, minutesUntil, dauerText } from '../core/day.js';
 import * as R from '../features/routine.js';
 import * as Reha from '../features/reha.js';
-import { esc, haptic, pulse, animate, ringSvg, $, $$, reducedMotion } from '../ui/dom.js';
+import { esc, haptic, animate, ringSvg, $, $$, reducedMotion } from '../ui/dom.js';
+import { rng, hash, scrib, lineSig, sun, wav, ring, ticks, edgeVine } from '../ui/sigil.js';
+import { ACC } from '../ui/rahmen.js';
 
 const PANEL_TYPES = new Set(['doses', 'timer', 'mood', 'knie', 'journal', 'top3_morgen']);
 // Eine leise Zeile unter dem aktiven Knoten: was genau zu tun ist
 const TIPP = {
-  check: 'tippen = erledigt', dose: 'tippen = erledigt', flow: 'tippen = erledigt', timer: 'Timer starten oder Kreis tippen',
-  doses: 'einzeln abhaken · Kreis = alle genommen', mood: 'auf die Linie tippen oder ziehen',
+  check: 'tippen = erledigt', dose: 'tippen = erledigt', flow: 'tippen = erledigt', timer: 'starten oder „erledigt“ tippen',
+  doses: 'einzeln abhaken oder „alle genommen“', mood: 'auf die Linie tippen oder ziehen',
   knie: 'durchgehen, unten eintragen', journal: 'ein paar Sätze reichen', top3_morgen: 'drei Punkte für morgen',
 };
 const TIMER_KEY = 'v4_timer';
@@ -20,7 +22,8 @@ function skeleton() {
   const el = $('#s-heute');
   if (el.firstElementChild) return;
   el.innerHTML = `<div class="pager" id="pager">
-    <section class="pane" id="pane-heute" aria-label="Heute"><div class="scroll" id="sc-heute"><div class="line" id="ln-heute"></div></div></section>
+    <section class="pane" id="pane-heute" aria-label="Heute"><div class="scroll hb-sc" id="sc-heute"><div class="hb" id="ln-heute"><svg class="hb-svg" id="hb-svg" aria-hidden="true"></svg><div class="hb-body" id="hb-body"></div></div></div>
+      <div class="hb-rest" id="hb-rest" aria-live="polite"></div></section>
     <section class="pane" id="pane-todos" aria-label="To-Dos"><div class="scroll" id="sc-todos"><div class="line" id="ln-todos"></div></div></section>
   </div>`;
 }
@@ -28,40 +31,50 @@ function skeleton() {
 export function render(A) {
   skeleton();
   const m = A.model();
-  $('#ln-heute').innerHTML = lineHtml(A, m);
+  const html = topHtml(A, m) + listHtml(A, m);
+  if (html !== S.html) { $('#hb-body').innerHTML = html; S.html = html; }
+  $('#hb-rest').textContent = m.total ? (m.allDone ? 'für heute genug.' : `noch ${m.total - m.done} offen`) : '';
   $('#ln-todos').innerHTML = todosHtml(A);
+  draw();
   tick(A);
 }
 
-// ── Linie ───────────────────────────────────────────────────────────────────────────
-function lineHtml(A, m) {
-  const log = A.log();
-  const phase = A.phase();
-  const head = `<div class="head"><button class="head-orb" data-act="home" aria-label="Zurück zum Orb"></button>
-    <div><h1>Heute</h1><div class="h-sub">${m.total ? `${m.done} von ${m.total}` : 'nichts geplant'}</div></div>
-    <div class="h-side"><button class="h-tab" data-act="to-todos">To-Dos →</button></div></div>`;
-  if (!A.content.routines) return head + `<p class="empty">Routinen sind nicht geladen. Unter Einstellungen steht, warum.</p>`;
-  let html = head, prevDone = true;
+// ── Kopf ────────────────────────────────────────────────────────────────────────────
+const WT = ['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa'];
+function topHtml(A, m) {
+  const d = new Date(`${A.tag}T12:00:00`);
+  const datum = `${WT[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
+  const tk = ticks(m.total, m.done, rng(4711), m.total > 8 ? 7 : 9);
+  return `<div class="hb-head">
+    <div class="hb-title"><h1>heute</h1><span class="e1" aria-hidden="true">heute</span><span class="e2" aria-hidden="true">h e u t</span></div>
+    <div class="hb-meta"><span class="hb-date">${datum}</span><span class="h-sub">${m.total ? `${m.done} / ${m.total}` : 'nichts geplant'}</span>
+      ${m.total ? `<svg class="hb-ticks" aria-hidden="true" width="${tk.w}" height="12" viewBox="0 0 ${tk.w} 12"><path d="${tk.open}" stroke="#3e3e3e"/><path d="${tk.done}" stroke="#d8d8d8"/></svg>` : ''}
+      <button class="hb-ghost" data-act="to-todos">to-dos →</button></div>
+    <button class="head-orb hb-sun" data-act="home" aria-label="Zurück zum Orb"></button>
+    <span class="hb-lbl">routinen</span>
+  </div>`;
+}
+
+// ── Routinen ────────────────────────────────────────────────────────────────────────
+function listHtml(A, m) {
+  if (!A.content.routines) return `<p class="hb-note">Routinen sind nicht geladen. Unter Einstellungen steht, warum.</p>`;
+  const log = A.log(), phase = A.phase();
+  let html = '<div class="hb-list">', prevDone = true;
   m.blocks.forEach((b, bi) => {
-    const sichtbar = b.nodes.length || b.id === 'tag';
-    if (!sichtbar) return;
-    if (bi > 0) {
-      const zeit = b.ab ? ` <span class="quiet">ab ${esc(b.ab)}</span>` : '';
-      html += `<div class="mark${prevDone ? ' lit' : ''}${b.state === 'now' ? ' now' : ''}">${esc(b.title)}${zeit}</div>`;
-    }
+    if (!(b.nodes.length || b.id === 'tag')) return;
+    if (bi > 0) html += `<div class="hb-blk${b.state === 'now' ? ' now' : ''}">${esc(b.title)}${b.ab ? ` · ab ${esc(b.ab)}` : ''}</div>`;
     if (b.id === 'tag' && !m.wod.due) {
       const t = m.wod.grund === 'wochenziel' ? 'Training: Wochenziel erreicht' : m.wod.grund === 'pause' ? 'Training: heute Pause' : '';
-      if (t) html += `<div class="hint-l${prevDone ? ' lit' : ''}">${t}</div>`;
+      if (t) html += `<div class="hb-note">${t}</div>`;
     }
     b.nodes.forEach(n => {
       html += nodeHtml(A, n, b, prevDone, log);
       prevDone = n.done || n.optional && prevDone;
-      if (n.id === 'aufstehen') for (const h of b.hinweise) html += `<div class="hint-l${prevDone ? ' lit' : ''}">${esc(h.text)}</div>`;
+      if (n.id === 'aufstehen') for (const h of b.hinweise) html += `<div class="hb-note">${esc(h.text)}</div>`;
     });
     if (b.schlaf) html += bedHtml(A, b, phase);
   });
-  html += `<div class="tail${prevDone ? ' lit' : ''}"></div>`;
-  return html;
+  return html + '</div>';
 }
 
 function isOpen(A, n) {
@@ -70,24 +83,25 @@ function isOpen(A, n) {
   return !!n.active && PANEL_TYPES.has(n.type);
 }
 
+const NOW_RING = `<svg class="hb-now" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4" fill="none" stroke="${ACC}" stroke-width="1.3"/></svg>`;
 function nodeHtml(A, n, b, prevDone, log) {
   const open = PANEL_TYPES.has(n.type) && isOpen(A, n);
-  const cls = ['nd', n.done && 'is-done', n.active && 'is-active', prevDone && 'prev-done', open && 'open',
+  const cls = ['nd', 'hb-row', n.done && 'is-done', n.active && 'is-active', prevDone && 'prev-done', open && 'open',
     b.state === 'later' && !n.done && 'later', n.type === 'workout' && n.active && 'nx'].filter(Boolean).join(' ');
   const e = log.items[n.id] || {};
-  const zeit = n.done && e.t ? `<span class="tval">${hhmm(new Date(e.t))}</span>` : '';
-  let dur = n.dauer || (n.minuten ? `${n.minuten} Min` : '');
+  const zeit = n.done && e.t ? hhmm(new Date(e.t)) : '';
+  let dur = n.dauer || (n.minuten ? `${n.minuten} min` : '');
   if (n.type === 'dose') { const s = (A.content.supplements.items || []).find(x => x.id === n.ref); if (s && s.dosis) dur = s.dosis; }
   // „+“ nie am Zeilenende: „Medikament / + Supplements“
   let label = esc(n.label).replace(/ \+ /g, ' +&nbsp;'), sub = '', tipp = '';
   if (n.type === 'workout') {
     const w = n.workoutInfo || {};
-    label = n.active ? `→ Workout · ${esc(n.workoutName || '')}` : `Workout · ${esc(n.workoutName || '')}`;
+    label = `Workout · ${esc(n.workoutName || '')}`;
     dur = '';
     const ex = (w.bloecke || []).filter(bl => bl.id !== 'warmup').reduce((a, bl) => a + (bl.slots || []).length, 0);
     const info = `${ex ? `${ex} Übungen · ` : ''}${w.minuten ? `ca. ${w.minuten} Min` : ''}`.replace(/ · $/, '');
-    sub = n.done ? 'erledigt' : n.active ? `Als Nächstes · ${info}` : info;
-    if (n.active) tipp = 'tippen = Workout öffnen';
+    sub = n.done ? '' : n.active ? `Als Nächstes · ${info}` : info;
+    if (n.active) tipp = 'tippen = workout öffnen';
   } else if (n.active) {
     tipp = TIPP[n.type] || '';
     sub = n.hint || '';
@@ -95,15 +109,146 @@ function nodeHtml(A, n, b, prevDone, log) {
     const k = n.sub.filter(s => s.done).length;
     if (k) sub = `${k} von ${n.sub.length}`;
   } else if (n.optional && !n.done) sub = n.hint || 'optional';
+  const detail = [zeit, dur, sub].filter(Boolean).map(esc).join(' · ');
   const knotLabel = n.type === 'workout' ? `Workout öffnen` : PANEL_TYPES.has(n.type) && n.type !== 'doses' && n.type !== 'timer' ? `${n.label} öffnen` : `${n.label} ${n.done ? 'zurücknehmen' : 'abhaken'}`;
-  return `<div class="${cls}" data-id="${esc(n.id)}">
+  return `<div class="${cls}" data-id="${esc(n.id)}">${n.active ? '<span class="hb-glow" aria-hidden="true"></span>' : ''}
     <button class="knot" data-act="knot" data-id="${esc(n.id)}" aria-label="${esc(knotLabel)}" aria-pressed="${n.done}"><i></i></button>
     <div class="nd-b">
-      <button class="nd-t" data-act="tap" data-id="${esc(n.id)}" aria-expanded="${open}">${zeit}${label}${dur ? ` <span class="dur">· ${esc(dur)}</span>` : ''}</button>
-      ${sub ? `<div class="nd-s${n.active ? '' : ' quiet'}">${esc(sub)}</div>` : ''}
-      ${tipp ? `<div class="nd-s quiet tipp">${esc(tipp)}</div>` : ''}
+      <button class="nd-t" data-act="tap" data-id="${esc(n.id)}" aria-expanded="${open}"><span class="hb-l">${n.active ? NOW_RING : ''}${label}</span></button>
+      ${detail ? `<div class="nd-s">${detail}</div>` : ''}
+      ${tipp ? `<div class="nd-s tipp">${esc(tipp)}</div>` : ''}
       ${PANEL_TYPES.has(n.type) ? `<div class="panel">${open ? panelHtml(A, n, log) : ''}</div>` : ''}
     </div></div>`;
+}
+
+// ── Zeichnen: Sonne, Sigil-Linie, Knoten, Rand-Ranke ──────────────────────────────────
+// Zeitplan in Sekunden ab Betreten des Tabs (S.t0). Wird neu gezeichnet, rechnet jedes Element seine Verzögerung
+// relativ zu jetzt – laufende Animationen machen nahtlos weiter, Fertiges steht statisch. Pfade nur bei Änderung neu.
+const LINE = 1.15, KNOT = 1.2, ORB = 1.4, VINE = 2.6, MAX_INTRO = 7.5;
+const STYLE = 'dornen'; // Linienstil; weitere aus dem Entwurf: 'sichel' | 'perlen' | 'doppelt'
+const EASE_L = 'cubic-bezier(.4,.1,.6,.9)', EASE_K = 'cubic-bezier(.5,.1,.5,.9)';
+const S = { t0: -1e9, cursor: ORB, sched: new Map(), flow: null, vine: null, html: '', sig: '' };
+const clock = () => (performance.now() - S.t0) / 1000;
+/** Läuft die Animation (start s, Dauer d) noch? → Verzögerung ab jetzt, sonst null = statisch zeichnen. */
+const due = (s, d) => (!reducedMotion() && s + d > clock() ? { d: (s - clock()).toFixed(2), u: d.toFixed(2) } : null);
+const sty = (a, ease) => `animation-delay:${a.d}s;animation-duration:${a.u}s${ease ? `;animation-timing-function:${ease}` : ''}`;
+const tipSvg = (d, a, ease) => `<g class="tip" style="offset-path:path('${d}');${sty(a, ease)}"><circle r="6" fill="url(#hbT)"/><circle r="1.6" fill="#fff"/></g>`;
+
+/** Beim Betreten von Heute: Sonne, Linie und Rand-Ranke zeichnen sich neu ein. */
+export function prepare() { S.t0 = performance.now(); S.cursor = ORB; S.sched = new Map(); S.flow = null; S.vine = null; S.html = ''; S.sig = ''; }
+
+function initDraw(A) {
+  const again = () => { S.html = ''; S.sig = ''; if (A.screen === 'heute') A.render(); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+  let rt = null;
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(again, 120); });
+}
+
+/** Neue Linienstücke/Knoten einplanen: beim Betreten alles der Reihe nach (bei vielen Routinen gestaucht), danach nur das Neue. */
+function plan(rows, last) {
+  for (const k of [...S.sched.keys()]) {
+    const i = rows.findIndex(r => r.id === k.slice(2));
+    if (i < 0 || i > last || (k[0] === 'K' && !rows[i].done)) S.sched.delete(k);
+  }
+  const neu = [];
+  for (let i = 0; i <= last; i++) {
+    if (!S.sched.has(`L:${rows[i].id}`)) neu.push([`L:${rows[i].id}`, LINE]);
+    if (rows[i].done && !S.sched.has(`K:${rows[i].id}`)) neu.push([`K:${rows[i].id}`, KNOT]);
+  }
+  const intro = S.flow === null, t = clock();
+  // Antippen während des Einzeichnens: Intro sofort fertig zeigen, nur das Neue zeichnet sich
+  if (!intro && neu.length && S.cursor > t) {
+    for (const v of S.sched.values()) if (v.s + v.d > t) v.s = t - v.d;
+    S.cursor = t; if (S.flow > t) S.flow = t; if (S.vine > t) S.vine = t - VINE;
+  }
+  let sc = 1;
+  if (intro) { const tot = neu.reduce((a, x) => a + x[1], 0); if (ORB + tot > MAX_INTRO) sc = Math.max(0.4, (MAX_INTRO - ORB) / tot); }
+  let cur = Math.max(t, S.cursor);
+  for (const [k, d] of neu) { S.sched.set(k, { s: cur, d: d * sc }); cur += d * sc; }
+  S.cursor = cur;
+  if (intro) { S.flow = cur; S.vine = cur + 0.2; }
+}
+
+/** Durchstreichen (dünn, Kugelschreiber), sobald der Knoten fertig gekritzelt ist. */
+function strikes(rows) {
+  const ph = ((performance.now() / 1000) % 3.4).toFixed(2);
+  for (const r of rows) {
+    const l = r.el.querySelector('.hb-l'); if (!l) continue;
+    const now = l.querySelector('.hb-now'); if (now) now.style.animationDelay = `-${ph}s`;
+    if (!r.done || l.querySelector('.hb-strike')) continue;
+    const sw = Math.round(l.offsetWidth + 8), Ri = rng(hash(r.id) + 5), f = n => n.toFixed(1);
+    const d = `M2 ${f(16 + Ri() * 2)} C${f(sw * 0.3)} ${f(13 + Ri() * 3)} ${f(sw * 0.6)} ${f(18 + Ri() * 3)} ${sw - 2} ${f(15 + Ri() * 2)}`;
+    const k = S.sched.get(`K:${r.id}`), a = k ? due(k.s + k.d, 0.8) : null;
+    l.insertAdjacentHTML('beforeend', `<svg class="hb-strike${a ? ' anim' : ''}" aria-hidden="true" width="${sw}" height="30" viewBox="0 0 ${sw} 30"${a ? ` style="--d:${a.d}s"` : ''}><path pathLength="100" d="${d}"/></svg>`);
+  }
+}
+
+function draw() {
+  const hb = $('#ln-heute'), svg = $('#hb-svg');
+  if (!hb || !hb.offsetParent || !hb.clientWidth) return;
+  const W = hb.clientWidth, H = hb.offsetHeight, B = hb.getBoundingClientRect();
+  const rel = el => { const r = el.getBoundingClientRect(); return { x: r.left - B.left, y: r.top - B.top, w: r.width, h: r.height, r: r.right - B.left }; };
+  const so = $('.hb-sun', hb); if (!so) return;
+  const sr = rel(so), sx = 60, sy = Math.round(sr.y + sr.h / 2);
+  const rows = $$('.hb-row', hb).map(el => { const id = el.dataset.id, t = Math.round(rel(el).y); return { el, id, top: t, x: 54 + rng(hash(id))() * 13, y: t + 14, done: el.classList.contains('is-done') }; });
+  let last = -1; rows.forEach((r, i) => { if (r.done) last = i; });
+  plan(rows, last);
+  strikes(rows);
+  const sig = [W, H, sy, rows.map(r => `${r.id}:${r.y}:${+r.done}`).join(','), [...S.sched.keys()].join(','), S.flow].join('|');
+  if (sig === S.sig) return;
+  S.sig = sig;
+  svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = svgHtml(hb, rel, W, H, sx, sy, rows, last);
+}
+
+function svgHtml(hb, rel, W, H, sx, sy, rows, last) {
+  const out = [`<defs><linearGradient id="hbWg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+    <radialGradient id="hbSoft"><stop offset="0" stop-color="#fff"/><stop offset=".78" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+    <radialGradient id="hbR"><stop offset="0" stop-color="${ACC}" stop-opacity=".6"/><stop offset=".45" stop-color="${ACC}" stop-opacity=".2"/><stop offset="1" stop-color="${ACC}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="hbT"><stop offset="0" stop-color="#fff4e8" stop-opacity=".8"/><stop offset=".5" stop-color="#fff4e8" stop-opacity=".2"/><stop offset="1" stop-color="#fff4e8" stop-opacity="0"/></radialGradient></defs>`];
+  // Trennlinien: neben „routinen“ mit kleinem Ring, zwischen Routinen kaum sichtbare, unterschiedlich lange Striche
+  const Rd = rng(4711), lbl = $('.hb-lbl', hb);
+  let hdr = 'M0 0', rowDivs = 'M0 0';
+  if (lbl) { const l = rel(lbl), y = Math.round(l.y + l.h / 2); hdr = wav(l.r + 14, W - 40, y, 1.2, Rd) + ring(W - 34, y, 2); }
+  rows.forEach((r, i) => { if (i && r.el.previousElementSibling === rows[i - 1].el) rowDivs += wav(104, 104 + 90 + Rd() * 110, r.top - 10, 0.9, Rd); });
+  const fa = due(0.3, 1.8);
+  out.push(`<g fill="none" stroke-linecap="round" stroke-linejoin="round"${fa ? ` class="fadein" style="${sty(fa)}"` : ''}><path d="${hdr}" stroke="#4a4a4a" stroke-width="0.8"/><path d="${rowDivs}" stroke="#262626" stroke-width="0.8"/></g>`);
+  // Sonne: wächst weich radial
+  const su = sun(sx, sy, STYLE), og = due(0, ORB);
+  out.push(`${og ? `<mask id="hbOm" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><circle class="og" cx="${sx}" cy="${sy}" r="1" fill="url(#hbSoft)" style="transform-origin:${sx}px ${sy}px;${sty(og)}"/></mask>` : ''}<g fill="none" stroke-linecap="round" stroke-linejoin="round"${og ? ' mask="url(#hbOm)"' : ''}><path d="${su.dots}" stroke="#6a6a6a" stroke-width="0.7" stroke-dasharray="1 5"/><path d="${su.d}" stroke="#e6e6e6" stroke-width="0.8"/><path d="${su.red}" stroke="${ACC}" stroke-width="0.8"/></g>`);
+  // Heute-Linie: Segment (Wischkante) → Knoten (Kritzel) → nächstes Segment …
+  let prev = { x: sx, y: sy + 28 }, flowD = '', tips = '', line = '';
+  for (let i = 0; i <= last; i++) {
+    const r = rows[i], g = lineSig(prev.x, prev.y, r.x, r.y - 9, rng(hash(`L${r.id}`)), 1, STYLE);
+    flowD += flowD ? g.spine.replace(/^M/, 'L') : g.spine;
+    const L = S.sched.get(`L:${r.id}`), a = L && due(L.s, L.d);
+    const body = `<path d="${g.d}" stroke-width="0.8"/>${g.red ? `<path d="${g.red}" stroke="${ACC}" stroke-width="0.8" stroke-opacity="0.85"/>` : ''}`;
+    if (a) {
+      const top = prev.y - 30, h = (r.y - 9 - top) + 50;
+      line += `<mask id="hbm${i}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect class="wipe" x="0" y="${top}" width="${W}" height="${h}" fill="url(#hbWg)" style="transform-origin:0px ${top}px;${sty(a)}"/></mask><g mask="url(#hbm${i})">${body}</g>`;
+      tips += tipSvg(g.spine, a, EASE_L);
+    } else line += body;
+    if (r.done) {
+      const k = scrib(r.x, r.y, 8, 44, rng(hash(`K${r.id}`))), K = S.sched.get(`K:${r.id}`), b = K && due(K.s, K.d);
+      line += b ? `<path class="seg" pathLength="1000" d="${k.d}" stroke-width="0.8" style="${sty(b)}"/>` : `<path d="${k.d}" stroke-width="0.8"/>`;
+      if (b) tips += tipSvg(k.d, b, EASE_K);
+    }
+    prev = { x: r.x, y: r.y + 10 };
+  }
+  out.push(`<g fill="none" stroke="#e6e6e6" stroke-linecap="round" stroke-linejoin="round">${line}</g>`);
+  // Rand-Ranke rechts: wächst einmal nach der Linie aus dem Displayrand, dann statisch
+  if (rows.length >= 3) {
+    const v = edgeVine(W, rows[0].y - 4, rows[rows.length - 2].y + 20, W - 36, rng(hash(`rand${rows.length}`)));
+    const a = S.vine != null ? due(S.vine, VINE) : null;
+    const body = `<path d="${v.d}" fill="none" stroke="#d6d6d6" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    out.push(`<g opacity="0.36">${a ? `<mask id="hbVm" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect class="wipe" x="${W - 50}" y="${v.y0}" width="60" height="${Math.round(v.y1 - v.y0 + 30)}" fill="url(#hbWg)" style="transform-origin:0px ${v.y0}px;${sty(a, 'cubic-bezier(.3,.1,.4,1)')}"/></mask><g mask="url(#hbVm)">${body}</g>` : body}</g>`);
+  }
+  // Glutpunkt (atmet), Stiftspitzen, Glimmen entlang der Linie
+  const ph = ((performance.now() / 1000) % 4).toFixed(2);
+  out.push(`<g transform="translate(${sx} ${sy})"><circle class="breathe" r="22" fill="url(#hbR)" style="animation-delay:-${ph}s"/><circle r="5" fill="url(#hbR)"/><circle r="1.8" fill="${ACC}"/><circle r="0.8" fill="#ffe8e0"/></g>`);
+  out.push(tips);
+  if (!reducedMotion()) out.push(`<g class="flow" style="offset-path:path('${flowD || `M${sx} ${sy} L${sx} ${sy + 28}`}');animation-delay:${(S.flow - clock()).toFixed(2)}s"><circle r="10" fill="url(#hbR)"/><circle r="1.5" fill="#fff4e8"/></g>`);
+  return out.join('');
 }
 
 function panelHtml(A, n, log) {
@@ -114,10 +259,10 @@ function panelHtml(A, n, log) {
     case 'timer': {
       const tm = timerOf(A, n.id);
       const rest = tm ? Math.max(0, tm.dauer - Math.floor((Date.now() - tm.start) / 1000)) : (n.minuten || 10) * 60;
-      if (n.done && !tm) return `<div class="quiet">erledigt${e.t ? ` um ${hhmm(new Date(e.t))}` : ''} · Kreis tippen nimmt es zurück</div>`;
+      if (n.done && !tm) return `<div class="quiet">erledigt${e.t ? ` um ${hhmm(new Date(e.t))}` : ''} · Knoten tippen nimmt es zurück</div>`;
       return `<div class="big-t" data-timer="${esc(n.id)}">${mmss(rest)}</div><div class="acts">${tm
         ? `<button class="act" data-act="t-stop" data-id="${esc(n.id)}"><u>abbrechen</u></button>`
-        : `<button class="act" data-act="t-start" data-id="${esc(n.id)}" data-min="${n.minuten || 10}"><u>starten</u></button>`}</div>`;
+        : `<button class="act" data-act="t-start" data-id="${esc(n.id)}" data-min="${n.minuten || 10}"><u>starten</u></button><button class="act q" data-act="knot" data-id="${esc(n.id)}"><u>erledigt</u></button>`}</div>`;
     }
     case 'mood': {
       const md = log.mood || {};
@@ -246,20 +391,21 @@ const norm3 = a => { const r = Array.isArray(a) ? a.slice(0, 3).map(x => ({ t: S
 // ── Aktionen ────────────────────────────────────────────────────────────────────────
 function nodeById(A, id) { return A.model().nodes.find(n => n.id === id); }
 
-/** Nach dem Abhaken: Puls läuft zum nächsten offenen Knoten; ist alles durch, zieht sich die Linie in den Orb zurück. */
+/** Nach dem Abhaken: das neue Segment + Knoten zeichnen sich (draw). Ist alles durch, geht es danach zurück zum Orb. */
 function afterCheck(A, id, wasDone) {
   A.render(true);
   const m = A.model();
   const n = m.nodes.find(x => x.id === id);
   if (!n || wasDone || !n.done) return;
   haptic(16);
-  const from = document.querySelector(`#ln-heute .nd[data-id="${CSS.escape(id)}"]`);
-  const to = m.active ? document.querySelector(`#ln-heute .nd[data-id="${CSS.escape(m.active.id)}"]`) : null;
-  pulse($('#sc-heute'), from, to);
-  if (m.allDone) setTimeout(() => { if (A.screen === 'heute') A.go('start', { anim: 'home' }); }, 900);
+  if (m.allDone) {
+    const k = S.sched.get(`K:${id}`), wait = k ? Math.max(0, k.s + k.d - clock()) + 1.4 : 0.9;
+    setTimeout(() => { if (A.screen === 'heute') A.go('start', { anim: 'home' }); }, wait * 1000);
+  }
 }
 
 export function init(A) {
+  initDraw(A);
   A.actions.knot = el => {
     const n = nodeById(A, el.dataset.id); if (!n) return;
     const was = n.done;
@@ -398,18 +544,27 @@ export function init(A) {
 
 // ── Übergänge ──────────────────────────────────────────────────────────────────────
 export function enter(A, prev, anim) {
-  const line = $('#ln-heute');
   $('#pager').scrollLeft = 0;
   const sc = $('#sc-heute');
   if (anim === 'open') {
     sc.scrollTop = 0;
-    if (!reducedMotion()) { line.classList.remove('reveal'); void line.offsetWidth; line.classList.add('reveal'); setTimeout(() => line.classList.remove('reveal'), 900); }
     const fly = A.ui.fly; A.ui.fly = null;
     if (fly) animate(fly, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, delay: 80, fill: 'forwards' }).then(() => fly.remove());
-  } else if (!reducedMotion() && prev && prev !== 'heute') animate(line, [{ opacity: 0 }, { opacity: 1 }], { duration: 280 });
-  // aktiven Knoten in Sicht holen (abends liegt er weiter unten)
+  }
+  // Aktiven Knoten in Sicht holen (abends liegt er weiter unten): erst Sonne + Linienanfang zeigen,
+  // dann folgt die Seite dem Stift weich nach unten – sobald er den unteren Rand erreicht (oder nach dem Einzeichnen).
   const act = $('#ln-heute .is-active');
-  if (act) { const r = act.getBoundingClientRect(); if (r.bottom > innerHeight - 140) sc.scrollTop += r.top - innerHeight * 0.35; }
+  if (!act) return;
+  const unten = innerHeight - 170, r = act.getBoundingClientRect();
+  if (r.bottom <= unten) return;
+  const ziel = sc.scrollTop + r.bottom - unten + 24;
+  if (reducedMotion()) { sc.scrollTop = ziel; return; }
+  let wann = S.flow ?? 0;
+  for (const [k, v] of S.sched) {
+    const row = document.querySelector(`#ln-heute .hb-row[data-id="${CSS.escape(k.slice(2))}"]`);
+    if (row && row.getBoundingClientRect().top > unten - 60) { wann = v.s; break; }
+  }
+  setTimeout(() => { if (A.screen === 'heute' && sc.scrollTop < 4) sc.scrollTo({ top: ziel, behavior: 'smooth' }); }, Math.max(0, wann - clock()) * 1000);
 }
 
 export async function leave(A, to, anim) {
