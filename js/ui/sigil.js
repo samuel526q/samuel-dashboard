@@ -63,7 +63,7 @@ export function lineSig(x1, y1, x2, y2, R, sc, style = 'dornen') {
 /** Die Sonne (Heute-Punkt): offener Innenring, 12 Strahlen abwechselnd Sigil-Ranke und eingerollter Schnörkel, gepunkteter Außenring. */
 export function sun(cx, cy, style = 'dornen', seed = 77) {
   const R = rng(seed);
-  let d = ring(cx, cy, 4.5), red = '';
+  let d = ring(cx, cy, 4.5), red = '', curls = '';
   d += 'M' + f(cx + 9.5 * Math.cos(0.4)) + ' ' + f(cy + 9.5 * Math.sin(0.4)) + ' A9.5 9.5 0 1 1 ' + f(cx + 9.5 * Math.cos(5.6)) + ' ' + f(cy + 9.5 * Math.sin(5.6)) + ' ';
   for (let k = 0; k < 12; k++) {
     const a = k * (Math.PI * 2 / 12) + (R() - 0.5) * 0.12;
@@ -78,10 +78,10 @@ export function sun(cx, cy, style = 'dornen', seed = 77) {
       for (let i = 0; i <= 10; i++) { const tt = i / 10, rr = 11 + tt * L, off = Math.sin(tt * Math.PI) * 3.5 * dir; ex = cx + dx * rr + px * off; ey = cy + dy * rr + py * off; s += (i ? 'L' : 'M') + f(ex) + ' ' + f(ey) + ' '; }
       const ccx = ex + px * dir * 3.2, ccy = ey + py * dir * 3.2, th0 = Math.atan2(ey - ccy, ex - ccx);
       for (let j = 1; j <= 16; j++) { const th = th0 - j * 0.42 * dir, rad = 3.2 * (1 - j / 20); s += 'L' + f(ccx + rad * Math.cos(th)) + ' ' + f(ccy + rad * Math.sin(th)) + ' '; }
-      d += s;
+      d += s; curls += s;
     }
   }
-  return { d, red: red || 'M0 0', dots: ring(cx, cy, 40) };
+  return { d, red: red || 'M0 0', curls: curls || 'M0 0', dots: ring(cx, cy, 40) };
 }
 
 // ── Eckmotive ─────────────────────────────────────────────────────────────────────────
@@ -255,11 +255,16 @@ export function edgeVine(W, y0, y1, xMin, R) {
 }
 
 /** Die Heute-Sonne als eigenes SVG (Start-Orb, Köpfe aller Tabs) – gleiche Zeichnung wie auf Heute. */
+let sunN = 0;
 export function sunSvg(cls = '', style = 'dornen') {
-  const s = sun(50, 50, style);
-  return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">` +
-    `<path d="${s.dots}" stroke="#6a6a6a" stroke-width="0.7" stroke-dasharray="1 5"/><path d="${s.d}" stroke="#e6e6e6" stroke-width="0.8"/>` +
-    `<path d="${s.red}" style="stroke:var(--acc)" stroke-width="0.8"/></g></svg>`;
+  const s = sun(50, 50, style), id = 'sg' + (++sunN);
+  return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">` +
+    `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#ff3b2f" stop-opacity=".8"/><stop offset=".3" stop-color="#ff3b2f" stop-opacity=".3"/><stop offset="1" stop-color="#ff3b2f" stop-opacity="0"/></radialGradient></defs>` +
+    `<circle class="sun-glow" cx="50" cy="50" r="24" fill="url(#${id})"/>` +
+    `<g fill="none" stroke-linecap="round" stroke-linejoin="round">` +
+    `<path d="${s.dots}" stroke="#7a2a24" stroke-width="0.7" stroke-dasharray="1 4"/><path d="${s.d}" stroke="#e6e6e6" stroke-width="0.7"/>` +
+    `<path d="${s.curls}" style="stroke:var(--acc)" stroke-width="0.8"/><path d="${s.red}" style="stroke:var(--acc)" stroke-width="0.8"/></g>` +
+    `<circle cx="50" cy="50" r="2.4" style="fill:var(--acc)"/><circle cx="50" cy="50" r="0.9" fill="#ffe8e0"/></svg>`;
 }
 /** Echo unter einer Überschrift wie auf Heute: erstes Wort klein, dann gesperrt zerfallend (rein dekorativ). */
 export function echo(t) {

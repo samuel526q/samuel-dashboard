@@ -622,6 +622,10 @@ textarea.field.small { font-size: 20px; }
 
 /* ── Sonne überall (11.12.2026): Start-Orb und Köpfe aller Tabs, Echo wie auf Heute ── */
 .orb.sun-orb, .fly-orb.sun-orb { background: none; box-shadow: none; border-radius: 0; }
+.orb.sun-orb { width: 96%; }
+.sun-glow { animation: sunBreathe 4s ease-in-out infinite; }
+@keyframes sunBreathe { 0%,100% { opacity: .95 } 50% { opacity: .45 } }
+@media (prefers-reduced-motion: reduce) { .sun-glow { animation: none; } }
 .sun-orb svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .head-orb.sun-head { width: 56px; height: 56px; margin-top: -28px; left: calc(var(--rail) - 28px); background: none; box-shadow: none; border-radius: 0; }
 .head-orb.sun-head svg { display: block; width: 100%; height: 100%; overflow: visible; }
