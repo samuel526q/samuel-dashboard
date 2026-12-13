@@ -35,7 +35,8 @@ export const PHASE_LABEL = { morgen: 'Morgen', tag: 'Tag', abend: 'Abend', nacht
  * Tagesabschnitt aus der Uhrzeit. phasen = cfg_settings.phasen ({ morgen, tag, abend } als HH:MM).
  * Vor dem Morgen (00:00–04:59) = „nacht“, gehört aber logisch noch zum Abend des Vortags.
  */
-export function phaseOf(now = new Date(), phasen = { morgen: '05:00', tag: '11:00', abend: '20:00' }) {
+export function phaseOf(now = new Date(), phasen) {
+  phasen = phasen || { morgen: '05:00', tag: '11:00', abend: '20:00' };
   const m = now.getHours() * 60 + now.getMinutes();
   const a = minOf(phasen.morgen) ?? 300, t = minOf(phasen.tag) ?? 660, e = minOf(phasen.abend) ?? 1200;
   if (m < a) return 'nacht';
