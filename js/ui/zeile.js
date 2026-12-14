@@ -54,8 +54,10 @@ const attrs = data => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)
  */
 export function zeile({ key, act, tap = null, hold = null, data = {}, label, detail = '', done = false, teil = false, now = false, open = false, body = '', timer = null, cls = '' }) {
   const d = attrs(data), lauf = timerLaeuft(key), rest = lauf ? timerRest(key) : null;
-  const det = lauf ? `<span class="zr-tm" data-zt="${esc(key)}">${mmss(rest)}</span> · halten = sofort` : detail;
-  const hd = hold ? ` data-hold="${hold}"` : '';
+  const det = lauf ? `<span class="zr-tm" data-zt="${esc(key)}">${mmss(rest)}</span>` : detail;
+  // Halten = sofort erledigt, überall: ohne eigene hold-Aktion die Abhak-Aktion (wenn der Name etwas anderes tut)
+  const h = hold || (!done && !timer && tap && tap !== act ? act : null);
+  const hd = h ? ` data-hold="${h}"` : '';
   return `<div class="zr${done ? ' done' : ''}${teil && !done ? ' teil' : ''}${now ? ' now' : ''}${open ? ' open' : ''}${lauf ? ' tm' : ''}${cls ? ` ${cls}` : ''}" data-z="${esc(key)}"${lauf ? ` data-tdur="${T.cur.dauer}" data-tstart="${T.cur.start}"` : ''}>
     <svg class="zr-ln" aria-hidden="true"></svg>
     <button class="zr-k" data-act="${act}"${d}${hd} aria-label="${esc(label)} ${done ? 'zurücknehmen' : timer ? 'Timer starten' : 'abhaken'}" aria-pressed="${done}"></button>
@@ -142,7 +144,7 @@ export function sektion(A, tab, { id, titel, status = '', body = '', def = null,
   const R = rng(hash(`${tab}|${id}`));
   return `<section class="sek${o ? ' open' : ''}${cls ? ` ${cls}` : ''}" data-sek="${esc(id)}">
     <button class="sek-k"${fest ? ' tabindex="-1"' : ` data-act="sek" data-tab="${esc(tab)}" data-id="${esc(id)}" aria-expanded="${o}"`}>
-      <span class="sek-t">${esc(titel)}</span>${status ? `<span class="sek-s">${status}</span>` : ''}
+      <span class="sek-t">${esc(titel)}</span>${status && (!o || fest) ? `<span class="sek-s">${status}</span>` : ''}
       <svg class="sek-w" aria-hidden="true" viewBox="0 0 200 8" preserveAspectRatio="none"><path d="${wav(0, 200, 4, 1.1, R)}"/></svg>
     </button>${o ? `<div class="sek-b">${body}</div>` : ''}</section>`;
 }

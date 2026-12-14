@@ -19,12 +19,12 @@ function skeleton() {
 // ── Gesundheit ──────────────────────────────────────────────────────────────────────
 /** Bereitschaft 0–100 aus HRV, Ruhepuls, Schlaf (Gewichte wie bisher). */
 export function readiness(d) {
-  if (!d) return { score: null, title: 'Keine Daten', hint: 'Kurzbefehl am iPhone ausführen, dann kommen die Werte.' };
+  if (!d) return { score: null, title: 'noch keine daten', hint: '' };
   const parts = [];
   if (d.hrv_ms) parts.push({ w: 0.40, v: Math.max(0, Math.min(1, (d.hrv_ms - 30) / 50)) });
   if (d.rhr_bpm) parts.push({ w: 0.25, v: Math.max(0, Math.min(1, (80 - d.rhr_bpm) / 30)) });
   if (d.sleep_minutes) parts.push({ w: 0.35, v: Math.max(0, Math.min(1, (d.sleep_minutes / 60 - 5) / 3.5)) });
-  if (!parts.length) return { score: null, title: 'Keine Daten', hint: 'Die Werte kommen gleich.' };
+  if (!parts.length) return { score: null, title: 'noch keine daten', hint: '' };
   const w = parts.reduce((s, p) => s + p.w, 0);
   const score = Math.round(parts.reduce((s, p) => s + p.v * p.w, 0) / w * 100);
   if (score >= 80) return { score, title: 'Optimal erholt', hint: 'Heute geht viel.' };
@@ -85,7 +85,7 @@ function siegelSvg(A, d, rows, r) {
   ];
   let out = `<defs><radialGradient id="sgG"><stop offset="0" stop-color="${ACC}" stop-opacity="${(0.25 + last * 0.5).toFixed(2)}"/><stop offset=".5" stop-color="${ACC}" stop-opacity="${(0.08 + last * 0.15).toFixed(2)}"/><stop offset="1" stop-color="${ACC}" stop-opacity="0"/></radialGradient>
     <radialGradient id="sgT"><stop offset="0" stop-color="#fff4e8" stop-opacity=".9"/><stop offset=".5" stop-color="#fff4e8" stop-opacity=".2"/><stop offset="1" stop-color="#fff4e8" stop-opacity="0"/></radialGradient></defs>
-    <circle cx="${cx}" cy="${cy}" r="70" fill="url(#sgG)" class="sg-glow"/>
+    ${r.score == null ? '' : `<circle cx="${cx}" cy="${cy}" r="70" fill="url(#sgG)" class="sg-glow"/>`}
     <path d="${ring(cx, cy, 46)}" fill="none" stroke="#3a3a3a" stroke-width="0.7" stroke-dasharray="1 4"/>
     <path d="${ring(cx, cy, 58)}" fill="none" stroke="#262626" stroke-width="0.7" stroke-dasharray="1 6"/>
     <g fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -95,17 +95,17 @@ function siegelSvg(A, d, rows, r) {
   let labels = '';
   strahlen.forEach(([name, k, a, fmt], i) => {
     const v = d ? +d[k] : NaN, hat = Number.isFinite(v) && v > 0;
-    const rel = hat ? Math.max(0.35, Math.min(1.6, v / normal(rows, k))) : 1;
+    const rel = hat ? Math.max(0.35, Math.min(1.6, v / normal(rows, k))) : 0.6;
     const L = 22 + 40 * rel / 1.6 * 1.6, b = 60, dx = Math.cos(a), dy = Math.sin(a);
     const x1 = cx + dx * b, y1 = cy + dy * b, x2 = cx + dx * (b + L), y2 = cy + dy * (b + L);
     if (hat) out += `<path d="${lineSig(x1, y1, x2, y2, rng(hash(`str${k}`)), 0.55, 'dornen').d}" stroke="#e6e6e6" stroke-width="0.8"${an(1 + i * 0.15, 0.9)}/>`;
     else out += `<path d="M${f(x1)} ${f(y1)} L${f(x2)} ${f(y2)}" stroke="#6a6a6a" stroke-width="0.9" stroke-dasharray="1 4"/>`;
     const lx = x2 + dx * 8, ly = y2 + dy * 8, anc = dx < 0 ? 'end' : 'start', oben = dy < 0;
-    labels += `<text x="${f(lx)}" y="${f(ly + (oben ? -10 : 6))}" text-anchor="${anc}" class="sg-v${hat ? '' : ' leer'}">${esc(hat ? fmt(v) : 'noch keine daten')}</text>
+    labels += `<text x="${f(lx)}" y="${f(ly + (oben ? -10 : 6))}" text-anchor="${anc}" class="sg-v${hat ? '' : ' leer'}">${esc(hat ? fmt(v) : 'keine daten')}</text>
       <text x="${f(lx)}" y="${f(ly + (oben ? 4 : 20))}" text-anchor="${anc}" class="sg-l">${name}</text>`;
   });
   out += `</g><circle cx="${f(ringD.tip[0])}" cy="${f(ringD.tip[1])}" r="7" fill="url(#sgT)"/><circle cx="${f(ringD.tip[0])}" cy="${f(ringD.tip[1])}" r="1.4" fill="#fff"/>
-    <text x="${cx}" y="${cy + 10}" text-anchor="middle" class="sg-n">${r.score == null ? '–' : r.score}</text>${labels}`;
+    ${r.score == null ? '' : `<text x="${cx}" y="${cy + 10}" text-anchor="middle" class="sg-n">${r.score}</text>`}${labels}`;
   return `<svg class="siegel" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bereitschaft ${r.score == null ? 'unbekannt' : r.score} von 100">${out}</svg>`;
 }
 
@@ -117,9 +117,9 @@ function healthHtml(A) {
   const r = readiness(d);
   const alt = d && d.date < shift(ymd(new Date()), -1);
   let body = siegelSvg(A, d, h.rows, r);
-  body += `<div class="sg-zustand">${esc(r.title.toLowerCase())}</div><div class="sg-hint">${esc(alt ? `letzte werte vom ${kurz(d.date)} · kurzbefehl ausführen` : r.hint)}</div>`;
+  body += `<div class="sg-zustand">${esc(r.title.toLowerCase())}</div>${alt || r.hint ? `<div class="sg-hint">${esc(alt ? `letzte werte vom ${kurz(d.date)}` : r.hint)}</div>` : ""}`;
   if (d) body += `<div class="sg-puls"><div class="sg-pl">puls ${d.date === ymd(new Date()) ? 'heute' : esc(kurz(d.date))}</div>${hrHtml(h.hr, d.date === ymd(new Date()))}</div>`;
-  return { status: `${r.score == null ? '–' : r.score} · ${r.title.toLowerCase()}`, body };
+  return { status: r.score == null ? 'noch keine daten' : `${r.score} · ${r.title.toLowerCase()}`, body };
 }
 function hrHtml(hr, heute) {
   if (hr == null) return '<p class="zr-info">puls-verlauf nicht erreichbar</p>';
@@ -130,18 +130,21 @@ function hrHtml(hr, heute) {
   const lo = Math.max(30, min - 8), hi = max + 8, R = rng(hash('puls'));
   const X = h => 4 + (h / 23) * 312, Y = v => 62 - ((v - lo) / (hi - lo || 1)) * 54;
   // Kugelschreiber-Linie: zwischen den Stunden leicht zittrig, Lücken unterbrechen sie
-  let d = '', prev = null;
+  // Lücken bis 2 h werden überbrückt; ein einzelner Wert zwischen großen Lücken wird ein kleiner Punkt
+  let d = '', prev = null, punkte = '', lauf = 0;
+  const allein = q => { if (q && lauf === 1) punkte += `<circle cx="${f(q.x)}" cy="${f(q.y)}" r="1.6" fill="#e6e6e6"/>`; };
   for (const p of pts) {
     const x = X(p.hour), y = Y(+p.avg_bpm);
-    if (!prev || p.hour - prev.h > 1) d += `M${f(x)} ${f(y)} `;
-    else { const mx = (prev.x + x) / 2, my = (prev.y + y) / 2 + (R() - 0.5) * 3; d += `Q${f(mx)} ${f(my)} ${f(x)} ${f(y)} `; }
+    if (!prev || p.hour - prev.h > 2) { allein(prev); d += `M${f(x)} ${f(y)} `; lauf = 1; }
+    else { const mx = (prev.x + x) / 2, my = (prev.y + y) / 2 + (R() - 0.5) * 3; d += `Q${f(mx)} ${f(my)} ${f(x)} ${f(y)} `; lauf++; }
     prev = { h: p.hour, x, y };
   }
+  allein(prev);
   const now = new Date(), nx = heute ? X(Math.min(23, now.getHours() + now.getMinutes() / 60)) : prev.x;
   return `<div class="sg-hrw"><svg class="sg-hr" viewBox="0 0 320 70" preserveAspectRatio="none" role="img" aria-label="Puls min ${Math.round(min)}, Durchschnitt ${avg}, max ${Math.round(max)}">
       <path d="M4 66 L316 66" stroke="#262626" stroke-width="0.7" stroke-dasharray="1 5" fill="none" vector-effect="non-scaling-stroke"/>
       ${heute ? `<path d="M${f(nx)} 4 L${f(nx)} 66" stroke="#3a3a3a" stroke-width="0.7" stroke-dasharray="1 3" fill="none" vector-effect="non-scaling-stroke"/>` : ''}
-      <path d="${d}" fill="none" stroke="#e6e6e6" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+      <path d="${d}" fill="none" stroke="#e6e6e6" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${punkte}</svg>
     <i class="sg-tip" style="left:${(prev.x / 320 * 100).toFixed(1)}%;top:${(prev.y / 70 * 100).toFixed(1)}%"></i></div>
     <div class="sg-mm">min ${Math.round(min)} · ø ${avg} · max ${Math.round(max)}</div>`;
 }
@@ -179,7 +182,7 @@ function rehaHtml(A) {
   for (const track of plan.tracks) {
     const st = tracks.tracks[track.id] || { level: 1, sessions: 0 };
     const nl = track.levels[st.level];
-    const info = nl ? `level ${st.level} · ${st.sessions || 0}/${nl.unlock.reqSessions} einheiten · ab woche ${nl.unlock.minWeek}${nl.unlock.gate === 'physio' ? ' · physio' : nl.unlock.gate === 'arzt' ? ' · arzt' : ''}` : `level ${st.level} · höchstes`;
+    const info = nl ? `l${st.level} · ${st.sessions || 0}/${nl.unlock.reqSessions}` : `l${st.level} · max`;
     body += `<div class="rh-track"><span class="rh-tn">${esc(track.name)}</span><span class="zr-d">${esc(nb(info))}</span></div>`;
     for (const ex of Reha.levelEx(plan, tracks, track)) body += rehaExHtml(A, ex, day);
   }

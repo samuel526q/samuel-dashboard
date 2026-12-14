@@ -762,3 +762,51 @@ html { min-height: 100lvh; }
 @media (prefers-reduced-motion: reduce) { .zr-glut { display: none; } }
 /* To-dos: Name höchstens zwei Zeilen, ganzer Text auf Antippen */
 .zr.td:not(.open) > .zr-b .zr-l { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* „noch N offen“ im Fluss unter der Liste statt über der Tab-Leiste */
+.hb-rest { position: relative; right: auto; bottom: auto; display: block; margin: 24px 32px 0 48px; text-align: right; }
+
+/* ── Drei Ebenen + Raster, zentral (Review Runde 3) ───────────────────────── */
+:root { --t1: 40px; --t-sek: 30px; --t2: 24px; --t3: 11px; --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; }
+.head h1, .wo-head h1, .hb-title h1 { font: var(--t1)/1 var(--hand); }
+.sek-t, .hb .hb-blk > span:first-child, .hb .hb-blk.zu > span:first-child { font: var(--t-sek)/1 var(--hand); letter-spacing: .5px; }
+.sek-s, .hb .hb-blk .st { font: var(--t3)/16px var(--mono); letter-spacing: .14em; }
+.hb .nd-t, .hb .is-active .nd-t, .zr-l, .wo-rows .zr.ex.now > .zr-b > .zr-t .zr-l, #ln-todos .is-active .nd-t { font-size: var(--t2); }
+.zr-d, .hb .nd-s, .hb-meta .h-sub, .head .h-sub, .sg-mm, .zr-more, .hb-lbl { font-size: var(--t3); }
+/* „jetzt“ nur über Farbe/Glut, nicht über Größe */
+.hb .is-active .nd-t { color: #f2f2f2; }
+/* Zeile: Name und Detail im normalen Fluss; Tippfläche bleibt ≥ 44 px über ein unsichtbares Polster */
+/* Polster unten (12 px) wird von der Detailzeile überlappt, nie der Text: 44 px Tippfläche ohne Lücke */
+.zr-t { min-height: 44px; padding: 6px 0 12px; margin-bottom: -12px; }
+.zr-l { line-height: 26px; }
+.zr-d { margin-top: 2px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zr.open > .zr-b > .zr-d { white-space: normal; }
+/* Touch-Ziele */
+.hb .nd-t, .hb-blk { min-height: 44px; }
+/* Einstellungen in derselben Sprache: Name in Handschrift, eine Mono-Detailzeile, leiser Ring als Knoten */
+.set-z { position: relative; display: flex; gap: 0; min-height: 48px; padding: 0 0 16px 48px; }
+.set-k { position: absolute; left: 14px; top: 14px; width: 9px; height: 9px; border-radius: 50%; border: .9px solid #8a8a8a; }
+.set-z.warn .set-k { border-color: var(--acc); }
+.set-n { font: var(--t2)/26px var(--hand); letter-spacing: .5px; color: #cfcfcf; text-transform: lowercase; padding-top: 6px; }
+.set-a { font: inherit; letter-spacing: inherit; color: #b0b0b0; border-bottom: 1px solid #3a3a3a; min-height: 32px; }
+#ln-settings .lbl { margin: 16px 0 8px 48px; font-size: var(--t3); letter-spacing: .16em; color: #9a9a9a; text-transform: lowercase; }
+#ln-settings .field { margin-left: 48px; width: calc(100% - 48px); }
+#ln-settings .zr-info, #ln-settings .warn-l { margin-left: 48px; }
+#ln-settings .sek-b > .zr-d { margin: 0 0 8px 48px; }
+#ln-settings .zr-more { display: inline-block; margin-right: 24px; }
+/* Start: durchgehend klein */
+.st-satz, .st-sub, .st-date, .st-streak { text-transform: lowercase; }
+/* Workout-Satz-Panel: Knoten statt gefüllter Scheiben, Zahlen leiser, Aktion als Unterstrich-Link */
+.wo-rows .dot i { width: 9px; height: 9px; border: .9px solid #8a8a8a; background: #000; }
+.wo-rows .dot.on i { width: 9px; height: 9px; background: #e6e6e6; border-color: #e6e6e6; }
+.wo-rows .dot.next i { width: 11px; height: 11px; border: 1.2px solid var(--acc); }
+.wo-rows .satz-pm { font-size: var(--t3); letter-spacing: .14em; color: #9a9a9a; }
+.wo-rows .satz-pm button, .wo-rows .stepper button { font-size: 18px; color: #b0b0b0; }
+.wo-rows .set-l { font-size: var(--t3); letter-spacing: .08em; color: #a8a8a8; }
+.wo-rows .rir-r button { height: 44px; font-size: 13px; color: #9a9a9a; }
+.wo-rows .stepper { margin-top: 0; }
+.wo-rows .stepper b { font: 16px/1 var(--mono); color: #e6e6e6; }
+.wo-rows .stepper span { font-size: var(--t3); min-width: 96px; }
+.wo-rows .main-act { min-height: 44px; margin: 8px 0 16px; padding: 0; border: 0; font: var(--t2)/44px var(--hand); color: #e6e6e6; text-transform: lowercase; text-decoration: underline; text-decoration-color: #4a4a4a; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.wo-rows .main-act::before { content: none; }
+#ln-settings .zr-p .zr-more { margin-left: 0; }
+#ln-settings .head .h-sub { text-transform: lowercase; }

@@ -35,8 +35,8 @@ export function render(A) {
 }
 
 function subFor(n) {
-  if (n.type === 'workout') return `${n.workoutInfo && n.workoutInfo.minuten ? `ca. ${n.workoutInfo.minuten} Min · ` : ''}Orb antippen öffnet den Tag`;
-  return [n.dauer || (n.minuten ? `${n.minuten} Min` : ''), 'Orb antippen öffnet den Tag'].filter(Boolean).join(' · ');
+  if (n.type === 'workout') return `${n.workoutInfo && n.workoutInfo.minuten ? `ca. ${n.workoutInfo.minuten} Min · ` : ''}`.replace(/ · $/, '');
+  return [n.dauer || (n.minuten ? `${n.minuten} Min` : '')].filter(Boolean).join(' · ');
 }
 
 function badDay(A, log) {

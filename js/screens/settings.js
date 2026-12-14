@@ -3,7 +3,8 @@ import { NAMES, LABELS, problems, heartbeatInfo, ago } from '../core/content.js'
 import { kurz, shift } from '../core/day.js';
 import * as Reha from '../features/reha.js';
 import { esc, $ } from '../ui/dom.js';
-import { sunSvg, echo } from '../ui/sigil.js';
+import { sunSvg } from '../ui/sigil.js';
+import { zeile, sektion } from '../ui/zeile.js';
 
 function skeleton() {
   const el = $('#s-settings');
@@ -16,67 +17,56 @@ export function render(A) {
   const verbunden = !!(cfg.url && cfg.key);
   const pr = A.res ? problems(A.res) : [];
   const hb = heartbeatInfo(res.heartbeat);
-  const row = (on, text, r = '') => `<div class="set-row${on ? ' on' : ' off'}">${text}${r ? `<small>${r}</small>` : ''}</div>`;
+  // Statuszeile: Name (Handschrift) + eine Mono-Detailzeile; leiser Ring = ok, roter Ring = braucht Aufmerksamkeit
+  const row = (ok, text, r = '') => `<div class="set-z${ok ? '' : ' warn'}"><span class="set-k"></span><div><div class="set-n">${text}</div>${r ? `<div class="zr-d">${r}</div>` : ''}</div></div>`;
   const inhalte = NAMES.map(n => {
     const s = res.status[n] || { quelle: 'fehlt' };
-    const quelle = s.quelle === 'server' ? '' : s.quelle === 'cache' ? 'gespeicherter Stand' : 'fehlt';
-    const wer = s.by ? `${s.by === 'claude' ? 'Claude' : esc(s.by)}${s.at ? `, ${ago(s.at)}` : ''}` : '';
-    return row(s.quelle === 'server', `${esc(LABELS[n] || n)}${s.text ? ` · ${esc(s.text)}` : ''}`, [quelle, s.rev != null ? `rev ${s.rev}` : '', wer].filter(Boolean).join(' · '));
+    const quelle = s.quelle === 'server' ? '' : s.quelle === 'cache' ? 'gespeicherter stand' : 'fehlt';
+    const wer = s.by ? `${s.by === 'claude' ? 'claude' : esc(s.by)}${s.at ? `, ${ago(s.at)}` : ''}` : '';
+    return row(s.quelle === 'server', esc(LABELS[n] || n), [s.text ? esc(s.text) : '', quelle, s.rev != null ? `rev ${s.rev}` : '', wer].filter(Boolean).join(' · '));
   }).join('');
   const pend = A.store ? A.store.pending() : 0;
-  $('#ln-settings').innerHTML = `
-    <div class="head small"><span class="head-orb sun-head">${sunSvg()}</span><div><h1>Einstellungen</h1>${echo('Einstellungen')}<div class="h-sub">App ${esc(A.version)} · ${esc(kurz(A.tag))}</div></div></div>
-    <div class="mark lit">Verbindung</div>
-    <div class="para on-line">
-      ${verbunden ? `Verbunden mit Supabase${A.loadError ? ` · <b>offline</b> (${esc(A.loadError)}), letzter Stand aktiv` : ''}.` : 'Noch nicht verbunden. URL und Key aus deinem Supabase-Projekt eintragen.'}
-      <div class="lbl">Supabase-URL</div>
+  const syncOk = !pend && !(A.store && A.store.error);
+  A.ui.sekDef = A.ui.sekDef || {}; A.ui.sekDef.settings = verbunden ? null : 'verbindung';
+  const verb = `<p class="zr-info">${verbunden ? `verbunden mit supabase${A.loadError ? ` · offline (${esc(A.loadError)}), letzter stand aktiv` : ''}` : 'noch nicht verbunden'}</p>
+      <div class="lbl">supabase-url</div>
       <input class="field" id="set-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….supabase.co" value="${esc(cfg.url)}" aria-label="Supabase-URL">
-      <div class="lbl">Schlüssel (anon key)</div>
+      <div class="lbl">schlüssel (anon key)</div>
       <input class="field" id="set-key" type="password" autocomplete="off" spellcheck="false" placeholder="anon key" value="${esc(cfg.key)}" aria-label="Supabase-Key">
-      <div class="acts"><button class="act go" data-act="set-save">→ speichern und neu laden</button></div>
-    </div>
-    <div class="mark lit">Inhalte & Sync</div>
-    <div class="para on-line">
-      ${inhalte}
-      ${row(!hb.warn, esc(hb.text))}
-      ${pr.length ? pr.map(p => `<p class="warn-l">${esc(p)}</p>`).join('') : '<p class="quiet">Alle Inhalte gültig.</p>'}
-      <p class="quiet">Inhalte (Routinen, Übungen, Plan, To-Dos) pflegt Claude am Laptop. Die App liest sie nur.</p>
-    </div>
-    <div class="mark lit">Status</div>
-    <div class="para on-line">
-      ${row(!pend && !(A.store && A.store.error), pend ? `${pend} Änderung${pend === 1 ? '' : 'en'} warten auf Sync` : 'Alles gesynct')}
+      <button class="zr-more" data-act="set-save"><u>speichern und neu laden</u></button>`;
+  const inh = `${inhalte}${row(!hb.warn, esc(hb.text))}${pr.map(p => `<p class="warn-l">${esc(p)}</p>`).join('')}`;
+  const sync = `${row(syncOk, pend ? `${pend} änderung${pend === 1 ? '' : 'en'} warten` : 'alles gesynct')}
       ${A.store && A.store.error ? `<p class="warn-l">${esc(A.store.error)}</p>` : ''}
-      <div class="acts"><button class="act" data-act="set-sync"><u>jetzt syncen</u></button><button class="act" data-act="set-reload"><u>neu laden</u></button></div>
-    </div>
-    ${rehaHtml(A)}
+      <button class="zr-more" data-act="set-sync"><u>jetzt syncen</u></button><button class="zr-more" data-act="set-reload"><u>neu laden</u></button>`;
+  const rh = rehaHtml(A);
+  $('#ln-settings').innerHTML = `
+    <div class="head small"><span class="head-orb sun-head">${sunSvg()}</span><div><h1>einstellungen</h1><div class="h-sub">app ${esc(A.version)} · ${esc(kurz(A.tag))}</div></div></div>
+    ${sektion(A, 'settings', { id: 'verbindung', titel: 'verbindung', status: verbunden ? (A.loadError ? 'offline' : 'verbunden') : 'nicht verbunden', body: verb, def: A.ui.sekDef.settings })}
+    ${sektion(A, 'settings', { id: 'inhalte', titel: 'inhalte', status: pr.length ? `${pr.length} prüfen` : 'alle gültig', body: inh, def: A.ui.sekDef.settings })}
+    ${sektion(A, 'settings', { id: 'sync', titel: 'sync', status: pend ? `${pend} warten` : 'alles gesynct', body: sync, def: A.ui.sekDef.settings })}
+    ${rh ? sektion(A, 'settings', { id: 'reha', titel: 'reha', status: rh.status, body: rh.body, def: A.ui.sekDef.settings }) : ''}
     <div class="tail"></div>`;
 }
 
 // Reha: Freigaben von Physio/Arzt und manuelle Rückstufung (wie bisher unter Einstellungen), Verlauf der Level-Wechsel
 function rehaHtml(A) {
   const plan = A.content.reha;
-  if (!plan) return '';
+  if (!plan) return null;
   const tr = A.store.get('reha_tracks') && A.store.get('reha_tracks').tracks ? A.store.get('reha_tracks') : Reha.defaultTracks(plan, A.tag);
   const g = tr.gates || {};
   const ask = A.ui.rhDemote;
   const tracks = plan.tracks.map(t => {
     const st = tr.tracks[t.id] || { level: 1 };
-    return `<div class="set-row plain"><span>${esc(t.name)} <small>Level ${st.level}${st.demotedAt ? ` · zurückgestuft ${esc(kurz(st.demotedAt))}` : ''}</small></span>
-      ${st.level > 1 ? (ask === t.id ? `<span><button class="act" data-act="rh-demote-ja" data-t="${esc(t.id)}"><u>ja, Level ${st.level - 1}</u></button> <button class="act q" data-act="rh-demote" data-t="">nein</button></span>`
-        : `<button class="act q" data-act="rh-demote" data-t="${esc(t.id)}">Level runter</button>`) : ''}</div>`;
+    const body = ask === t.id ? `<button class="zr-more" data-act="rh-demote-ja" data-t="${esc(t.id)}"><u>ja, level ${st.level - 1}</u></button><button class="zr-more" data-act="rh-demote" data-t="">nein</button>` : '';
+    return `<div class="set-z${ask === t.id ? ' open' : ''}"><span class="set-k"></span><div><div class="set-n">${esc(t.name)}</div><div class="zr-d">level ${st.level}${st.demotedAt ? ` · zurückgestuft ${esc(kurz(st.demotedAt))}` : ''}${st.level > 1 && ask !== t.id ? ` · <button class="set-a" data-act="rh-demote" data-t="${esc(t.id)}">level runter</button>` : ''}</div>${body}</div></div>`;
   }).join('');
-  const hist = (tr.history || []).slice(-5).reverse().map(h => `<div class="quiet">${esc(kurz(h.date || A.tag))} · ${esc((plan.tracks.find(t => t.id === h.track) || {}).name || h.track)} ${h.from} → ${h.to}${h.reason ? ` · ${esc(h.reason)}` : ''}</div>`).join('');
-  const gate = (k, name) => A.ui.rhGate === k
-    ? `<div class="sub-nd ask"><i></i>${name} jetzt erteilen? Danach kann sofort ein Level frei werden.</div><div class="acts"><button class="act" data-act="rh-gate-ja" data-g="${k}"><u>ja, erteilen</u></button><button class="act q" data-act="rh-gate-nein">nein</button></div>`
-    : `<button class="sub-nd${g[k] ? ' on' : ''}" data-act="rh-gate" data-g="${k}" aria-pressed="${!!g[k]}"><i></i>${name}<span class="r">${g[k] ? 'erteilt' : 'tippen\u00a0=\u00a0erteilen'}</span></button>`;
-  return `<div class="mark lit">Reha</div>
-    <div class="para on-line">
-      <div class="lbl">Freigaben</div>${gate('physio', 'Physio-Freigabe')}${gate('arzt', 'Arzt-Freigabe')}
-      <div class="lbl">Level je Track</div>${tracks}
-      ${plan.tracks.some(t => ((tr.tracks[t.id] || {}).level || 1) > 1) ? '' : '<div class="quiet">Level runter geht ab Level 2.</div>'}
-      <div class="lbl">Zuletzt geändert</div>${hist || '<div class="quiet">Noch keine Level-Wechsel.</div>'}
-      <p class="quiet">Schmerzbremse: über ${Reha.bremse(plan)}/10 geht kein Level hoch.</p>
-    </div>`;
+  const hist = (tr.history || []).slice(-5).reverse().map(h => `<div class="zr-d">${esc(kurz(h.date || A.tag))} · ${esc((plan.tracks.find(t => t.id === h.track) || {}).name || h.track)} ${h.from} → ${h.to}${h.reason ? ` · ${esc(h.reason)}` : ''}</div>`).join('');
+  const gate = (k, name) => zeile({ key: `gate|${k}`, act: 'rh-gate', data: { g: k }, label: name, detail: g[k] ? 'erteilt' : '', done: !!g[k], open: A.ui.rhGate === k,
+    body: `<button class="zr-more" data-act="rh-gate-ja" data-g="${k}"><u>ja, erteilen</u></button><button class="zr-more" data-act="rh-gate-nein">nein</button>` });
+  return { status: `${['physio', 'arzt'].filter(k => g[k]).length}/2 freigaben`, body: `${gate('physio', 'physio-freigabe')}${gate('arzt', 'arzt-freigabe')}
+      <div class="lbl">level je track</div>${tracks}
+      <div class="lbl">zuletzt geändert</div>${hist || '<div class="zr-d">noch keine level-wechsel</div>'}
+      <div class="zr-d">schmerzbremse: über ${Reha.bremse(plan)}/10 kein level hoch</div>` };
 }
 
 export function init(A) {

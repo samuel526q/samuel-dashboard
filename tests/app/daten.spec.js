@@ -75,6 +75,7 @@ test('Ungültige Routinen in Supabase → letzter gültiger Stand + Hinweis; neu
   await app.reload();
   await expect(page.locator('#notes')).toContainText('App-Update nötig');
   await app.go('settings');
+  await page.locator('#ln-settings [data-act="sek"][data-id="inhalte"]').click();
   await expect(page.locator('#ln-settings')).toContainText('App-Update nötig');
 });
 
@@ -87,7 +88,9 @@ test('Einstellungen: Stand je Inhalt, Laptop-Sync ohne Heartbeat → Warnung; Ve
   await page.locator('[data-act="set-save"]').click();
   await app.ready();
   await app.go('settings');
-  await expect(page.locator('#ln-settings')).toContainText('Routinen · 3 Blöcke');
+  await page.locator('#ln-settings [data-act="sek"][data-id="inhalte"]').click();
+  await expect(page.locator('#ln-settings')).toContainText('Routinen');
+  await expect(page.locator('#ln-settings')).toContainText('3 Blöcke');
   await expect(page.locator('#ln-settings')).toContainText('noch kein Lebenszeichen');
   await expect(page.locator('#notes')).not.toContainText('Nicht verbunden');
 });

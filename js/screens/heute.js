@@ -17,8 +17,7 @@ function skeleton() {
   const el = $('#s-heute');
   if (el.firstElementChild) return;
   el.innerHTML = `<div class="pager" id="pager">
-    <section class="pane" id="pane-heute" aria-label="Heute"><div class="scroll hb-sc" id="sc-heute"><div class="hb" id="ln-heute"><svg class="hb-svg" id="hb-svg" aria-hidden="true"></svg><div class="hb-body" id="hb-body"></div></div></div>
-      <div class="hb-rest" id="hb-rest" aria-live="polite"></div></section>
+    <section class="pane" id="pane-heute" aria-label="Heute"><div class="scroll hb-sc" id="sc-heute"><div class="hb" id="ln-heute"><svg class="hb-svg" id="hb-svg" aria-hidden="true"></svg><div class="hb-body" id="hb-body"></div><div class="hb-rest" id="hb-rest" aria-live="polite"></div></div></div></section>
     <section class="pane" id="pane-todos" aria-label="To-Dos"><div class="scroll" id="sc-todos"><div class="line" id="ln-todos"></div></div></section>
   </div>`;
 }
@@ -112,7 +111,7 @@ function nodeHtml(A, n, b, prevDone, log) {
   return `<div class="${cls}" data-id="${esc(n.id)}">${n.active ? '<span class="hb-glow" aria-hidden="true"></span>' : ''}
     <button class="knot" data-act="knot" data-id="${esc(n.id)}" aria-label="${esc(knotLabel)}" aria-pressed="${n.done}"><i></i></button>
     <div class="nd-b">
-      <button class="nd-t" data-act="tap" data-id="${esc(n.id)}" aria-expanded="${open}"><span class="hb-l">${n.active ? NOW_RING : ''}${label}</span></button>
+      <button class="nd-t" data-act="tap" data-id="${esc(n.id)}"${n.done ? '' : ' data-hold="knot"'} aria-expanded="${open}"><span class="hb-l">${n.active ? NOW_RING : ''}${label}</span></button>
       ${detail ? `<div class="nd-s">${detail}</div>` : ''}
       ${PANEL_TYPES.has(n.type) ? `<div class="panel">${open ? panelHtml(A, n, log) : ''}</div>` : ''}
     </div></div>`;
@@ -163,7 +162,7 @@ function routineHtml(A, { k, vid, v, st, n }) {
 // ── Zeichnen: Sonne, Sigil-Linie, Knoten, Rand-Ranke ──────────────────────────────────
 // Zeitplan in Sekunden ab Betreten des Tabs (S.t0). Wird neu gezeichnet, rechnet jedes Element seine Verzögerung
 // relativ zu jetzt – laufende Animationen machen nahtlos weiter, Fertiges steht statisch. Pfade nur bei Änderung neu.
-const LINE = 1.15, KNOT = 1.2, ORB = 1.4, VINE = 2.6, MAX_INTRO = 7.5;
+const LINE = 1.15, KNOT = 1.2, ORB = 0.6, VINE = 1.6, MAX_INTRO = 1.8;
 const STYLE = 'dornen'; // Linienstil; weitere aus dem Entwurf: 'sichel' | 'perlen' | 'doppelt'
 const EASE_L = 'cubic-bezier(.4,.1,.6,.9)', EASE_K = 'cubic-bezier(.5,.1,.5,.9)';
 const S = { t0: -1e9, cursor: ORB, sched: new Map(), flow: null, vine: null, html: '', sig: '' };
@@ -181,6 +180,11 @@ function initDraw(A) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
   let rt = null;
   addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(again, 120); });
+  if (window.ResizeObserver) {
+    let ro = null, rh = 0;
+    const neu = () => { const hb = $('#ln-heute'); if (!hb || ro) return; ro = new ResizeObserver(() => { const h = hb.offsetHeight; if (h === rh) return; rh = h; requestAnimationFrame(() => { S.sig = ''; draw(); }); }); ro.observe(hb); };
+    neu(); setTimeout(neu, 500);
+  }
 }
 
 /** Neue Linienstücke/Knoten einplanen: beim Betreten alles der Reihe nach (bei vielen Routinen gestaucht), danach nur das Neue. */
@@ -201,7 +205,7 @@ function plan(rows, last) {
     S.cursor = t; if (S.flow > t) S.flow = t; if (S.vine > t) S.vine = t - VINE;
   }
   let sc = 1;
-  if (intro) { const tot = neu.reduce((a, x) => a + x[1], 0); if (ORB + tot > MAX_INTRO) sc = Math.max(0.4, (MAX_INTRO - ORB) / tot); }
+  if (intro) { const tot = neu.reduce((a, x) => a + x[1], 0); if (ORB + tot > MAX_INTRO) sc = Math.max(0.04, (MAX_INTRO - ORB) / tot); }
   let cur = Math.max(t, S.cursor);
   for (const [k, d] of neu) { S.sched.set(k, { s: cur, d: d * sc }); cur += d * sc; }
   S.cursor = cur;
@@ -214,8 +218,10 @@ function strikes(rows) {
   for (const r of rows) {
     const l = r.el.querySelector('.hb-l'); if (!l) continue;
     const now = l.querySelector('.hb-now'); if (now) now.style.animationDelay = `-${ph}s`;
+    const sw = Math.round(l.offsetWidth + 8), alt = l.querySelector('.hb-strike');
+    if (alt && (!r.done || +alt.getAttribute('width') !== sw)) alt.remove();
     if (!r.done || l.querySelector('.hb-strike')) continue;
-    const sw = Math.round(l.offsetWidth + 8), Ri = rng(hash(r.id) + 5), f = n => n.toFixed(1);
+    const _w = sw, Ri = rng(hash(r.id) + 5), f = n => n.toFixed(1);
     const d = `M2 ${f(16 + Ri() * 2)} C${f(sw * 0.3)} ${f(13 + Ri() * 3)} ${f(sw * 0.6)} ${f(18 + Ri() * 3)} ${sw - 2} ${f(15 + Ri() * 2)}`;
     const k = S.sched.get(`K:${r.id}`), a = k ? due(k.s + k.d, 0.8) : null;
     l.insertAdjacentHTML('beforeend', `<svg class="hb-strike${a ? ' anim' : ''}" aria-hidden="true" width="${sw}" height="30" viewBox="0 0 ${sw} 30"${a ? ` style="--d:${a.d}s"` : ''}><path pathLength="100" d="${d}"/></svg>`);
@@ -254,7 +260,7 @@ function svgHtml(hb, rel, W, H, sx, sy, rows, last) {
   out.push(`<g fill="none" stroke-linecap="round" stroke-linejoin="round"${fa ? ` class="fadein" style="${sty(fa)}"` : ''}><path d="${hdr}" stroke="#4a4a4a" stroke-width="0.8"/><path d="${rowDivs}" stroke="#262626" stroke-width="0.8"/></g>`);
   // Sonne: wächst weich radial
   const su = sun(sx, sy, STYLE), og = due(0, ORB);
-  out.push(`${og ? `<mask id="hbOm" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><circle class="og" cx="${sx}" cy="${sy}" r="1" fill="url(#hbSoft)" style="transform-origin:${sx}px ${sy}px;${sty(og)}"/></mask>` : ''}<g fill="none" stroke-linecap="round" stroke-linejoin="round"${og ? ' mask="url(#hbOm)"' : ''}><path d="${su.dots}" stroke="#6a6a6a" stroke-width="0.7" stroke-dasharray="1 5"/><path d="${su.d}" stroke="#e6e6e6" stroke-width="0.8"/><path d="${su.red}" stroke="${ACC}" stroke-width="0.8"/></g>`);
+  out.push(`${og ? `<mask id="hbOm" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><circle class="og" cx="${sx}" cy="${sy}" r="1" fill="url(#hbSoft)" style="transform-origin:${sx}px ${sy}px;${sty(og)}"/></mask>` : ''}<g fill="none" stroke-linecap="round" stroke-linejoin="round"${og ? ' mask="url(#hbOm)"' : ''}><path d="${su.dots}" stroke="#6a6a6a" stroke-width="0.7" stroke-dasharray="1 5"/><path d="${su.d}" stroke="#e6e6e6" stroke-width="0.8"/><path d="${su.red}" stroke="#9a9a9a" stroke-width="0.8"/></g>`);
   // Heute-Linie: Segment (Wischkante) → Knoten (Kritzel) → nächstes Segment …
   let prev = { x: sx, y: sy + 28 }, flowD = '', tips = '', line = '';
   for (let i = 0; i <= last; i++) {
@@ -396,7 +402,7 @@ function todosHtml(A) {
       const lang = kurz !== String(it.text) || kurz.length > 48;
       const info = voll && lang ? `<p class="zr-info">${esc(it.text)}</p>` : '';
       return zeile({ key: `td|${it.id}`, act: 'todo', tap: lang ? 'todo-open' : 'todo', hold: d ? null : 'todo', data: { id: it.id },
-        label: kurz, detail: d ? 'wird übertragen' : '', done: d, now: it === nx && g.name === def, open: voll, body: info, cls: 'td' });
+        label: kurz, detail: '', done: d, now: it === nx && g.name === def, open: voll, body: info, cls: 'td' });
     }).join('');
     html += sektion(A, 'todos', { id: g.name, titel: g.name, status: n ? `${n} offen` : 'erledigt', body, def });
   }

@@ -92,7 +92,8 @@ const SZENEN = [
     await p.locator('#ln-koerper [data-act="wu-step"]').first().click(); await p.waitForTimeout(200);
     await p.evaluate(() => { const m = document.querySelector('#ln-koerper .sek[data-sek="rest"]'); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
   { name: '21-einstellungen-reha', time: '10:00', hash: 'settings', rows: { ...REHA, reha_tracks: TRACKS2 }, act: async p => {
-    await p.locator('#ln-settings [data-act="rh-gate"][data-g="physio"]').click(); await p.waitForTimeout(200);
+    await p.locator('#ln-settings [data-act="sek"][data-id="reha"]').click(); await p.waitForTimeout(200);
+    await p.locator('#ln-settings .zr-k[data-act="rh-gate"][data-g="physio"]').click(); await p.waitForTimeout(200);
     await p.evaluate(() => { const m = [...document.querySelectorAll('#ln-settings .mark')].find(e => /Reha/i.test(e.textContent)); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
 ];
 

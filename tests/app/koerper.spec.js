@@ -109,7 +109,8 @@ test('Einstellungen → Reha: Physio-Freigabe setzen, Level manuell runter (mit 
   const app = await openApp(page, { rows: { reha_tracks: { _v: 1, tracks: { extension: { level: 2, sessions: 4 }, quad: { level: 1, sessions: 0 }, feet: { level: 1 }, flexion: { level: 1 }, hip: { level: 1 }, gait: { level: 1 } }, gates: { physio: false, arzt: false }, history: [] } } });
   await app.go('settings');
   const s = page.locator('#ln-settings');
-  await s.locator('[data-act="rh-gate"][data-g="physio"]').click();
+  await s.locator('[data-act="sek"][data-id="reha"]').click();
+  await s.locator('.zr-k[data-act="rh-gate"][data-g="physio"]').click();
   await s.locator('[data-act="rh-gate-ja"][data-g="physio"]').click();
   await app.settle();
   expect(app.val('reha_tracks').gates.physio).toBe(true);
@@ -136,11 +137,12 @@ test('Review I5: Titel zum Aufklappen sind 44 px hoch; Freigabe erst nach Rückf
 
   await app.go('settings');
   const s = page.locator('#ln-settings');
-  await expect(s).toContainText('Noch keine Level-Wechsel');
-  await s.locator('[data-act="rh-gate"][data-g="arzt"]').click();
+  await s.locator('[data-act="sek"][data-id="reha"]').click();
+  await expect(s).toContainText('noch keine level-wechsel');
+  await s.locator('.zr-k[data-act="rh-gate"][data-g="arzt"]').click();
   await app.settle();
   expect(app.val('reha_tracks')?.gates?.arzt ?? false).toBe(false); // Rückfrage, noch nichts gespeichert
   await s.locator('[data-act="rh-gate-nein"]').click();
-  await expect(s.locator('[data-act="rh-gate"][data-g="arzt"]')).toContainText('tippen = erteilen');
+  await expect(s.locator('.zr-k[data-act="rh-gate"][data-g="arzt"]')).toHaveAttribute('aria-pressed', 'false');
   expect(app.errors).toEqual([]);
 });

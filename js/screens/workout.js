@@ -234,8 +234,8 @@ export function init(A) {
     if (saved && workout) save(A, { ...W.planSession(workout, { ort: o, state: A.store.get(W.STATE) }), warmup: W.normWkt(A.store.get(W.KEY(A.tag))).warmup });
     A.render(true);
   };
-  A.actions['wo-open'] = el => { const i = +el.dataset.i; A.ui.woOpen = A.ui.woOpen === i ? -1 : i; A.ui.woSwap = null; A.ui.woIns = null; A.ui.woVal = null; A.ui.woMehr = null; A.render(true); };
-  A.actions['wo-warm'] = () => { const { wkt, workout } = get(); const wu = warmupOf(A, workout, wkt); const open = A.ui.woWarm ?? (wu && !warmupDone(wkt, wu) && W.satzSumme(wkt) === 0); A.ui.woWarm = !open; A.render(true); };
+  A.actions['wo-open'] = el => { const i = +el.dataset.i; A.ui.woOpen = A.ui.woOpen === i ? -1 : i; if (A.ui.woOpen >= 0) A.ui.woWarm = false; A.ui.woSwap = null; A.ui.woIns = null; A.ui.woVal = null; A.ui.woMehr = null; A.render(true); };
+  A.actions['wo-warm'] = () => { const { wkt, workout } = get(); const wu = warmupOf(A, workout, wkt); const open = A.ui.woWarm ?? (wu && !warmupDone(wkt, wu) && W.satzSumme(wkt) === 0); A.ui.woWarm = !open; if (A.ui.woWarm) A.ui.woOpen = -1; A.render(true); };
   // Warm-up-Schritt: Tippen hakt ab (Zeit-Schritt: startet den Timer, nach Ablauf abgehakt), lang drücken = sofort
   const stepSet = (id, an) => { if (an) markiere(`wu|${id}`); upd(w => { const x = structuredClone(w); if (an) x.warmup.done[id] = true; else delete x.warmup.done[id]; return x; }); if (an) haptic(14); };
   A.actions['wo-step'] = el => {

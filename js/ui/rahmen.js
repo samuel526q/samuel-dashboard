@@ -40,12 +40,11 @@ function markup(tag, tab, W, H, still) {
   return `<defs><radialGradient id="${id}s"><stop offset="0" stop-color="#fff"/><stop offset="0.78" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
     <mask id="${id}t" maskUnits="userSpaceOnUse" x="-60" y="-60" width="${W + 120}" height="${H + 120}"><path class="r-sp" d="${blob(W, 0, sT)}" fill="url(#${id}s)" style="${sp(`${W}px 0px`, 0.2)}"/></mask>
     <mask id="${id}b" maskUnits="userSpaceOnUse" x="-60" y="-60" width="${W + 120}" height="${H + 120}"><path class="r-sp" d="${blob(0, H, sB)}" fill="url(#${id}s)" style="${sp(`0px ${H}px`, 0.7)}"/></mask></defs>
-  <g stroke="#121212" stroke-width="26" stroke-linecap="butt"><line x1="${W + 10}" y1="${H - 184}" x2="${W + 10}" y2="${H - 4}"/><line x1="${W - 68}" y1="${H - 139}" x2="${W + 88}" y2="${H - 49}"/><line x1="${W - 68}" y1="${H - 49}" x2="${W + 88}" y2="${H - 139}"/></g>
   <path d="M${W - 46} 0 A46 46 0 0 0 ${W} 46 M${W - 74} 0 A74 74 0 0 0 ${W} 74 M${W - 108} 0 A108 108 0 0 0 ${W} 108 M${W - 150} 0 A150 150 0 0 0 ${W} 150" fill="none" stroke="#1c1c1c" stroke-width="0.7" stroke-dasharray="1 4"/>
   <path d="M0 ${H - 46} A46 46 0 0 1 46 ${H} M0 ${H - 74} A74 74 0 0 1 74 ${H} M0 ${H - 108} A108 108 0 0 1 108 ${H}" fill="none" stroke="#1c1c1c" stroke-width="0.7" stroke-dasharray="1 4"/>
   <g mask="url(#${id}t)" stroke-linecap="round" stroke-linejoin="round">
-    <g transform="translate(${W + 8} -8) rotate(45)">${layers(T.e, [0.14, 0.24, 0.5], true)}</g>
-    <g transform="translate(${W} 0) scale(-1 1)">${layers(T.w, [0.14, 0.24, 0.5], true)}</g>
+    <g transform="translate(${W + 8} -8) rotate(45)">${layers(T.e, [0.14, 0.24, 0.5], false)}</g>
+    <g transform="translate(${W} 0) scale(-1 1)">${layers(T.w, [0.14, 0.24, 0.5], false)}</g>
   </g>
   <g mask="url(#${id}b)" stroke-linecap="round" stroke-linejoin="round">
     <g transform="translate(-8 ${H + 8}) rotate(225)">${layers(B.e, [0.12, 0.2, 0.42], false)}</g>

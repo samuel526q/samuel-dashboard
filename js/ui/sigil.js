@@ -264,8 +264,8 @@ export function sunSvg(cls = '', style = 'dornen') {
     `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#ff3b2f" stop-opacity=".8"/><stop offset=".3" stop-color="#ff3b2f" stop-opacity=".3"/><stop offset="1" stop-color="#ff3b2f" stop-opacity="0"/></radialGradient></defs>` +
     `<circle class="sun-glow" cx="50" cy="50" r="24" fill="url(#${id})"/>` +
     `<g fill="none" stroke-linecap="round" stroke-linejoin="round">` +
-    `<path d="${s.dots}" stroke="#7a2a24" stroke-width="0.7" stroke-dasharray="1 4"/><path d="${s.d}" stroke="#e6e6e6" stroke-width="0.7"/>` +
-    `<path d="${s.curls}" style="stroke:var(--acc)" stroke-width="0.8"/><path d="${s.red}" style="stroke:var(--acc)" stroke-width="0.8"/></g>` +
+    `<path d="${s.dots}" stroke="#5a5a5a" stroke-width="0.7" stroke-dasharray="1 4"/><path d="${s.d}" stroke="#e6e6e6" stroke-width="0.7"/>` +
+    `<path d="${s.curls}" stroke="#9a9a9a" stroke-width="0.8"/><path d="${s.red}" stroke="#9a9a9a" stroke-width="0.8"/></g>` +
     `<circle cx="50" cy="50" r="2.4" style="fill:var(--acc)"/><circle cx="50" cy="50" r="0.9" fill="#ffe8e0"/></svg>`;
 }
 export function echo() { return ''; } // Verfeinerung 14.12.: ein Titel pro Tab, kein Echo mehr
