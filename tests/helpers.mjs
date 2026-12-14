@@ -223,5 +223,5 @@ export class App {
 // ── UI-Bausteine ─────────────────────────────────────────────────────────────────────
 /** Knoten der Tageslinie (Heute) bzw. der To-Do-Linie. */
 export const nd = (page, id) => page.locator(`#ln-heute .nd[data-id="${id}"]`);
-export const todo = (page, id) => page.locator(`#ln-todos .nd[data-id="${id}"]`);
+export const todo = (page, id) => page.locator(`#ln-todos .zr[data-z="td|${id}"]`);
 

@@ -121,7 +121,7 @@ function exHtml(A, wkt, u, i, active) {
   if (open) body = `${u.hinweis ? (A.ui.woInfo === i ? `<p class="zr-info">${esc(u.hinweis)}</p>` : `<button class="zr-more" data-act="wo-info" data-i="${i}"><u>notiz</u></button>`) : ''}${panelHtml(A, wkt, u, i)}`;
   // Zeit-Übung: Knoten startet den Timer; lang drücken trägt den Satz sofort ein
   const zeit = !!u.sek && !done && !wkt.fertig;
-  return zeile({ key: `ex|${i}|${u.ex}`, act: zeit ? 'wo-timer' : 'wo-open', tap: 'wo-open', hold: !done && !wkt.fertig ? 'wo-log' : null, data: { i }, label: ex.name, detail: esc(det), done, now: active, open, body, timer: zeit ? u.sek : null, cls: `ex${aus ? ' skipped' : ''}` });
+  return zeile({ key: `ex|${i}|${u.ex}`, act: zeit ? 'wo-timer' : 'wo-open', tap: 'wo-open', hold: !done && !wkt.fertig ? 'wo-log' : null, data: { i }, label: ex.name, detail: esc(det), done, teil: n > 0 || aus, now: active, open, body, timer: zeit ? u.sek : null, cls: `ex${aus ? ' skipped' : ''}` });
 }
 const saetze = n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`;
 const fmtKg = kg => String(Math.round(kg * 100) / 100).replace('.', ',');

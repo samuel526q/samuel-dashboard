@@ -49,55 +49,87 @@ const attrs = data => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)
 /**
  * key: stabil + eindeutig · act: Aktion beim Antippen (Knoten und Name) · tap: eigene Aktion für den Namen (z. B. aufklappen)
  * hold: Aktion bei langem Drücken · label: Name (Text) · detail: Mono-Zeile (HTML, vom Aufrufer escaped) · body: aufgeklappt
+ * teil: angefangen (z. B. erster Satz) → die Ranke reicht bis hierher
  * timer: Dauer in s → während er läuft, zeichnet sich die Linie und die Detailzeile zeigt den Countdown
  */
-export function zeile({ key, act, tap = null, hold = null, data = {}, label, detail = '', done = false, now = false, open = false, body = '', timer = null, cls = '' }) {
+export function zeile({ key, act, tap = null, hold = null, data = {}, label, detail = '', done = false, teil = false, now = false, open = false, body = '', timer = null, cls = '' }) {
   const d = attrs(data), lauf = timerLaeuft(key), rest = lauf ? timerRest(key) : null;
   const det = lauf ? `<span class="zr-tm" data-zt="${esc(key)}">${mmss(rest)}</span> · halten = sofort` : detail;
   const hd = hold ? ` data-hold="${hold}"` : '';
-  return `<div class="zr${done ? ' done' : ''}${now ? ' now' : ''}${open ? ' open' : ''}${lauf ? ' tm' : ''}${cls ? ` ${cls}` : ''}" data-z="${esc(key)}"${lauf ? ` data-tdur="${T.cur.dauer}" data-tstart="${T.cur.start}"` : ''}>
+  return `<div class="zr${done ? ' done' : ''}${teil && !done ? ' teil' : ''}${now ? ' now' : ''}${open ? ' open' : ''}${lauf ? ' tm' : ''}${cls ? ` ${cls}` : ''}" data-z="${esc(key)}"${lauf ? ` data-tdur="${T.cur.dauer}" data-tstart="${T.cur.start}"` : ''}>
     <svg class="zr-ln" aria-hidden="true"></svg>
     <button class="zr-k" data-act="${act}"${d}${hd} aria-label="${esc(label)} ${done ? 'zurücknehmen' : timer ? 'Timer starten' : 'abhaken'}" aria-pressed="${done}"></button>
     <div class="zr-b"><button class="zr-t" data-act="${tap || act}"${d}${hd}${tap ? ` aria-expanded="${open}"` : ''}><span class="zr-l">${esc(label)}</span></button>
       ${det ? `<div class="zr-d">${det}</div>` : ''}${open && body ? `<div class="zr-p">${body}</div>` : ''}</div></div>`;
 }
 
-/** Linie, Knoten und Durchstreichen aller Zeilen in `root` zeichnen (nur was sich geändert hat). */
+/** Linie, Knoten und Durchstreichen aller Zeilen in `root` (nur was sich geändert hat).
+ *  Linien-Logik wie auf Heute: Die Ranke einer Liste existiert nur bis zum letzten erreichten Punkt (erledigt oder
+ *  angefangen, Klasse `teil`). Davor ist nichts. Wird ein Punkt erreicht, zieht der Stift Stück für Stück zum Knoten,
+ *  eine Glut blitzt an der Spitze, dann wird gekritzelt und durchgestrichen. Jede Zeile trägt ihr Stück der Ranke
+ *  (Knoten → nächste Zeile, oben → Knoten); die Stücke sind flach gezeichnet und passen nahtlos aneinander. */
+const LX = 20, KY = 20, SPEED = 0.55; // px pro ms (≈ Tab-Wechsel-Ranke)
+const stand = new Map(); // key → zuletzt gezeichnete Abdeckung (0 nichts, 1 bis Knoten, 2 ganz)
 export function zeichne(root) {
   if (!root) return;
-  for (const el of root.querySelectorAll('.zr')) {
-    const svg = el.querySelector(':scope > .zr-ln'), l = el.querySelector(':scope > .zr-b .zr-l');
-    if (!svg || !el.offsetParent) continue;
-    const key = el.dataset.z, h = el.offsetHeight, done = el.classList.contains('done'), now = el.classList.contains('now');
-    const tm = el.dataset.tdur ? `${el.dataset.tstart}` : '';
-    const sig = `${h}|${+done}|${+now}|${tm}`;
-    if (svg.dataset.sig === sig) continue;
-    svg.dataset.sig = sig;
-    const anim = done && istFrisch(key) && !reducedMotion();
-    const R = rng(hash(key)), x = 20 + (R() - 0.5) * 4, ky = 20;
-    svg.setAttribute('width', 40); svg.setAttribute('height', h); svg.setAttribute('viewBox', `0 0 40 ${h}`);
-    // Linie: dornige Ranke durch die ganze Zeile (oben rein, unten raus). Erledigt = hell, offen = leise.
-    const g = lineSig(x, -2, x + (R() - 0.5) * 3, h + 2, R, 0.55, 'dornen');
-    let out = `<path d="${g.d}" fill="none" stroke="${done ? '#e6e6e6' : '#4c4c4c'}" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>`;
-    if (tm) {
-      const dauer = +el.dataset.tdur, verg = (Date.now() - +el.dataset.tstart) / 1000;
-      out += `<path class="zr-tz" pathLength="1000" d="${g.spine}" fill="none" stroke="${ACC}" stroke-width="1.1" stroke-linecap="round" style="animation-duration:${dauer}s;animation-delay:-${verg.toFixed(1)}s"/>`;
-    }
-    if (done) {
-      const k = scrib(x, ky, 7, 40, rng(hash(`K${key}`)));
-      out += `<path${anim ? ' class="zr-seg" pathLength="1000"' : ''} d="${k.d}" fill="none" stroke="#e6e6e6" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>`;
-    } else if (now || tm) {
-      out += `<circle class="zr-now" cx="${f(x)}" cy="${ky}" r="4.5" fill="none" stroke="${ACC}" stroke-width="1.2"/><circle cx="${f(x)}" cy="${ky}" r="1.4" fill="${ACC}"/>`;
-    } else out += `<path d="${ring(x, ky, 3.6)}" fill="#000" stroke="#8a8a8a" stroke-width="0.9"/>`;
-    svg.innerHTML = out;
-    // Durchstreichen, sobald der Knoten gekritzelt ist
-    const alt = l && l.querySelector('.hb-strike');
-    if (alt) alt.remove();
-    if (done && l) {
-      const sw = Math.round(l.offsetWidth + 8), Ri = rng(hash(key) + 5);
-      const d = `M2 ${f(16 + Ri() * 2)} C${f(sw * 0.3)} ${f(13 + Ri() * 3)} ${f(sw * 0.6)} ${f(18 + Ri() * 3)} ${sw - 2} ${f(15 + Ri() * 2)}`;
-      l.insertAdjacentHTML('beforeend', `<svg class="hb-strike${anim ? ' anim' : ''}" aria-hidden="true" width="${sw}" height="30" viewBox="0 0 ${sw} 30"${anim ? ' style="--d:.85s"' : ''}><path pathLength="100" d="${d}"/></svg>`);
-    }
+  const gruppen = new Set();
+  for (const el of root.querySelectorAll('.zr')) gruppen.add(el.parentElement);
+  const rm = reducedMotion();
+  for (const par of gruppen) {
+    const rows = [...par.children].filter(e => e.classList.contains('zr') && e.offsetParent);
+    let last = -1;
+    rows.forEach((el, i) => { if (el.classList.contains('done') || el.classList.contains('teil')) last = i; });
+    let t = 0; // laufende Verzögerung in ms innerhalb der Liste
+    rows.forEach((el, i) => {
+      const svg = el.querySelector(':scope > .zr-ln'), l = el.querySelector(':scope > .zr-b .zr-l');
+      if (!svg) return;
+      const key = el.dataset.z, h = el.offsetHeight, done = el.classList.contains('done'), now = el.classList.contains('now');
+      const nx = rows[i + 1], yN = nx ? nx.offsetTop - el.offsetTop : h;
+      const cov = i < last ? 2 : i === last ? 1 : 0;
+      const vor = stand.has(key) ? stand.get(key) : cov; stand.set(key, cov);
+      const tm = el.dataset.tdur ? `${el.dataset.tstart}` : '';
+      const fr = done && istFrisch(key);
+      const sig = `${h}|${yN}|${cov}|${+done}|${+now}|${tm}|${+fr}`;
+      if (svg.dataset.sig === sig && vor === cov) return;
+      svg.dataset.sig = sig;
+      svg.setAttribute('width', 40); svg.setAttribute('height', Math.max(h, yN)); svg.setAttribute('viewBox', `0 0 40 ${Math.max(h, yN)}`);
+      let out = '';
+      // Ranke: oberes Stück (Zeilenanfang → Knoten) nur wenn nicht erste Zeile, unteres Stück (Knoten → nächste Zeile)
+      const stueck = (y0, y1, neu, seed) => {
+        if (y1 - y0 < 2) return '';
+        const g = lineSig(LX, y0, LX, y1, rng(hash(seed)), 1, 'dornen', true);
+        const dur = Math.max(90, (y1 - y0) / SPEED);
+        const an = neu && !rm ? ` class="zr-seg" pathLength="1000" style="animation-duration:${dur.toFixed(0)}ms;animation-delay:${t.toFixed(0)}ms"` : '';
+        if (neu && !rm) t += dur;
+        return `<path${an} d="${g.d}" fill="none" stroke="#e6e6e6" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>`;
+      };
+      if (cov >= 1 && i > 0) out += stueck(0, KY - 5, vor < 1, `o${key}`);
+      const ank = t; // Ankunft am Knoten
+      if (cov >= 1 && vor < 1 && !rm && i > 0) out += `<circle class="zr-glut" cx="${LX}" cy="${KY - 5}" r="2.2" fill="${ACC}" style="animation-delay:${ank.toFixed(0)}ms"/>`;
+      if (cov === 2) out += stueck(KY + 5, yN, vor < 2, `u${key}`);
+      if (tm) {
+        const dauer = +el.dataset.tdur, verg = (Date.now() - +el.dataset.tstart) / 1000;
+        const g = lineSig(LX, KY + 5, LX, h - 4, rng(hash(`t${key}`)), 1, 'dornen', true);
+        out += `<path class="zr-tz" pathLength="1000" d="${g.spine}" fill="none" stroke="${ACC}" stroke-width="1.1" stroke-linecap="round" style="animation-duration:${dauer}s;animation-delay:-${verg.toFixed(1)}s"/>`;
+      }
+      // Knoten: gekritzelt (erledigt), roter Ring (jetzt / Timer), sonst leiser Ring
+      const anim = done && !rm && (fr || cov > vor);
+      if (done) {
+        const k = scrib(LX, KY, 7, 40, rng(hash(`K${key}`)));
+        out += `<path${anim ? ` class="zr-seg" pathLength="1000" style="animation-duration:450ms;animation-delay:${ank.toFixed(0)}ms"` : ''} d="${k.d}" fill="none" stroke="#e6e6e6" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+      } else if (now || tm) {
+        out += `<circle class="zr-now" cx="${LX}" cy="${KY}" r="4.5" fill="none" stroke="${ACC}" stroke-width="1.2"/><circle cx="${LX}" cy="${KY}" r="1.4" fill="${ACC}"/>`;
+      } else out += `<path d="${ring(LX, KY, 3.6)}" fill="#000" stroke="${cov ? '#9a9a9a' : '#6a6a6a'}" stroke-width="0.9"/>`;
+      svg.innerHTML = out;
+      // Durchstreichen, sobald der Knoten gekritzelt ist
+      const alt = l && l.querySelector('.hb-strike');
+      if (alt) alt.remove();
+      if (done && l) {
+        const sw = Math.round(l.offsetWidth + 8), Ri = rng(hash(key) + 5);
+        const d = `M2 ${f(16 + Ri() * 2)} C${f(sw * 0.3)} ${f(13 + Ri() * 3)} ${f(sw * 0.6)} ${f(18 + Ri() * 3)} ${sw - 2} ${f(15 + Ri() * 2)}`;
+        l.insertAdjacentHTML('beforeend', `<svg class="hb-strike${anim ? ' anim' : ''}" aria-hidden="true" width="${sw}" height="30" viewBox="0 0 ${sw} 30"${anim ? ` style="--d:${((ank + 400) / 1000).toFixed(2)}s"` : ''}><path pathLength="100" d="${d}"/></svg>`);
+      }
+    });
   }
 }
 

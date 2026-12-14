@@ -9,9 +9,14 @@ const NS = 'http://www.w3.org/2000/svg';
 let seq = 0, frame = null, last = null;
 /** Volle physische Höhe: iOS meldet in der Home-Bildschirm-App innerHeight manchmal ohne den Streifen unter dem Home-Indikator.
  *  Die Motive sollen bis an den echten Displayrand reichen, also im Hochformat die Bildschirmhöhe nehmen. */
+const lvh = () => {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none';
+  document.body.appendChild(d); const h = d.getBoundingClientRect().height; d.remove(); return h;
+};
 export const fullH = () => {
   const sa = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-  return Math.max(innerHeight, document.documentElement.clientHeight, sa && innerWidth < innerHeight ? screen.height : 0);
+  return Math.ceil(Math.max(innerHeight, document.documentElement.clientHeight, lvh(), sa && innerWidth < innerHeight ? screen.height : 0));
 };
 
 /** Drei Tiefenschichten eines Motivs (Tunnel-Effekt). red = rote Ader nur in der vordersten Schicht. */

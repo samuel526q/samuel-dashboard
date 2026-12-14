@@ -374,32 +374,31 @@ function todosHtml(A) {
   const isDone = id => !!(haken[id] && !haken[id].rueckgaengig);
   const offen = items.filter(x => !isDone(x.id)).length;
   let html = `<div class="head small"><span class="head-orb sun-head">${sunSvg()}</span>
-    <div><h1>To-Dos</h1>${echo('To-Dos')}<div class="h-sub">${td ? `${offen} offen · aus deiner Liste` : 'noch nicht geladen'}</div></div>
-    <div class="h-side"><button class="h-tab" data-act="to-heute">← Heute</button></div></div>`;
-  if (!td) return html + `<p class="empty">Die Liste kommt vom Laptop. Sobald der Sync-Dienst läuft oder eine Claude-Session startet, stehen hier deine To-Dos.</p>`;
+    <div><h1>to-dos</h1><div class="h-sub">${td ? `${offen} offen` : 'noch keine daten'}</div></div>
+    <div class="h-side"><button class="h-tab" data-act="to-heute">← heute</button></div></div>`;
+  if (!td) return html + `<p class="empty">noch keine daten</p>`;
   const groups = [];
   for (const it of items) {
-    const g = it.heute ? 'Heute' : (it.gruppe || 'Weitere');
+    const g = it.heute ? 'heute' : String(it.gruppe || 'weitere').toLowerCase();
     let grp = groups.find(x => x.name === g);
     if (!grp) groups.push(grp = { name: g, items: [] });
     grp.items.push(it);
   }
-  groups.sort((a, b) => (b.name === 'Heute') - (a.name === 'Heute'));
-  let prev = true, aktiv = null;
-  for (const g of groups) for (const it of g.items) if (!aktiv && !isDone(it.id)) aktiv = it.id;
+  groups.sort((a, b) => (b.name === 'heute') - (a.name === 'heute'));
+  // Akkordeon: standardmäßig die erste Gruppe mit offenen Punkten
+  const def = (groups.find(g => g.items.some(x => !isDone(x.id))) || groups[0] || {}).name || null;
+  A.ui.sekDef = A.ui.sekDef || {}; A.ui.sekDef.todos = def;
   for (const g of groups) {
-    html += `<div class="todo-g">${esc(g.name)}</div>`;
-    prev = false;
-    for (const it of g.items) {
-      const d = isDone(it.id);
-      const act = it.id === aktiv, voll = act || A.ui.todoOpen === it.id;
-      const kurzText = anzeige(it.text);
-      html += `<div class="nd${d ? ' is-done keep-s' : ''}${act ? ' is-active' : ''}${prev ? ' prev-done' : ''}" data-id="${esc(it.id)}">
-        <button class="knot" data-act="todo" data-id="${esc(it.id)}" aria-label="${esc(it.text)} ${d ? 'zurücknehmen' : 'abhaken'}" aria-pressed="${d}"><i></i></button>
-        <div class="nd-b"><button class="nd-t todo-t${voll ? '' : ' clamp'}" data-act="todo-open" data-id="${esc(it.id)}" aria-expanded="${voll}" title="${esc(it.text)}">${esc(voll ? it.text : kurzText)}</button>
-        ${d ? '<div class="nd-s">wird in die Liste übertragen</div>' : ''}</div></div>`;
-      prev = d;
-    }
+    const n = g.items.filter(x => !isDone(x.id)).length;
+    const nx = g.items.find(x => !isDone(x.id));
+    const body = g.items.map(it => {
+      const d = isDone(it.id), kurz = anzeige(it.text), voll = A.ui.todoOpen === it.id;
+      const lang = kurz !== String(it.text) || kurz.length > 48;
+      const info = voll && lang ? `<p class="zr-info">${esc(it.text)}</p>` : '';
+      return zeile({ key: `td|${it.id}`, act: 'todo', tap: lang ? 'todo-open' : 'todo', hold: d ? null : 'todo', data: { id: it.id },
+        label: kurz, detail: d ? 'wird übertragen' : '', done: d, now: it === nx && g.name === def, open: voll, body: info, cls: 'td' });
+    }).join('');
+    html += sektion(A, 'todos', { id: g.name, titel: g.name, status: n ? `${n} offen` : 'erledigt', body, def });
   }
   html += `<div class="tail"></div>`;
   return html;
@@ -519,7 +518,7 @@ export function init(A) {
     const cur = items[id];
     items[id] = cur && !cur.rueckgaengig ? { ...cur, rueckgaengig: true, t: new Date().toISOString() } : { t: new Date().toISOString(), tag: A.tag, text: it.text };
     A.store.set('todo_haken', { ...h, items });
-    if (!(cur && !cur.rueckgaengig)) haptic(14);
+    if (!(cur && !cur.rueckgaengig)) { haptic(14); markiere(`td|${id}`); }
     A.render(true);
   };
 

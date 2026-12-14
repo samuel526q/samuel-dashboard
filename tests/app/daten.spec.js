@@ -97,16 +97,18 @@ test('To-Dos: Gruppen, HTML als Text (B24); Haken → todo_haken; nochmal = zur�
   await app.go('heute');
   await page.locator('[data-act="to-todos"]').click();
   const ln = page.locator('#ln-todos');
-  await expect(ln.locator('.todo-g').first()).toHaveText('Heute');
+  await expect(ln.locator('.sek-t').first()).toHaveText('heute');
+  await ln.locator('[data-act="sek"][data-id="youtube"]').click();
   await expect(ln).toContainText('Video-Skript <b>fett</b> & "zitiert"');
+  await ln.locator('[data-act="sek"][data-id="heute"]').click();
   await expect(ln.locator('b')).toHaveCount(0);
-  await expect(ln.locator('.h-sub')).toHaveText('4 offen · aus deiner Liste');
-  await todo(page, 't_aaaaaaaaaa').locator('.knot').click();
+  await expect(ln.locator('.h-sub')).toHaveText('4 offen');
+  await todo(page, 't_aaaaaaaaaa').locator('.zr-k').click();
   await app.settle();
   expect(app.val('todo_haken').items.t_aaaaaaaaaa).toMatchObject({ tag: DAY, text: 'Testaufgabe heute eins' });
-  await expect(todo(page, 't_aaaaaaaaaa')).toHaveClass(/is-done/);
-  await expect(ln.locator('.h-sub')).toHaveText('3 offen · aus deiner Liste');
-  await todo(page, 't_aaaaaaaaaa').locator('.knot').click();
+  await expect(todo(page, 't_aaaaaaaaaa')).toHaveClass(/\bdone\b/);
+  await expect(ln.locator('.h-sub')).toHaveText('3 offen');
+  await todo(page, 't_aaaaaaaaaa').locator('.zr-k').click();
   await app.settle();
   expect(app.val('todo_haken').items.t_aaaaaaaaaa.rueckgaengig).toBe(true);
   // Claude hat „Bewerbung abschicken“ in der Liste abgehakt → nicht mehr in cfg_todos

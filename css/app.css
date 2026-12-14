@@ -751,3 +751,14 @@ textarea.field.small { font-size: 20px; }
 .supp-r .r { font-size: 10px; letter-spacing: .08em; color: #9a9a9a; max-width: 55%; }
 .pause-l { margin: 8px 0 0; }
 @media (prefers-reduced-motion: reduce) { .sg-a, .sg-glow { animation: none; stroke-dashoffset: 0; } }
+
+/* ── Review Runde 3 (14.12.2026) ─────────────────────────────────────────── */
+/* Motive bis an den physischen Rand: kein dunkler Verlauf unter der Tab-Leiste, Lesbarkeit kommt vom Text-Halo. */
+html { min-height: 100lvh; }
+.nav { background: none; }
+/* Glut an der Spitze, wenn die Ranke einen Knoten erreicht (nur opacity) */
+.zr-glut { opacity: 0; animation: zr-glut 900ms ease-out both; filter: drop-shadow(0 0 3px #ff3b2f); }
+@keyframes zr-glut { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .zr-glut { display: none; } }
+/* To-dos: Name höchstens zwei Zeilen, ganzer Text auf Antippen */
+.zr.td:not(.open) > .zr-b .zr-l { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
