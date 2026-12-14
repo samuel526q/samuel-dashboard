@@ -679,3 +679,15 @@ textarea.field.small { font-size: 20px; }
 .zr-more u { text-decoration: none; border-bottom: 1px solid #3a3a3a; padding-bottom: 2px; }
 .zr-info { font-size: 11px; line-height: 16px; letter-spacing: .04em; color: #a8a8a8; text-transform: none; margin: 0 0 8px; }
 @media (prefers-reduced-motion: reduce) { .zr-seg, .zr-tz, .zr-now { animation: none; stroke-dashoffset: 0; } }
+
+/* ── Heute: Tagesabschnitte als Statuszeile, Routinen-Sammlung ── */
+.hb .hb-blk { display: flex; align-items: baseline; gap: 16px; width: 100%; min-height: 40px; padding: 8px 36px 16px 104px; font-size: 10px; letter-spacing: .2em; color: #9a9a9a; text-transform: lowercase; text-align: left; }
+.hb .hb-blk.now { color: #c4c4c4; }
+.hb .hb-blk .st { margin-left: auto; letter-spacing: .14em; }
+.hb .hb-blk.zu { padding-bottom: 8px; }
+.hb .hb-blk.zu > span:first-child { font: 22px/1 var(--hand); letter-spacing: .5px; color: #9a9a9a; }
+.hb .hb-blk.zu.past > span:first-child { color: #858585; }
+.hb-body > .sek.hb-sek { padding: 0 36px 0 104px; margin-top: 24px; }
+.hb .panel .zr { margin-left: -4px; }
+.hb .panel .zr-more { margin-left: 44px; }
+.zr .pick { margin: 0 0 8px -8px; }

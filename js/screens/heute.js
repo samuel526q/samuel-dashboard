@@ -7,14 +7,9 @@ import * as Reha from '../features/reha.js';
 import { esc, haptic, animate, ringSvg, $, $$, reducedMotion } from '../ui/dom.js';
 import { rng, hash, scrib, lineSig, sun, wav, ring, ticks, edgeVine, sunSvg, echo } from '../ui/sigil.js';
 import { ACC } from '../ui/rahmen.js';
+import { zeile, sektion, markiere, sekAus, starteTimer, stoppeTimer, timerLaeuft } from '../ui/zeile.js';
 
 const PANEL_TYPES = new Set(['doses', 'timer', 'mood', 'knie', 'journal', 'top3_morgen']);
-// Eine leise Zeile unter dem aktiven Knoten: was genau zu tun ist
-const TIPP = {
-  check: 'tippen = erledigt', dose: 'tippen = erledigt', flow: 'tippen = erledigt', timer: 'starten oder „erledigt“ tippen',
-  doses: 'einzeln abhaken oder „alle genommen“', mood: 'auf die Linie tippen oder ziehen',
-  knie: 'durchgehen, unten eintragen', journal: 'ein paar Sätze reichen', top3_morgen: 'drei Punkte für morgen',
-};
 const TIMER_KEY = 'v4_timer';
 
 // ── Gerüst (einmal), damit Scroll-Positionen beim Neuzeichnen bleiben ───────────────
@@ -31,7 +26,7 @@ function skeleton() {
 export function render(A) {
   skeleton();
   const m = A.model();
-  const html = topHtml(A, m) + listHtml(A, m);
+  const html = topHtml(A, m) + listHtml(A, m) + routinenHtml(A);
   if (html !== S.html) { $('#hb-body').innerHTML = html; S.html = html; }
   $('#hb-rest').textContent = m.total ? (m.allDone ? 'für heute genug.' : `noch ${m.total - m.done} offen`) : '';
   $('#ln-todos').innerHTML = todosHtml(A);
@@ -51,7 +46,7 @@ function topHtml(A, m) {
       ${m.total ? `<svg class="hb-ticks" aria-hidden="true" width="${tk.w}" height="12" viewBox="0 0 ${tk.w} 12"><path d="${tk.open}" stroke="#3e3e3e"/><path d="${tk.done}" stroke="#d8d8d8"/></svg>` : ''}
       <button class="hb-ghost" data-act="to-todos">to-dos →</button></div>
     <button class="head-orb hb-sun" data-act="home" aria-label="Zurück zum Orb"></button>
-    <span class="hb-lbl">routinen</span>
+    <span class="hb-lbl">habits</span>
   </div>`;
 }
 
@@ -62,7 +57,12 @@ function listHtml(A, m) {
   let html = '<div class="hb-list">', prevDone = true;
   m.blocks.forEach((b, bi) => {
     if (!(b.nodes.length || b.id === 'tag')) return;
-    if (bi > 0) html += `<div class="hb-blk${b.state === 'now' ? ' now' : ''}">${esc(b.title)}${b.ab ? ` · ab ${esc(b.ab)}` : ''}</div>`;
+    // Nur der aktuelle Tagesabschnitt (und einer mit der nächsten offenen Routine) ist offen; der Rest schrumpft auf eine Statuszeile
+    const pflicht = b.nodes.filter(n => !n.optional), fertig = pflicht.filter(n => n.done).length;
+    const auf = A.ui.blkOpen && A.ui.blkOpen[b.id] != null ? A.ui.blkOpen[b.id] : b.state === 'now' || b.nodes.some(n => n.active);
+    const status = `${pflicht.length ? `${fertig}/${pflicht.length}` : ''}${b.ab && b.state === 'later' ? ` · ab ${esc(b.ab)}` : ''}`.replace(/^ · /, '');
+    if (!auf) { html += `<button class="hb-blk zu${b.state === 'past' ? ' past' : ''}" data-act="blk" data-id="${esc(b.id)}" aria-expanded="false"><span>${esc(b.title)}</span><span class="st">${status}</span></button>`; prevDone = prevDone && fertig === pflicht.length; return; }
+    if (bi > 0 || b.state !== 'now') html += `<button class="hb-blk${b.state === 'now' ? ' now' : ''}" data-act="blk" data-id="${esc(b.id)}" aria-expanded="true"><span>${esc(b.title)}</span><span class="st">${status}</span></button>`;
     if (b.id === 'tag' && !m.wod.due) {
       const t = m.wod.grund === 'wochenziel' ? 'Training: Wochenziel erreicht' : m.wod.grund === 'pause' ? 'Training: heute Pause' : '';
       if (t) html += `<div class="hb-note">${t}</div>`;
@@ -93,17 +93,15 @@ function nodeHtml(A, n, b, prevDone, log) {
   let dur = n.dauer || (n.minuten ? `${n.minuten} min` : '');
   if (n.type === 'dose') { const s = (A.content.supplements.items || []).find(x => x.id === n.ref); if (s && s.dosis) dur = s.dosis; }
   // „+“ nie am Zeilenende: „Medikament / + Supplements“
-  let label = esc(n.label).replace(/ \+ /g, ' +&nbsp;'), sub = '', tipp = '';
+  let label = esc(n.label).replace(/ \+ /g, ' +&nbsp;'), sub = '';
   if (n.type === 'workout') {
     const w = n.workoutInfo || {};
     label = `Workout · ${esc(n.workoutName || '')}`;
     dur = '';
     const ex = (w.bloecke || []).filter(bl => bl.id !== 'warmup').reduce((a, bl) => a + (bl.slots || []).length, 0);
     const info = `${ex ? `${ex} Übungen · ` : ''}${w.minuten ? `ca. ${w.minuten} Min` : ''}`.replace(/ · $/, '');
-    sub = n.done ? '' : n.active ? `Als Nächstes · ${info}` : info;
-    if (n.active) tipp = 'tippen = workout öffnen';
+    sub = n.done ? '' : info;
   } else if (n.active) {
-    tipp = TIPP[n.type] || '';
     sub = n.hint || '';
   } else if (n.type === 'doses' && n.sub && !n.done) {
     const k = n.sub.filter(s => s.done).length;
@@ -116,9 +114,50 @@ function nodeHtml(A, n, b, prevDone, log) {
     <div class="nd-b">
       <button class="nd-t" data-act="tap" data-id="${esc(n.id)}" aria-expanded="${open}"><span class="hb-l">${n.active ? NOW_RING : ''}${label}</span></button>
       ${detail ? `<div class="nd-s">${detail}</div>` : ''}
-      ${tipp ? `<div class="nd-s tipp">${esc(tipp)}</div>` : ''}
       ${PANEL_TYPES.has(n.type) ? `<div class="panel">${open ? panelHtml(A, n, log) : ''}</div>` : ''}
     </div></div>`;
+}
+
+
+// ── Routinen-Sammlung (Dehnen, Warm-ups): aufklappbar unter den Habits, für morgens und im Gym ──────
+// Unterpunkte = Gruppen der Warm-up-Bibliothek, darin jede Routine; aufgeklappt sind ihre Schritte abhakbar.
+// Gespeichert wie im Körper-Tab: log_<tag>.warmups[kategorie] = { v, done: { schritt: true } }.
+const gruppeVon = k => (/mobil|dehn|stretch/i.test(`${k.id} ${k.titel}`) ? 'dehnroutinen' : 'warm-ups');
+const warmLog = A => { const l = A.log(); return l.warmups && typeof l.warmups === 'object' ? l.warmups : {}; };
+const variante = (k, wl) => (wl[k.id] && k.varianten[wl[k.id].v] ? wl[k.id].v : Object.keys(k.varianten)[0]);
+const schrittName = (A, s) => s.name || (((A.content.exercises && A.content.exercises.exercises) || []).find(e => e.id === s.ex) || {}).name || s.ex;
+function routinenHtml(A) {
+  const kats = (A.content.warmups && A.content.warmups.kategorien) || [];
+  if (!kats.length) return '';
+  const wl = warmLog(A), gruppen = new Map();
+  let fertigGesamt = 0;
+  for (const k of kats) {
+    const g = gruppeVon(k); if (!gruppen.has(g)) gruppen.set(g, []);
+    const vid = variante(k, wl), v = k.varianten[vid], st = wl[k.id] || {};
+    const n = v.schritte.filter(x => st.done && st.done[x.id]).length;
+    if (n === v.schritte.length) fertigGesamt++;
+    gruppen.get(g).push({ k, vid, v, st, n });
+  }
+  const sortiert = [...gruppen.entries()].sort((a, b) => (a[0] === 'dehnroutinen' ? -1 : b[0] === 'dehnroutinen' ? 1 : 0));
+  const body = sortiert.map(([g, list]) => sektion(A, 'heute-r', {
+    id: g, titel: g, status: `${list.filter(r => r.n === r.v.schritte.length).length}/${list.length}`,
+    body: list.map(r => routineHtml(A, r)).join(''),
+  })).join('');
+  return sektion(A, 'heute', { id: 'routinen', titel: 'routinen', status: `${fertigGesamt}/${kats.length} heute`, body, cls: 'hb-sek' });
+}
+function routineHtml(A, { k, vid, v, st, n }) {
+  const open = A.ui.rtOpen === k.id, done = n === v.schritte.length;
+  let body = '';
+  if (open) {
+    const vs = Object.keys(k.varianten);
+    if (vs.length > 1) body += `<div class="pick">${vs.map(x => `<button class="${x === vid ? 'on' : ''}" data-act="wu-var" data-k="${esc(k.id)}" data-v="${esc(x)}" aria-pressed="${x === vid}">${esc(x)} · ${k.varianten[x].minuten} min</button>`).join('')}</div>`;
+    if (k.notiz) body += A.ui.rtInfo === k.id ? `<p class="zr-info">${esc(k.notiz)}</p>` : `<button class="zr-more" data-act="rt-info" data-k="${esc(k.id)}"><u>notiz</u></button>`;
+    body += v.schritte.map(x => {
+      const key = `rt|${k.id}|${x.id}`, sek = sekAus(x.dosis, x.sek), d = !!(st.done && st.done[x.id]);
+      return zeile({ key, act: 'rt-step', hold: sek && !d ? 'rt-sofort' : null, data: { k: k.id, id: x.id }, label: schrittName(A, x), detail: esc(x.dosis || ''), done: d, timer: sek });
+    }).join('');
+  }
+  return zeile({ key: `rt|${k.id}`, act: 'wu-all', tap: 'rt-open', data: { k: k.id }, label: k.titel, detail: esc(`${v.minuten} min · ${n}/${v.schritte.length}`), done, open, body });
 }
 
 // ── Zeichnen: Sonne, Sigil-Linie, Knoten, Rand-Ranke ──────────────────────────────────
@@ -254,12 +293,15 @@ function svgHtml(hb, rel, W, H, sx, sy, rows, last) {
 function panelHtml(A, n, log) {
   const e = log.items[n.id] || {};
   switch (n.type) {
-    case 'doses': return (n.sub || []).map(s => `<button class="sub-nd${s.done ? ' on' : ''}" data-act="dose" data-id="${esc(n.id)}" data-sid="${esc(s.id)}" aria-pressed="${s.done}"><i></i>${esc(s.label)}<span class="r">${esc(s.dosis)}</span></button>`).join('')
-      + (n.sub && n.sub.length ? `<div class="acts"><button class="act" data-act="knot" data-id="${esc(n.id)}"><u>${n.done ? 'alle zurücknehmen' : 'alle genommen'}</u></button></div>` : '<p class="quiet">Keine aktiven Supplements für diese Zeit.</p>');
+    case 'doses': {
+      const sub = n.sub || [], nx = sub.find(s => !s.done);
+      return sub.map(s => zeile({ key: `d|${n.id}|${s.id}`, act: 'dose', data: { id: n.id, sid: s.id }, label: s.label, detail: esc(s.dosis || ''), done: s.done, now: n.active && s === nx })).join('')
+        + (sub.length ? `<button class="zr-more" data-act="knot" data-id="${esc(n.id)}"><u>${n.done ? 'alle zurücknehmen' : 'alle genommen'}</u></button>` : '<p class="quiet">Keine aktiven Supplements für diese Zeit.</p>');
+    }
     case 'timer': {
       const tm = timerOf(A, n.id);
       const rest = tm ? Math.max(0, tm.dauer - Math.floor((Date.now() - tm.start) / 1000)) : (n.minuten || 10) * 60;
-      if (n.done && !tm) return `<div class="quiet">erledigt${e.t ? ` um ${hhmm(new Date(e.t))}` : ''} · Knoten tippen nimmt es zurück</div>`;
+      if (n.done && !tm) return `<div class="quiet">erledigt${e.t ? ` um ${hhmm(new Date(e.t))}` : ''}</div>`;
       return `<div class="big-t" data-timer="${esc(n.id)}">${mmss(rest)}</div><div class="acts">${tm
         ? `<button class="act" data-act="t-stop" data-id="${esc(n.id)}"><u>abbrechen</u></button>`
         : `<button class="act" data-act="t-start" data-id="${esc(n.id)}" data-min="${n.minuten || 10}"><u>starten</u></button><button class="act q" data-act="knot" data-id="${esc(n.id)}"><u>erledigt</u></button>`}</div>`;
@@ -355,12 +397,11 @@ function todosHtml(A) {
       html += `<div class="nd${d ? ' is-done keep-s' : ''}${act ? ' is-active' : ''}${prev ? ' prev-done' : ''}" data-id="${esc(it.id)}">
         <button class="knot" data-act="todo" data-id="${esc(it.id)}" aria-label="${esc(it.text)} ${d ? 'zurücknehmen' : 'abhaken'}" aria-pressed="${d}"><i></i></button>
         <div class="nd-b"><button class="nd-t todo-t${voll ? '' : ' clamp'}" data-act="todo-open" data-id="${esc(it.id)}" aria-expanded="${voll}" title="${esc(it.text)}">${esc(voll ? it.text : kurzText)}</button>
-        ${act && !d ? '<div class="nd-s quiet tipp">Kreis = erledigt · Text = ganz lesen</div>' : ''}
         ${d ? '<div class="nd-s">wird in die Liste übertragen</div>' : ''}</div></div>`;
       prev = d;
     }
   }
-  html += `<div class="tail"></div><p class="foot">Abgehakt wird beim nächsten Claude-Kontakt in „To-Do Liste“ übertragen. Was Claude abhakt, verschwindet hier.</p>`;
+  html += `<div class="tail"></div>`;
   return html;
 }
 
@@ -426,6 +467,8 @@ export function init(A) {
   A.actions.dose = el => {
     const n = nodeById(A, el.dataset.id); if (!n) return;
     const was = n.done;
+    const s0 = (n.sub || []).find(x => x.id === el.dataset.sid);
+    if (s0 && !s0.done) markiere(`d|${n.id}|${s0.id}`);
     A.setLog(l => R.toggleDose(l, n.id, el.dataset.sid, (n.sub || []).map(s => s.id)));
     haptic(10);
     afterCheck(A, n.id, was);
@@ -435,6 +478,26 @@ export function init(A) {
     haptic(12); A.render(true);
   };
   A.actions['t-stop'] = () => { localStorage.removeItem(TIMER_KEY); A.render(true); };
+
+  // Tagesabschnitte auf/zu
+  A.actions.blk = el => { A.ui.blkOpen = A.ui.blkOpen || {}; A.ui.blkOpen[el.dataset.id] = el.getAttribute('aria-expanded') !== 'true'; haptic(6); A.render(true); };
+  // Routinen-Sammlung: Routine aufklappen, Schritte abhaken (Zeit-Schritte: Tippen startet den Timer, lang drücken = sofort)
+  const setWarm = fn => A.setLog(l => { const x = structuredClone(l); x.warmups = x.warmups && typeof x.warmups === 'object' ? x.warmups : {}; fn(x.warmups); return x; });
+  const stepSet = (k, id, an) => setWarm(w => { const e = w[k] = w[k] || {}; e.done = e.done || {}; if (an) e.done[id] = true; else delete e.done[id]; });
+  const stepDone = (k, id) => { const e = warmLog(A)[k]; return !!(e && e.done && e.done[id]); };
+  const stepOf = (k, id) => { const kat = ((A.content.warmups && A.content.warmups.kategorien) || []).find(x => x.id === k); if (!kat) return null; return kat.varianten[variante(kat, warmLog(A))].schritte.find(x => x.id === id) || null; };
+  const hake = (k, id) => { markiere(`rt|${k}|${id}`); stepSet(k, id, true); haptic(14); A.render(true); };
+  A.actions['rt-open'] = el => { A.ui.rtOpen = A.ui.rtOpen === el.dataset.k ? null : el.dataset.k; A.ui.rtInfo = null; A.render(true); };
+  A.actions['rt-info'] = el => { A.ui.rtInfo = el.dataset.k; A.render(true); };
+  A.actions['rt-step'] = el => {
+    const { k, id } = el.dataset, key = `rt|${k}|${id}`;
+    if (stepDone(k, id)) { stepSet(k, id, false); return A.render(true); }
+    const x = stepOf(k, id), sek = x && sekAus(x.dosis, x.sek);
+    if (!sek) return hake(k, id);
+    if (timerLaeuft(key)) return stoppeTimer(A);
+    starteTimer(A, key, sek, () => hake(k, id));
+  };
+  A.actions['rt-sofort'] = el => { const { k, id } = el.dataset; if (timerLaeuft(`rt|${k}|${id}`)) stoppeTimer(); hake(k, id); };
   A.actions.home = () => A.go('start', { anim: 'home' });
   A.actions['to-todos'] = () => { const p = $('#pager'); p.scrollTo({ left: p.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' }); };
   A.actions['to-heute'] = () => { const p = $('#pager'); p.scrollTo({ left: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); };
