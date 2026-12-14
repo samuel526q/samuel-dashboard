@@ -8,18 +8,21 @@ const HEALTH = {
 };
 const K = page => page.locator('#ln-koerper');
 
-test('Gesundheit: Bereitschaft, Werte, Schlafphasen, Puls-Kurve (ohne Chart.js)', async ({ page }) => {
+const auf = async (page, id) => { await K(page).locator(`[data-act="sek"][data-id="${id}"]`).click(); };
+const zr = (page, key) => K(page).locator(`.zr[data-z="${key}"]`);
+
+test('Gesundheit: Belastungs-Siegel mit Score, Messwerte als Strahlen, Puls-Linie (ohne Chart.js)', async ({ page }) => {
   const app = await openApp(page, { tables: HEALTH });
   await app.go('koerper');
   await app.settle();
-  await expect(K(page).locator('.ready b')).toHaveText(/^\d+$/);
-  await expect(K(page).locator('.vals').first()).toContainText('7 h 30 min');
-  await expect(K(page).locator('.vals').first()).toContainText('55 ms');
-  await expect(K(page).locator('.vals').first()).toContainText('8.000');
-  await expect(K(page).locator('.phasen-l')).toContainText('Tief 60 min');
-  await expect(K(page).locator('svg.hr polyline')).toHaveCount(1);
-  await expect(K(page).locator('.vals.three')).toContainText('70');
-  await expect(K(page).locator('.mark').first()).toContainText('Stand heute');
+  await expect(K(page).locator('.siegel .sg-n')).toHaveText(/^\d+$/);
+  await expect(K(page).locator('.siegel')).toContainText('7 h 30');
+  await expect(K(page).locator('.siegel')).toContainText('55 ms');
+  await expect(K(page).locator('.siegel')).toContainText('8.000');
+  await expect(K(page).locator('.sg-hr path')).toHaveCount(3);
+  await expect(K(page).locator('.sg-mm')).toContainText('max 70');
+  await expect(K(page).locator('.sek[data-sek="gesundheit"]')).toHaveClass(/open/);
+  await expect(K(page).locator('.sek[data-sek="reha"] .sek-s')).toContainText('woche');
   expect(app.errors).toEqual([]);
 });
 
@@ -28,35 +31,37 @@ test('B22: alte Gesundheitswerte werden als alt markiert statt als „heute“',
   const app = await openApp(page, { tables: { health_data: [{ ...HEALTH.health_data[0], date: alt }], heart_rate_timeline: [] } });
   await app.go('koerper');
   await app.settle();
-  await expect(K(page).locator('.ko-ready')).toContainText('Letzte Werte vom');
-  await expect(K(page).locator('.mark').first()).not.toContainText('Stand heute');
+  await expect(K(page).locator('.sg-hint')).toContainText('letzte werte vom');
+  await expect(K(page).locator('.sg-pl')).not.toContainText('heute');
   expect(app.errors).toEqual([]);
 });
 
 test('Reha: Übung abhaken → reha_<tag>, Session für den Track (einmal pro Tag), XP; nochmal = zurück', async ({ page }) => {
   const app = await openApp(page);
   await app.go('koerper');
-  const ex = K(page).locator('.nd[data-id="quad_1_1"]');
-  await ex.locator('.knot').click();
+  await auf(page, 'reha');
+  const ex = zr(page, 'rh|quad_1_1');
+  await ex.locator('> .zr-k').click();
   await app.settle();
   expect(app.val(`reha_${DAY}`).items.quad_1_1).toBe(true);
   expect(app.val('reha_tracks').tracks.quad).toMatchObject({ sessions: 1, lastDay: DAY });
   expect(app.val('reha_xp').days[DAY]).toBeGreaterThan(0);
-  await K(page).locator('.nd[data-id="quad_1_2"] .knot').click();
+  await zr(page, 'rh|quad_1_2').locator('> .zr-k').click();
   await app.settle();
   expect(app.val('reha_tracks').tracks.quad.sessions).toBe(1);
-  await ex.locator('.knot').click();
+  await ex.locator('> .zr-k').click();
   await app.settle();
   expect(app.val(`reha_${DAY}`).items.quad_1_1).toBeUndefined();
-  await expect(ex).not.toHaveClass(/is-done/);
+  await expect(ex).not.toHaveClass(/\bdone\b/);
   expect(app.errors).toEqual([]);
 });
 
-test('Reha: Zähler über ± im aufgeklappten Knoten, Schwierigkeit wählbar', async ({ page }) => {
+test('Reha: Zähler über ± in der aufgeklappten Zeile, Schwierigkeit wählbar', async ({ page }) => {
   const app = await openApp(page);
   await app.go('koerper');
-  const ex = K(page).locator('.nd[data-id="ext_1_3"]');
-  await ex.locator('.nd-t').click();
+  await auf(page, 'reha');
+  const ex = zr(page, 'rh|ext_1_3');
+  await ex.locator('> .zr-b > .zr-t').click();
   await ex.locator('[data-act="rh-count"][data-d="1"]').click();
   await ex.locator('[data-act="rh-count"][data-d="1"]').click();
   await ex.locator('[data-act="rh-diff"][data-v="schwer"]').click();
@@ -64,7 +69,7 @@ test('Reha: Zähler über ± im aufgeklappten Knoten, Schwierigkeit wählbar', a
   const d = app.val(`reha_${DAY}`);
   expect(d.counters.ext_1_3).toBe(2);
   expect(d.difficulty.ext_1_3).toBe('schwer');
-  await expect(ex).toHaveClass(/is-done/);
+  await expect(ex).toHaveClass(/\bdone\b/);
   expect(app.errors).toEqual([]);
 });
 
@@ -74,6 +79,7 @@ test('Trends 14 Tage: Einträge der Vortage erscheinen; Warnung bei 10 Tagen ohn
   const app = await openApp(page, { rows });
   await app.go('koerper');
   await app.settle();
+  await auf(page, 'reha');
   await expect(K(page).locator('.tr').first().locator('.tr-hoch')).toHaveCount(11);
   await expect(K(page).locator('.trends .warn-l')).toContainText('Cyclops');
   expect(app.errors).toEqual([]);
@@ -82,18 +88,19 @@ test('Trends 14 Tage: Einträge der Vortage erscheinen; Warnung bei 10 Tagen ohn
 test('Supplements-Übersicht zeigt heute Genommenes; Warm-up-Bibliothek: aufklappen, Schritt + alle, im log_<tag>', async ({ page }) => {
   const app = await openApp(page, { time: '08:00', rows: { [`log_${DAY}`]: { _rev: 1, items: { einnahme_morgen: { done: false, dosen: { pulver_a: '07:10' } } } } } });
   await app.go('koerper');
+  await auf(page, 'rest');
   await expect(K(page).locator('.supp-r').filter({ hasText: 'Testpulver A' })).toHaveAttribute('data-genommen', '1');
   await expect(K(page).locator('.supp-r').filter({ hasText: 'Testmittel M' })).toHaveAttribute('data-genommen', '0');
   await expect(K(page).locator('.pause-l')).toContainText('Testkapsel B');
-  const wu = K(page).locator('.nd[data-id="wu-lower_gym"]');
-  await expect(wu).toContainText('Entwurf');
-  await wu.locator('.nd-t').click();
-  await wu.locator('[data-act="wu-step"]').first().click();
+  const wu = zr(page, 'rt|lower_gym');
+  await expect(wu).toContainText('entwurf');
+  await wu.locator('> .zr-b > .zr-t').click();
+  await wu.locator('.zr-p [data-act="wu-step"]').first().click();
   await app.settle();
   expect(Object.keys(app.val(`log_${DAY}`).warmups.lower_gym.done)).toHaveLength(1);
-  await wu.locator('[data-act="wu-all"]').click();
+  await wu.locator('> [data-act="wu-all"]').click();
   await app.settle();
-  await expect(wu).toHaveClass(/is-done/);
+  await expect(wu).toHaveClass(/\bdone\b/);
   expect(app.val(`log_${DAY}`).items.einnahme_morgen.dosen.pulver_a).toBe('07:10'); // Log-Rest bleibt unberührt
   expect(app.errors).toEqual([]);
 });
@@ -120,11 +127,12 @@ test('Review I5: Titel zum Aufklappen sind 44 px hoch; Freigabe erst nach Rückf
   const app = await openApp(page, { tables: HEALTH });
   await app.go('koerper');
   await app.settle();
-  const titel = K(page).locator('button.nd-t');
-  expect(await titel.count()).toBeGreaterThan(5);
+  await auf(page, 'rest');
+  const titel = K(page).locator('button.zr-t');
+  expect(await titel.count()).toBeGreaterThan(1);
   for (const b of (await titel.all()).slice(0, 6)) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await K(page).locator('[data-act="wu-open"]').first().click();
-  await expect(K(page).locator('.steps > .wo-step').first()).toBeVisible();
+  await K(page).locator('.zr-t[data-act="wu-open"]').first().click();
+  await expect(K(page).locator('.zr-p .zr').first()).toBeVisible();
 
   await app.go('settings');
   const s = page.locator('#ln-settings');

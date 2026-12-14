@@ -33,7 +33,7 @@ const iso = hhmm => at(hhmm).toISOString();
 const log = (...ids) => ({ _rev: 1, items: Object.fromEntries(ids.map(([id, t]) => [id, { done: true, t: iso(t) }])) });
 const MORGEN_FERTIG = [['aufstehen', '06:02'], ['wasser_salz', '06:05'], ['licht', '06:20'], ['stretching', '06:30'], ['meditation', '06:45']];
 
-const warmDone = async p => { const k = p.locator('#ln-workout .nd[data-id="warmup"] [data-act="wo-warm-all"]'); if (await k.count()) { await k.click(); await p.waitForTimeout(700); } };
+const warmDone = async p => { const k = p.locator('#ln-workout .zr[data-z="wu"] > [data-act="wo-warm-all"]'); if (await k.count()) { await k.click(); await p.waitForTimeout(700); } };
 
 const HEALTH = {
   health_data: [{ date: DAY, hrv_ms: 58, rhr_bpm: 56, sleep_minutes: 442, sleep_deep_minutes: 64, sleep_rem_minutes: 96, sleep_light_minutes: 282, steps: 6420 }],
@@ -56,7 +56,7 @@ const SZENEN = [
   { name: '03-heute-nach-haken', time: '06:40', hash: 'heute', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02'], ['wasser_salz', '06:05']) },
     act: async p => { await p.locator('#ln-heute .is-active .knot').click(); await p.waitForTimeout(500); } },
   { name: '04-heute-einnahme-teilweise', time: '06:40', hash: 'heute', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02'], ['wasser_salz', '06:05']) },
-    act: async p => { await p.locator('#ln-heute .nd[data-id="einnahme_morgen"] .sub-nd').first().click(); await p.waitForTimeout(300); } },
+    act: async p => { await p.locator('#ln-heute .nd[data-id="einnahme_morgen"] .zr-k').first().click(); await p.waitForTimeout(300); } },
   { name: '05-heute-als-naechstes', time: '07:10', hash: 'heute', rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07'), dosen: {} } } } } },
   { name: '06-heute-abend', time: '21:15', hash: 'heute', scroll: true, rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07') }, med_mittag: { done: true, t: iso('12:30') } } } } },
   { name: '07-heute-knie-offen', time: '21:40', hash: 'heute', scroll: true, rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), mood: { stimmung: 7, energie: 5, t: iso('21:20') }, items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07') }, med_mittag: { done: true, t: iso('12:30') } } } } },
@@ -67,28 +67,30 @@ const SZENEN = [
   { name: '12-workout-warmup', time: '10:00', hash: 'workout' },
   { name: '13-workout-uebung', time: '10:00', hash: 'workout', act: async p => { await warmDone(p); } },
   { name: '14-workout-saetze', time: '10:00', hash: 'workout', act: async p => {
-    await warmDone(p); const a = p.locator('#ln-workout .nd.ex.is-active');
+    await warmDone(p); const a = p.locator('#ln-workout .zr.ex.now');
     await a.locator('.main-act').click(); await p.waitForTimeout(150);
     await a.locator('[data-act="wo-rir"][data-r="2"]').click(); await p.waitForTimeout(150);
     await a.locator('[data-act="wo-val"][data-f="kg"][data-d="1"]').click(); await a.locator('.main-act').click(); await p.waitForTimeout(300);
-    await p.evaluate(() => { const x = document.querySelector('#ln-workout .nd.ex.is-active'); if (x) x.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); } },
+    await p.evaluate(() => { const x = document.querySelector('#ln-workout .zr.ex.now'); if (x) x.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); } },
   { name: '15-workout-tauschen', time: '10:00', hash: 'workout', act: async p => {
-    await warmDone(p); await p.locator('#ln-workout .nd.ex.is-active > .nd-b > .nd-t').click(); await p.waitForTimeout(300);
-    await p.evaluate(() => { const x = document.querySelector('#ln-workout .nd.ex.open'); if (x) x.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); } },
+    await warmDone(p); await p.locator('#ln-workout .zr.ex.now [data-act="wo-mehr"]').click(); await p.waitForTimeout(150); await p.locator('#ln-workout .zr.ex.open [data-act="wo-swap-open"]').first().click(); await p.waitForTimeout(300);
+    await p.evaluate(() => { const x = document.querySelector('#ln-workout .zr.ex.open'); if (x) x.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); } },
   { name: '16-workout-fertig', time: '11:30', hash: 'workout', act: async p => {
-    await warmDone(p); await p.locator('#ln-workout .nd.ex.is-active .main-act').click(); await p.waitForTimeout(150);
-    await p.locator('#ln-workout .nd.fin [data-act="wo-finish"]').first().click(); await p.locator('[data-act="wo-finish-ja"]').click(); await p.waitForTimeout(400);
+    await warmDone(p); await p.locator('#ln-workout .zr.ex.now .main-act').click(); await p.waitForTimeout(150);
+    await p.locator('#ln-workout .zr.fin [data-act="wo-finish"]').first().click(); await p.locator('[data-act="wo-finish-ja"]').click(); await p.waitForTimeout(400);
     await p.evaluate(() => { const x = document.querySelector('#sc-workout'); x.scrollTop = x.scrollHeight; }); await p.waitForTimeout(300); } },
   { name: '17-koerper', time: '10:00', hash: 'koerper', tables: HEALTH, rows: REHA },
   { name: '18-koerper-reha', time: '10:00', hash: 'koerper', tables: HEALTH, rows: REHA, act: async p => {
-    const x = p.locator('#ln-koerper .small-nd .nd-t').nth(2); await x.click(); await p.waitForTimeout(250);
-    await p.evaluate(() => { const m = [...document.querySelectorAll('#ln-koerper .mark')].find(e => /Reha/i.test(e.textContent)); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
+    await p.locator('#ln-koerper [data-act="sek"][data-id="reha"]').click(); await p.waitForTimeout(250); await p.locator('#ln-koerper [data-act="rh-open"]').nth(2).click(); await p.waitForTimeout(250);
+    await p.evaluate(() => { const m = document.querySelector('#ln-koerper .sek[data-sek="reha"]'); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
   { name: '19-koerper-trends', time: '10:00', hash: 'koerper', tables: HEALTH, rows: REHA, act: async p => {
+    await p.locator('#ln-koerper [data-act="sek"][data-id="reha"]').click(); await p.waitForTimeout(250);
     await p.evaluate(() => { const m = document.querySelector('#ln-koerper .trends'); if (m) m.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(250); } },
   { name: '20-koerper-warmups', time: '10:00', hash: 'koerper', tables: HEALTH, rows: REHA, act: async p => {
+    await p.locator('#ln-koerper [data-act="sek"][data-id="rest"]').click(); await p.waitForTimeout(250);
     await p.locator('#ln-koerper [data-act="wu-open"]').first().click(); await p.waitForTimeout(250);
     await p.locator('#ln-koerper [data-act="wu-step"]').first().click(); await p.waitForTimeout(200);
-    await p.evaluate(() => { const m = [...document.querySelectorAll('#ln-koerper .mark')].find(e => /Supplements/i.test(e.textContent)); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
+    await p.evaluate(() => { const m = document.querySelector('#ln-koerper .sek[data-sek="rest"]'); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
   { name: '21-einstellungen-reha', time: '10:00', hash: 'settings', rows: { ...REHA, reha_tracks: TRACKS2 }, act: async p => {
     await p.locator('#ln-settings [data-act="rh-gate"][data-g="physio"]').click(); await p.waitForTimeout(200);
     await p.evaluate(() => { const m = [...document.querySelectorAll('#ln-settings .mark')].find(e => /Reha/i.test(e.textContent)); if (m) m.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(250); } },
@@ -116,6 +118,7 @@ try {
       await page.waitForFunction(() => window.__app && window.__app.ready, null, { timeout: 15000 });
       await page.waitForTimeout(900);
       if (s.act) await s.act(page);
+      if (s.hash === 'koerper') await page.waitForTimeout(2200); // Siegel fertig gezeichnet
       if (s.scroll) { await page.evaluate(() => { const a = document.querySelector('#ln-heute .is-active'); if (a) a.scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(300); }
       await page.screenshot({ path: join(OUT, `${s.name}${gray ? '-grau' : ''}.png`) });
       await ctx.close();

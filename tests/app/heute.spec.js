@@ -46,12 +46,12 @@ test('Einnahmen: Liste klappt an der Linie auf, einzeln abhaken, mit allen aktiv
   const n = nd(page, 'einnahme_morgen');
   await expect(n).toHaveClass(/is-active/);
   await expect(n).toHaveClass(/open/); // aktiv → offen
-  await expect(n.locator('.sub-nd')).toHaveCount(2); // nur aktive Supplements dieser Zeit
-  await n.locator('.sub-nd', { hasText: 'Testmittel M' }).click();
+  await expect(n.locator('.zr')).toHaveCount(2); // nur aktive Supplements dieser Zeit
+  await n.locator('.zr', { hasText: 'Testmittel M' }).locator('.zr-k').click();
   await app.settle();
   expect(app.val(LOG).items.einnahme_morgen.dosen.test_med).toBeTruthy();
   await expect(n).not.toHaveClass(/is-done/);
-  await n.locator('.sub-nd', { hasText: 'Testpulver A' }).click();
+  await n.locator('.zr', { hasText: 'Testpulver A' }).locator('.zr-k').click();
   await app.settle();
   await expect(n).toHaveClass(/is-done/);
   expect(app.val(LOG).items.einnahme_morgen.done).toBe(true);
@@ -81,7 +81,7 @@ test('Workout ist „Als Nächstes“, sobald der Morgen durch ist; Tipp öffnet
   await expect(page.locator('#st-satz')).toHaveText('Workout · Test Lower ist dran.');
   await app.go('heute');
   await expect(nd(page, 'training')).toHaveClass(/is-active/);
-  await expect(nd(page, 'training').locator('.nd-s').first()).toContainText('Als Nächstes');
+  await expect(nd(page, 'training').locator('.nd-s').first()).toContainText('Übungen');
   await expect(nd(page, 'med_mittag')).not.toHaveClass(/is-active/);
   await nd(page, 'training').locator('.nd-t').click();
   await expect(page.locator('#s-workout')).toHaveClass(/on/);
@@ -198,14 +198,16 @@ test('Tag-Grenze: 04:59 zählt zum Vortag (liest/schreibt log_ des 08.12.), 05:0
   await expect.poll(() => page.evaluate(() => window.__app.A.tag)).toBe(DAY);
 });
 
-test('Review I3: aktiver Knoten sagt, was zu tun ist; Workout ist nur dann „Als Nächstes“, wenn es dran ist', async ({ page }) => {
+test('Verfeinerung: keine Hinweistexte; nur der aktuelle Tagesabschnitt ist offen, der Rest eine Statuszeile', async ({ page }) => {
   const app = await openApp(page, { time: '06:40' });
   await app.go('heute');
   const aktiv = page.locator('#ln-heute .nd.is-active');
   await expect(aktiv).toHaveCount(1);
-  await expect(aktiv.locator('.tipp')).toBeVisible();
+  await expect(page.locator('#ln-heute .tipp')).toHaveCount(0);
+  await expect(nd(page, 'training')).toHaveCount(0);
+  await expect(page.locator('#ln-heute [data-act="blk"][data-id="tag"]')).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('#ln-heute [data-act="blk"][data-id="tag"]').click();
   await expect(nd(page, 'training')).not.toHaveClass(/\bnx\b/);
-  await expect(nd(page, 'training').locator('.nd-s').first()).not.toContainText('Als Nächstes');
 });
 
 test('B19: zweiter Knie-Check-Tipp lädt die Vortage nicht noch einmal', async ({ page }) => {
