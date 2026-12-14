@@ -712,3 +712,42 @@ textarea.field.small { font-size: 20px; }
 .wo-rows .zr.skipped .zr-l { color: #6e6e6e; }
 .wo-rows .zr-p .dots-row { margin-left: -11px; }
 .wo-rows .zr.ex.now .zr-l { font-size: 28px; }
+
+/* ── Körper: Belastungs-Siegel, Puls-Linie, Reha-Fenster ── */
+#ln-koerper .head.small::after { display: none; }
+#ln-koerper .sek { padding-left: 32px; }
+.siegel { display: block; width: calc(100% + 16px); max-width: 360px; margin: -8px -8px 0; overflow: visible; }
+.siegel .sg-n { font: 30px var(--mono); fill: #f2f2f2; letter-spacing: -.02em; }
+.siegel .sg-v { font: 11px var(--mono); fill: #e6e6e6; letter-spacing: .04em; }
+.siegel .sg-v.leer { fill: #9a9a9a; font-size: 9px; letter-spacing: .1em; }
+.siegel .sg-l { font: 9px var(--mono); fill: #9a9a9a; letter-spacing: .18em; }
+.siegel text { paint-order: stroke; stroke: #000; stroke-width: 3px; stroke-linejoin: round; }
+.sg-a { stroke-dasharray: 1000 1020; stroke-dashoffset: 1010; animation-name: hb-draw; animation-fill-mode: both; animation-timing-function: cubic-bezier(.45,.1,.4,1); }
+.sg-glow { animation: hb-breathe 4.4s ease-in-out infinite; }
+.sg-zustand { margin-top: 8px; font: 40px/1 var(--hand); color: #f2f2f2; letter-spacing: .5px; transform: rotate(-1.2deg); transform-origin: left center; }
+.sg-hint { margin-top: 8px; font-size: 10px; letter-spacing: .14em; color: #c4c4c4; text-transform: lowercase; }
+.sg-puls { margin-top: 32px; }
+.sg-pl { font-size: 10px; letter-spacing: .2em; color: #9a9a9a; }
+.sg-hrw { position: relative; margin: 8px 0 0; }
+.sg-hr { display: block; width: 100%; height: 72px; overflow: visible; }
+.sg-tip { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 3px rgba(255,244,232,.7), 0 0 22px 8px rgba(255,59,47,.35); }
+.sg-mm { margin-top: 8px; font-size: 10px; letter-spacing: .14em; color: #9a9a9a; }
+.sek.reha-fenster { margin: 24px 16px 0 24px; padding: 8px 16px 0 16px !important; }
+.fenster { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fenster path { fill: none; stroke: #6a6a6a; stroke-width: .9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.sek.reha-fenster.open .fenster path { stroke: #9a9a9a; }
+.sek.reha-fenster .sek-w { display: none; }
+.rh-rank { margin-bottom: 16px; }
+.rh-rank .xpbar { margin: 0 0 8px; }
+.rh-track { display: flex; align-items: baseline; gap: 16px; margin: 24px 0 8px; }
+.rh-track:first-child { margin-top: 0; }
+.rh-tn { font: 22px/1 var(--hand); color: #c4c4c4; text-transform: lowercase; }
+.rh-track .zr-d { margin-left: auto; text-align: right; }
+.trends { margin-bottom: 24px; }
+.trends .tr-l { font-size: 10px; letter-spacing: .14em; color: #9a9a9a; margin-top: 16px; }
+.note-l { margin-bottom: 8px; }
+.supp-r { padding: 8px 0; border-bottom: 1px solid #161616; }
+.supp-r .nm { font: 21px/1.1 var(--hand); color: #cfcfcf; text-transform: lowercase; }
+.supp-r .r { font-size: 10px; letter-spacing: .08em; color: #9a9a9a; max-width: 55%; }
+.pause-l { margin: 8px 0 0; }
+@media (prefers-reduced-motion: reduce) { .sg-a, .sg-glow { animation: none; stroke-dashoffset: 0; } }
