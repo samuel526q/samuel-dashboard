@@ -128,7 +128,7 @@ function hrHtml(hr, heute) {
   const vals = pts.map(x => +x.avg_bpm);
   const min = Math.min(...vals), max = Math.max(...vals), avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
   const lo = Math.max(30, min - 8), hi = max + 8, R = rng(hash('puls'));
-  const X = h => 4 + (h / 23) * 312, Y = v => 62 - ((v - lo) / (hi - lo || 1)) * 54;
+  const X = h => 4 + (h / 24) * 312, Y = v => 62 - ((v - lo) / (hi - lo || 1)) * 54;
   // Kugelschreiber-Linie: zwischen den Stunden leicht zittrig, Lücken unterbrechen sie
   // Lücken bis 2 h werden überbrückt; ein einzelner Wert zwischen großen Lücken wird ein kleiner Punkt
   let d = '', prev = null, punkte = '', lauf = 0;
@@ -140,12 +140,13 @@ function hrHtml(hr, heute) {
     prev = { h: p.hour, x, y };
   }
   allein(prev);
-  const now = new Date(), nx = heute ? X(Math.min(23, now.getHours() + now.getMinutes() / 60)) : prev.x;
+  const now = new Date(), nx = heute ? X(now.getHours() + now.getMinutes() / 60) : prev.x;
   return `<div class="sg-hrw"><svg class="sg-hr" viewBox="0 0 320 70" preserveAspectRatio="none" role="img" aria-label="Puls min ${Math.round(min)}, Durchschnitt ${avg}, max ${Math.round(max)}">
-      <path d="M4 66 L316 66" stroke="#262626" stroke-width="0.7" stroke-dasharray="1 5" fill="none" vector-effect="non-scaling-stroke"/>
+      <path d="M4 66 L316 66" stroke="#262626" stroke-width="0.7" stroke-dasharray="1 5" fill="none" vector-effect="non-scaling-stroke"/>${[0, 6, 12, 18, 24].map(s => `<path d="M${f(X(s))} 63 L${f(X(s))} 69" stroke="#4a4a4a" stroke-width="0.7" vector-effect="non-scaling-stroke"/>`).join('')}
       ${heute ? `<path d="M${f(nx)} 4 L${f(nx)} 66" stroke="#3a3a3a" stroke-width="0.7" stroke-dasharray="1 3" fill="none" vector-effect="non-scaling-stroke"/>` : ''}
       <path d="${d}" fill="none" stroke="#e6e6e6" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${punkte}</svg>
     <i class="sg-tip" style="left:${(prev.x / 320 * 100).toFixed(1)}%;top:${(prev.y / 70 * 100).toFixed(1)}%"></i></div>
+    <div class="sg-uhr">${[0, 6, 12, 18, 24].map(s => `<span style="left:${(X(s) / 320 * 100).toFixed(1)}%">${s}</span>`).join('')}</div>
     <div class="sg-mm">min ${Math.round(min)} · ø ${avg} · max ${Math.round(max)}</div>`;
 }
 
@@ -278,8 +279,6 @@ function warmupsHtml(A) {
 const exName = (A, id) => ((A.content.exercises && A.content.exercises.exercises) || []).find(e => e.id === id)?.name || id;
 
 // ── Bausteine ───────────────────────────────────────────────────────────────────────
-// Handgezeichneter Rahmen ums Reha-Fenster (Kugelschreiber, leicht überzeichnete Ecken)
-const FENSTER = '<svg class="fenster" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M-1 1.8 C30 .9 70 1.6 101 .8 M99.2 -1 C99.8 30 98.9 70 99.5 101 M101 98.6 C70 99.4 30 98.5 -1 99.2 M.7 101 C1.3 70 .4 30 1.1 -1" /></svg>';
 
 export function render(A) {
   skeleton();
@@ -289,7 +288,7 @@ export function render(A) {
   $('#ln-koerper').innerHTML = `<div class="head small"><span class="head-orb sun-head">${sunSvg()}</span>
       <div><h1>Körper</h1></div></div>
     ${sektion(A, 'koerper', { id: 'gesundheit', titel: 'gesundheit', status: g.status, body: g.body, def: 'gesundheit' })}
-    ${sektion(A, 'koerper', { id: 'reha', titel: 'reha', status: r.status, body: r.body, def: 'gesundheit', cls: 'reha-fenster' }).replace('<section class="sek', `<section class="sek`).replace(/(<section[^>]*>)/, `$1${FENSTER}`)}
+    ${sektion(A, 'koerper', { id: 'reha', titel: 'reha', status: r.status, body: r.body, def: 'gesundheit' })}
     ${sektion(A, 'koerper', { id: 'rest', titel: 'rest', status: `${supp} supplements · warm-ups`, body: suppHtml(A) + warmupsHtml(A), def: 'gesundheit' })}<div class="tail"></div>`;
 }
 

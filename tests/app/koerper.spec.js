@@ -19,7 +19,8 @@ test('Gesundheit: Belastungs-Siegel mit Score, Messwerte als Strahlen, Puls-Lini
   await expect(K(page).locator('.siegel')).toContainText('7 h 30');
   await expect(K(page).locator('.siegel')).toContainText('55 ms');
   await expect(K(page).locator('.siegel')).toContainText('8.000');
-  await expect(K(page).locator('.sg-hr path')).toHaveCount(3);
+  await expect(K(page).locator('.sg-hr path')).toHaveCount(8); // Grundlinie, 5 Uhrzeit-Striche, Jetzt, Linie
+  await expect(K(page).locator('.sg-uhr span')).toHaveCount(5);
   await expect(K(page).locator('.sg-mm')).toContainText('max 70');
   await expect(K(page).locator('.sek[data-sek="gesundheit"]')).toHaveClass(/open/);
   await expect(K(page).locator('.sek[data-sek="reha"] .sek-s')).toContainText('woche');

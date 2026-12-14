@@ -14,6 +14,8 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ?
 const OUT = resolve(arg('out', 'test-results/shots'));
 const INHALTE = arg('inhalte', null);
 const NUR = (arg('nur', '') || '').split(',').filter(Boolean);
+const SEITEN = process.argv.includes('--seiten'); // zusätzlich die ganze Seite in Bildschirm-Schritten
+const NURNORMAL = process.argv.includes('--ohne-grau');
 const PORT = 8794;
 const BASE = `http://127.0.0.1:${PORT}/samuel-dashboard/`;
 const DAY = '2026-12-10'; // Donnerstag
@@ -35,7 +37,7 @@ const MORGEN_FERTIG = [['aufstehen', '06:02'], ['wasser_salz', '06:05'], ['licht
 
 const warmDone = async p => { const k = p.locator('#ln-workout .zr[data-z="wu"] > [data-act="wo-warm-all"]'); if (await k.count()) { await k.click(); await p.waitForTimeout(700); } };
 
-const HEALTH = {
+const HEALTH = arg('health', null) ? JSON.parse(readFileSync(arg('health'), 'utf8')) : { // --health <json>: echte Werte (nur lokal)
   health_data: [{ date: DAY, hrv_ms: 58, rhr_bpm: 56, sleep_minutes: 442, sleep_deep_minutes: 64, sleep_rem_minutes: 96, sleep_light_minutes: 282, steps: 6420 }],
   heart_rate_timeline: [[0, 54], [1, 52], [2, 51], [3, 50], [4, 52], [5, 55], [6, 61], [7, 72], [8, 78], [9, 70], [10, 74]].map(([hour, avg_bpm]) => ({ date: DAY, hour, avg_bpm })),
 };
@@ -105,7 +107,7 @@ try {
   const extra = content();
   for (const s of SZENEN) {
     if (NUR.length && !NUR.some(n => s.name.includes(n))) continue;
-    for (const gray of [false, true]) {
+    for (const gray of NURNORMAL ? [false] : [false, true]) {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: 'block' });
       const page = await ctx.newPage();
       page.on('pageerror', e => fehler.push(`${s.name}: ${e.message}`));
@@ -122,6 +124,14 @@ try {
       if (s.hash === 'koerper') await page.waitForTimeout(2200); // Siegel fertig gezeichnet
       if (s.scroll) { await page.evaluate(() => { const a = document.querySelector('#ln-heute .is-active'); if (a) a.scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(300); }
       await page.screenshot({ path: join(OUT, `${s.name}${gray ? '-grau' : ''}.png`) });
+      if (SEITEN && !gray) {
+        for (let i = 1; i < 8; i++) {
+          const weiter = await page.evaluate(i => { const sc = [...document.querySelectorAll('.scroll')].find(e => e.offsetParent); if (!sc) return false; const vor = sc.scrollTop; sc.scrollTop = i * 640; return sc.scrollTop > vor; }, i);
+          if (!weiter) break;
+          await page.waitForTimeout(450);
+          await page.screenshot({ path: join(OUT, `${s.name}-s${i}.png`) });
+        }
+      }
       await ctx.close();
     }
   }

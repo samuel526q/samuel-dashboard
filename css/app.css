@@ -732,11 +732,6 @@ textarea.field.small { font-size: 20px; }
 .sg-hr { display: block; width: 100%; height: 72px; overflow: visible; }
 .sg-tip { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 3px rgba(255,244,232,.7), 0 0 22px 8px rgba(255,59,47,.35); }
 .sg-mm { margin-top: 8px; font-size: 10px; letter-spacing: .14em; color: #9a9a9a; }
-.sek.reha-fenster { margin: 24px 16px 0 24px; padding: 8px 16px 0 16px !important; }
-.fenster { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.fenster path { fill: none; stroke: #6a6a6a; stroke-width: .9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.sek.reha-fenster.open .fenster path { stroke: #9a9a9a; }
-.sek.reha-fenster .sek-w { display: none; }
 .rh-rank { margin-bottom: 16px; }
 .rh-rank .xpbar { margin: 0 0 8px; }
 .rh-track { display: flex; align-items: baseline; gap: 16px; margin: 24px 0 8px; }
@@ -810,3 +805,13 @@ html { min-height: 100lvh; }
 .wo-rows .main-act::before { content: none; }
 #ln-settings .zr-p .zr-more { margin-left: 0; }
 #ln-settings .head .h-sub { text-transform: lowercase; }
+
+/* ── Runde 4: Reste der alten Tageslinie raus, Puls mit Uhrzeiten ── */
+.head::after, .tail::before { display: none !important; }
+#ln-settings .sek, #ln-koerper .sek { padding-left: 32px; }
+#ln-settings .lbl, #ln-settings .zr-info, #ln-settings .warn-l, #ln-settings .sek-b > .zr-d { margin-left: 0; }
+#ln-settings .field { margin-left: 0; width: 100%; }
+.sg-uhr { position: relative; height: 14px; margin-top: 2px; }
+.sg-uhr span { position: absolute; top: 0; transform: translateX(-50%); font-size: var(--t3); letter-spacing: .06em; color: #6a6a6a; }
+.sg-uhr span:first-child { transform: none; }
+.sg-uhr span:last-child { transform: translateX(-100%); }

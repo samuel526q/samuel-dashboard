@@ -1,4 +1,4 @@
-// Samuel · App v4.1 „Orb und Tageslinie“ – Einstieg.
+﻿// Samuel · App v4.1 „Orb und Tageslinie“ – Einstieg.
 // Ein Kontext-Objekt A hält Tag, Inhalte (cfg_*), Speicher (store) und den aktuellen Screen.
 // Screens rendern HTML-Strings und reagieren über data-act (ein Klick-Handler für alles).
 import { loadContent, resolveContent, problems, CACHE_PREFIX } from './core/content.js';
@@ -242,7 +242,7 @@ async function boot() {
 if ('serviceWorker' in navigator && !q.has('nosw')) {
   navigator.serviceWorker.register('sw.js').then(reg => {
     const hidden = () => document.visibilityState === 'hidden';
-    const swap = () => { if (hidden() && reg.waiting && navigator.serviceWorker.controller) reg.waiting.postMessage('aktivieren'); };
+    const swap = () => { if (hidden() && reg && reg.waiting && navigator.serviceWorker.controller) reg.waiting.postMessage('aktivieren'); };
     document.addEventListener('visibilitychange', swap);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       const neu = () => { if (hidden()) location.reload(); };
