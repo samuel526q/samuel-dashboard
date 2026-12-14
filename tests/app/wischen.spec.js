@@ -12,7 +12,7 @@ async function wisch(page, sel, dx, dy = 0) {
   }, { sel, dx, dy });
 }
 
-test('Wischen: nach links = Tab rechts daneben, nach rechts = links daneben; senkrecht und kurz zählt nicht; Heute-Pager erst am Rand', async ({ page }) => {
+test('Wischen: Reihenfolge heute → workout → körper → to-dos; nach links = rechts daneben; senkrecht und kurz zählt nicht', async ({ page }) => {
   const app = await openApp(page, { time: '10:00' });
   await app.go('workout');
   await wisch(page, '#s-workout .scroll', -160);
@@ -20,14 +20,19 @@ test('Wischen: nach links = Tab rechts daneben, nach rechts = links daneben; sen
   await wisch(page, '#s-koerper .scroll', 30);          // zu kurz
   await wisch(page, '#s-koerper .scroll', 90, 200);     // eher senkrecht
   await expect(page.locator('#s-koerper')).toHaveClass(/on/);
+  await wisch(page, '#s-koerper .scroll', -160);
+  await expect(page.locator('#s-todos')).toHaveClass(/on/);
+  await expect(page.locator('#punkte i.on')).toHaveCount(1);
+  await wisch(page, '#sc-todos', -160);                 // letzter Tab: bleibt
+  await expect(page.locator('#s-todos')).toHaveClass(/on/);
+  await page.clock.runFor(800);
+  await wisch(page, '#sc-todos', 160);
   await wisch(page, '#s-koerper .scroll', 160);
-  await expect(page.locator('#s-workout')).toHaveClass(/on/);
   await wisch(page, '#s-workout .scroll', 160);
   await expect(page.locator('#s-heute')).toHaveClass(/on/);
-  await wisch(page, '#sc-heute', -160);                 // Pager steht bei „Heute“ → bleibt im Tab (Pager wischt selbst zu den To-Dos)
+  await page.clock.runFor(800);
+  await expect(page.locator('.screen.on')).toHaveCount(1);
+  await wisch(page, '#sc-heute', 160);                  // erster Tab: bleibt
   await expect(page.locator('#s-heute')).toHaveClass(/on/);
-  await page.evaluate(() => { const p = document.querySelector('#s-heute .pager'); p.scrollLeft = p.scrollWidth; });
-  await wisch(page, '#sc-todos', -160);                 // bei den To-Dos weiter nach links → Workout
-  await expect(page.locator('#s-workout')).toHaveClass(/on/);
   expect(app.errors).toEqual([]);
 });

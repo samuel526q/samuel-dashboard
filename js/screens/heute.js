@@ -5,7 +5,7 @@ import { shift, hhmm, minOf, minutesUntil, dauerText } from '../core/day.js';
 import * as R from '../features/routine.js';
 import * as Reha from '../features/reha.js';
 import { esc, haptic, animate, ringSvg, $, $$, reducedMotion } from '../ui/dom.js';
-import { rng, hash, scrib, lineSig, sun, wav, ring, ticks, edgeVine, sunSvg, echo } from '../ui/sigil.js';
+import { rng, hash, lineSig, sun, wav, ring, ticks, edgeVine, sunSvg, echo, dornknoten, tabSonne } from '../ui/sigil.js';
 import { ACC } from '../ui/rahmen.js';
 import { zeile, sektion, markiere, sekAus, starteTimer, stoppeTimer, timerLaeuft } from '../ui/zeile.js';
 
@@ -16,10 +16,7 @@ const TIMER_KEY = 'v4_timer';
 function skeleton() {
   const el = $('#s-heute');
   if (el.firstElementChild) return;
-  el.innerHTML = `<div class="pager" id="pager">
-    <section class="pane" id="pane-heute" aria-label="Heute"><div class="scroll hb-sc" id="sc-heute"><div class="hb" id="ln-heute"><svg class="hb-svg" id="hb-svg" aria-hidden="true"></svg><div class="hb-body" id="hb-body"></div><div class="hb-rest" id="hb-rest" aria-live="polite"></div></div></div></section>
-    <section class="pane" id="pane-todos" aria-label="To-Dos"><div class="scroll" id="sc-todos"><div class="line" id="ln-todos"></div></div></section>
-  </div>`;
+  el.innerHTML = `<div class="scroll hb-sc" id="sc-heute"><div class="hb" id="ln-heute"><svg class="hb-svg" id="hb-svg" aria-hidden="true"></svg><div class="hb-body" id="hb-body"></div><div class="hb-rest" id="hb-rest" aria-live="polite"></div></div></div>`;
 }
 
 export function render(A) {
@@ -28,10 +25,18 @@ export function render(A) {
   const html = topHtml(A, m) + listHtml(A, m) + routinenHtml(A);
   if (html !== S.html) { $('#hb-body').innerHTML = html; S.html = html; }
   $('#hb-rest').textContent = m.total ? (m.allDone ? 'für heute genug.' : `noch ${m.total - m.done} offen`) : '';
-  $('#ln-todos').innerHTML = todosHtml(A);
   draw();
   tick(A);
 }
+
+/** To-Dos als eigener Tab (Runde 4: im Sternbild ein eigener Orb, kein Pager mehr unter Heute). */
+export const Todos = {
+  render(A) {
+    const el = $('#s-todos');
+    if (!el.firstElementChild) el.innerHTML = '<div class="scroll" id="sc-todos"><div class="line" id="ln-todos"></div></div>';
+    $('#ln-todos').innerHTML = todosHtml(A);
+  },
+};
 
 // ── Kopf ────────────────────────────────────────────────────────────────────────────
 const WT = ['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa'];
@@ -43,7 +48,7 @@ function topHtml(A, m) {
     <div class="hb-title"><h1>heute</h1></div>
     <div class="hb-meta"><span class="hb-date">${datum}</span><span class="h-sub">${m.total ? `${m.done} / ${m.total}` : 'nichts geplant'}</span>
       ${m.total ? `<svg class="hb-ticks" aria-hidden="true" width="${tk.w}" height="12" viewBox="0 0 ${tk.w} 12"><path d="${tk.open}" stroke="#3e3e3e"/><path d="${tk.done}" stroke="#d8d8d8"/></svg>` : ''}
-      <button class="hb-ghost" data-act="to-todos">to-dos →</button></div>
+      </div>
     <button class="head-orb hb-sun" data-act="home" aria-label="Zurück zum Orb"></button>
     <span class="hb-lbl">habits</span>
   </div>`;
@@ -82,7 +87,7 @@ function isOpen(A, n) {
   return !!n.active && PANEL_TYPES.has(n.type);
 }
 
-const NOW_RING = `<svg class="hb-now" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4" fill="none" stroke="${ACC}" stroke-width="1.3"/></svg>`;
+const NOW_RING = ''; // Runde 4: „jetzt“ zeigt die rote Raute am Knoten
 function nodeHtml(A, n, b, prevDone, log) {
   const open = PANEL_TYPES.has(n.type) && isOpen(A, n);
   const cls = ['nd', 'hb-row', n.done && 'is-done', n.active && 'is-active', prevDone && 'prev-done', open && 'open',
@@ -262,7 +267,7 @@ function svgHtml(hb, rel, W, H, sx, sy, rows, last) {
   const su = sun(sx, sy, STYLE), og = due(0, ORB);
   out.push(`${og ? `<mask id="hbOm" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><circle class="og" cx="${sx}" cy="${sy}" r="1" fill="url(#hbSoft)" style="transform-origin:${sx}px ${sy}px;${sty(og)}"/></mask>` : ''}<g fill="none" stroke-linecap="round" stroke-linejoin="round"${og ? ' mask="url(#hbOm)"' : ''}><path d="${su.dots}" stroke="#6a6a6a" stroke-width="0.7" stroke-dasharray="1 5"/><path d="${su.d}" stroke="#e6e6e6" stroke-width="0.8"/><path d="${su.red}" stroke="#9a9a9a" stroke-width="0.8"/></g>`);
   // Heute-Linie: Segment (Wischkante) → Knoten (Kritzel) → nächstes Segment …
-  let prev = { x: sx, y: sy + 28 }, flowD = '', tips = '', line = '';
+  let prev = { x: sx, y: sy + 28 }, flowD = '', tips = '', line = '', knoten = '';
   for (let i = 0; i <= last; i++) {
     const r = rows[i], g = lineSig(prev.x, prev.y, r.x, r.y - 9, rng(hash(`L${r.id}`)), 1, STYLE);
     flowD += flowD ? g.spine.replace(/^M/, 'L') : g.spine;
@@ -274,13 +279,15 @@ function svgHtml(hb, rel, W, H, sx, sy, rows, last) {
       tips += tipSvg(g.spine, a, EASE_L);
     } else line += body;
     if (r.done) {
-      const k = scrib(r.x, r.y, 8, 44, rng(hash(`K${r.id}`))), K = S.sched.get(`K:${r.id}`), b = K && due(K.s, K.d);
-      line += b ? `<path class="seg" pathLength="1000" d="${k.d}" stroke-width="0.8" style="${sty(b)}"/>` : `<path d="${k.d}" stroke-width="0.8"/>`;
-      if (b) tips += tipSvg(k.d, b, EASE_K);
+      const K = S.sched.get(`K:${r.id}`), b = K && due(K.s, K.d);
+      knoten += dornknoten(r.x, r.y, 'zu', { anim: !!b, del: b ? +b.d * 1000 : 0 });
     }
     prev = { x: r.x, y: r.y + 10 };
   }
   out.push(`<g fill="none" stroke="#e6e6e6" stroke-linecap="round" stroke-linejoin="round">${line}</g>`);
+  // Offene Punkte: feine Raute, der aktive rot
+  rows.forEach(r => { if (!r.done) knoten += dornknoten(r.x, r.y, r.el.classList.contains('is-active') ? 'jetzt' : 'offen'); });
+  out.push(`<g>${knoten}</g>`);
   // Rand-Ranke rechts: wächst einmal nach der Linie aus dem Displayrand, dann statisch
   if (rows.length >= 3) {
     const v = edgeVine(W, rows[0].y - 4, rows[rows.length - 2].y + 20, W - 36, rng(hash(`rand${rows.length}`)));
@@ -379,9 +386,8 @@ function todosHtml(A) {
   const items = (td && td.items) || [];
   const isDone = id => !!(haken[id] && !haken[id].rueckgaengig);
   const offen = items.filter(x => !isDone(x.id)).length;
-  let html = `<div class="head small"><span class="head-orb sun-head">${sunSvg()}</span>
-    <div><h1>to-dos</h1><div class="h-sub">${td ? `${offen} offen` : 'noch keine daten'}</div></div>
-    <div class="h-side"><button class="h-tab" data-act="to-heute">← heute</button></div></div>`;
+  let html = `<div class="head small"><button class="head-orb sun-head" data-act="home" aria-label="Zurück zum Sternbild">${tabSonne('todos')}</button>
+    <div><h1>to-dos</h1><div class="h-sub">${td ? `${offen} offen` : 'noch keine daten'}</div></div></div>`;
   if (!td) return html + `<p class="empty">noch keine daten</p>`;
   const groups = [];
   for (const it of items) {
@@ -503,9 +509,8 @@ export function init(A) {
     starteTimer(A, key, sek, () => hake(k, id));
   };
   A.actions['rt-sofort'] = el => { const { k, id } = el.dataset; if (timerLaeuft(`rt|${k}|${id}`)) stoppeTimer(); hake(k, id); };
-  A.actions.home = () => A.go('start', { anim: 'home' });
-  A.actions['to-todos'] = () => { const p = $('#pager'); p.scrollTo({ left: p.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' }); };
-  A.actions['to-heute'] = () => { const p = $('#pager'); p.scrollTo({ left: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); };
+  A.actions['to-todos'] = () => A.go('todos', { anim: 'swipe', dir: 1 });
+  A.actions['to-heute'] = () => A.go('heute', { anim: 'swipe', dir: -1 });
 
   A.inputs.journal = el => A.setLog(l => ({ ...l, journal: el.value }), { soon: 800 });
   A.inputs.top3 = el => {
@@ -612,13 +617,8 @@ export function init(A) {
 
 // ── Übergänge ──────────────────────────────────────────────────────────────────────
 export function enter(A, prev, anim) {
-  $('#pager').scrollLeft = 0;
   const sc = $('#sc-heute');
-  if (anim === 'open') {
-    sc.scrollTop = 0;
-    const fly = A.ui.fly; A.ui.fly = null;
-    if (fly) animate(fly, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, delay: 80, fill: 'forwards' }).then(() => fly.remove());
-  }
+  if (anim === 'zoom') sc.scrollTop = 0;
   // Aktiven Knoten in Sicht holen (abends liegt er weiter unten): erst Sonne + Linienanfang zeigen,
   // dann folgt die Seite dem Stift weich nach unten – sobald er den unteren Rand erreicht (oder nach dem Einzeichnen).
   const act = $('#ln-heute .is-active');

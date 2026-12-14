@@ -9,11 +9,20 @@ test('Start: Orb mit Satz; Tipp auf den Orb öffnet die Tageslinie; Kopf-Orb fü
   await expect(page.locator('#s-start')).toHaveClass(/on/);
   await expect(page.locator('#st-satz')).toHaveText('Aufstehen ist dran.');
   await expect(page.locator('#s-start .st-date')).toHaveText('Mi 09.12. · Morgen');
-  await page.locator('#orb').click();
+  await page.locator('#orb').click();                       // 1. Tipp: Sternbild klappt auf
+  await expect(page.locator('#stern')).toHaveClass(/auf/);
+  await expect(page.locator('.st-sat')).toHaveCount(3);
+  await page.clock.runFor(1500);
+  await page.locator('#orb').click();                       // 2. Tipp auf die Sonne: hinein in Heute
   await expect(page.locator('#s-heute')).toHaveClass(/on/);
   await expect(nd(page, 'aufstehen')).toHaveClass(/is-active/);
   await expect(page.locator('#ln-heute .h-sub')).toHaveText('0 / 12');
   await page.locator('#ln-heute .head-orb').click();
+  await expect(page.locator('#s-start')).toHaveClass(/on/);
+  await expect(page.locator('#stern')).toHaveClass(/auf/);   // zurück ins offene Sternbild
+  await page.locator('.st-sat[data-to="workout"]').click();  // Orb → Workout
+  await expect(page.locator('#s-workout')).toHaveClass(/on/);
+  await page.locator('#ln-workout .head-orb').click();
   await expect(page.locator('#s-start')).toHaveClass(/on/);
   expect(app.errors).toEqual([]);
 });

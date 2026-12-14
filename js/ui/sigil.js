@@ -258,14 +258,36 @@ export function edgeVine(W, y0, y1, xMin, R) {
 
 /** Die Heute-Sonne als eigenes SVG (Start-Orb, Köpfe aller Tabs) – gleiche Zeichnung wie auf Heute. */
 let sunN = 0;
-export function sunSvg(cls = '', style = 'dornen') {
-  const s = sun(50, 50, style), id = 'sg' + (++sunN);
+export function sunSvg(cls = '', style = 'dornen', { rot = true, seed = 77 } = {}) {
+  const s = sun(50, 50, style, seed), id = 'sg' + (++sunN);
   return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">` +
     `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#ff3b2f" stop-opacity=".8"/><stop offset=".3" stop-color="#ff3b2f" stop-opacity=".3"/><stop offset="1" stop-color="#ff3b2f" stop-opacity="0"/></radialGradient></defs>` +
-    `<circle class="sun-glow" cx="50" cy="50" r="24" fill="url(#${id})"/>` +
+    `<circle class="sun-glow" cx="50" cy="50" r="24" fill="url(#${id})"${rot ? '' : ' opacity="0"'}/>` +
     `<g fill="none" stroke-linecap="round" stroke-linejoin="round">` +
     `<path d="${s.dots}" stroke="#5a5a5a" stroke-width="0.7" stroke-dasharray="1 4"/><path d="${s.d}" stroke="#e6e6e6" stroke-width="0.7"/>` +
     `<path d="${s.curls}" stroke="#9a9a9a" stroke-width="0.8"/><path d="${s.red}" stroke="#9a9a9a" stroke-width="0.8"/></g>` +
-    `<circle cx="50" cy="50" r="2.4" style="fill:var(--acc)"/><circle cx="50" cy="50" r="0.9" fill="#ffe8e0"/></svg>`;
+    `<circle class="sun-kern" cx="50" cy="50" r="2.4" style="fill:${rot ? 'var(--acc)' : '#e6e6e6'}"/><circle cx="50" cy="50" r="0.9" fill="#ffe8e0"/></svg>`;
+}
+
+/** Orb je Tab (Stil + Seed wie im Muster). rot = roter Kern mit Glut (ausgewählt / Kopf im Tab). */
+export const TAB_SONNE = { heute: ['dornen', 77], workout: ['sichel', 31], koerper: ['blitz', 12], todos: ['ranke', 58], settings: ['dornen', 41] };
+export const tabSonne = (tab, rot = true, cls = '') => { const [st, seed] = TAB_SONNE[tab] || TAB_SONNE.heute; return sunSvg(cls, st, { rot, seed }); };
+
+/** Abhak-Zeichen „Dornknoten“ (Runde 4): Raute an der Ranke.
+ *  offen = feine Raute mit Punkt · jetzt = rote Raute · zu = doppelte Raute, gefüllt, roter Kern, zwei Dornen mit Widerhaken.
+ *  anim: frisch abgehakt → Füllung springt auf, Dornen wachsen, der Kern glimmt (Verzögerung del in ms). */
+export function dornknoten(x, y, zustand = 'offen', { anim = false, del = 0 } = {}) {
+  const raute = (h) => `M${f(x)} ${f(y - h)} L${f(x + h)} ${f(y)} L${f(x)} ${f(y + h)} L${f(x - h)} ${f(y)} Z`;
+  if (zustand === 'offen') return `<path d="${raute(5)}" fill="#000" stroke="#6a6a6a" stroke-width="0.9" stroke-linejoin="round"/><circle cx="${f(x)}" cy="${f(y)}" r="0.9" fill="#5a5a5a"/>`;
+  if (zustand === 'jetzt') return `<circle class="dk-puls" cx="${f(x)}" cy="${f(y)}" r="9" fill="#ff3b2f" opacity=".14"/><path d="${raute(5.5)}" fill="#000" stroke="#ff3b2f" stroke-width="1.1" stroke-linejoin="round"/><path d="${raute(1.6)}" fill="#ff3b2f"/>`;
+  const a = c => (anim ? ` class="${c}" style="animation-delay:${Math.round(del)}ms"` : '');
+  const a2 = (c, plus) => (anim ? ` class="${c}" style="animation-delay:${Math.round(del + plus)}ms"` : '');
+  const dorn = `M${f(x + 8)} ${f(y)} Q${f(x + 11)} ${f(y - 1)} ${f(x + 14)} ${f(y - 5.5)} M${f(x + 11.2)} ${f(y - 1.9)} L${f(x + 12.6)} ${f(y + 0.4)}`
+    + ` M${f(x - 8)} ${f(y)} Q${f(x - 11)} ${f(y + 1)} ${f(x - 14)} ${f(y + 5.5)} M${f(x - 11.2)} ${f(y + 1.9)} L${f(x - 12.6)} ${f(y - 0.4)}`;
+  return `<circle${a2('dk-glut', 150)} cx="${f(x)}" cy="${f(y)}" r="10" fill="#ff3b2f" opacity=".16"/>`
+    + `<path d="${raute(8.5)}" fill="#000" stroke="#7a7a7a" stroke-width="0.6" stroke-linejoin="round"/>`
+    + `<path${a('dk-in')} d="${raute(5.5)}" fill="#ececec"/>`
+    + `<path${a2('dk-dorn', 120)} pathLength="100" d="${dorn}" fill="none" stroke="#c4c4c4" stroke-width="0.9" stroke-linecap="round"/>`
+    + `<path${a2('dk-in', 200)} d="${raute(1.9)}" fill="#ff3b2f"/>`;
 }
 export function echo() { return ''; } // Verfeinerung 14.12.: ein Titel pro Tab, kein Echo mehr

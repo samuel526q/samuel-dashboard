@@ -4,7 +4,7 @@
 import * as Reha from '../features/reha.js';
 import { esc, nb, $, haptic, ringSvg, reducedMotion } from '../ui/dom.js';
 import { kurz, shift, ymd, hhmm } from '../core/day.js';
-import { sunSvg, rng, hash, lineSig, ring, f } from '../ui/sigil.js';
+import { sunSvg, rng, hash, lineSig, ring, f, tabSonne } from '../ui/sigil.js';
 import { zeile, sektion, markiere } from '../ui/zeile.js';
 
 const ACC = '#ff3b2f';
@@ -285,7 +285,7 @@ export function render(A) {
   A.ui.sekDef = A.ui.sekDef || {}; A.ui.sekDef.koerper = 'gesundheit';
   const g = healthHtml(A), r = rehaHtml(A);
   const supp = (A.content.supplements && A.content.supplements.items || []).filter(x => x.aktiv !== false).length;
-  $('#ln-koerper').innerHTML = `<div class="head small"><span class="head-orb sun-head">${sunSvg()}</span>
+  $('#ln-koerper').innerHTML = `<div class="head small"><button class="head-orb sun-head" data-act="home" aria-label="Zurück zum Sternbild">${tabSonne('koerper')}</button>
       <div><h1>Körper</h1></div></div>
     ${sektion(A, 'koerper', { id: 'gesundheit', titel: 'gesundheit', status: g.status, body: g.body, def: 'gesundheit' })}
     ${sektion(A, 'koerper', { id: 'reha', titel: 'reha', status: r.status, body: r.body, def: 'gesundheit' })}

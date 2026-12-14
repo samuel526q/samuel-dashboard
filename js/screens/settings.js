@@ -3,7 +3,7 @@ import { NAMES, LABELS, problems, heartbeatInfo, ago } from '../core/content.js'
 import { kurz, shift } from '../core/day.js';
 import * as Reha from '../features/reha.js';
 import { esc, $ } from '../ui/dom.js';
-import { sunSvg } from '../ui/sigil.js';
+import { sunSvg, tabSonne } from '../ui/sigil.js';
 import { zeile, sektion } from '../ui/zeile.js';
 
 function skeleton() {
@@ -40,7 +40,7 @@ export function render(A) {
       <button class="zr-more" data-act="set-sync"><u>jetzt syncen</u></button><button class="zr-more" data-act="set-reload"><u>neu laden</u></button>`;
   const rh = rehaHtml(A);
   $('#ln-settings').innerHTML = `
-    <div class="head small"><span class="head-orb sun-head">${sunSvg()}</span><div><h1>einstellungen</h1><div class="h-sub">app ${esc(A.version)} · ${esc(kurz(A.tag))}</div></div></div>
+    <div class="head small"><button class="head-orb sun-head" data-act="home" aria-label="Zurück zum Sternbild">${tabSonne('settings')}</button><div><h1>einstellungen</h1><div class="h-sub">app ${esc(A.version)} · ${esc(kurz(A.tag))}</div></div></div>
     ${sektion(A, 'settings', { id: 'verbindung', titel: 'verbindung', status: verbunden ? (A.loadError ? 'offline' : 'verbunden') : 'nicht verbunden', body: verb, def: A.ui.sekDef.settings })}
     ${sektion(A, 'settings', { id: 'inhalte', titel: 'inhalte', status: pr.length ? `${pr.length} prüfen` : 'alle gültig', body: inh, def: A.ui.sekDef.settings })}
     ${sektion(A, 'settings', { id: 'sync', titel: 'sync', status: pend ? `${pend} warten` : 'alles gesynct', body: sync, def: A.ui.sekDef.settings })}

@@ -1,9 +1,9 @@
 // Gemeinsame Bausteine „Notizbuch um Mitternacht“, Teil 2 (14.12.2026): in jedem Tab gleich.
-// - zeile(): die Abhak-Zeile vom Heute-Tab. Knoten an einer Sigil-Linie; antippen → der Stift kritzelt den Punkt,
+// - zeile(): die Abhak-Zeile vom Heute-Tab. Knoten an einer Sigil-Linie; antippen → der Dornknoten setzt ein,
 //   dann wird dünn durchgestrichen; nochmal antippen = zurücknehmen. Optional Timer (Tap startet, lang drücken = sofort).
 // - sektion(): Akkordeon. Pro Tab ist höchstens ein Abschnitt offen, eingeklappt bleibt eine Statuszeile.
 // Drei Ebenen: Abschnittstitel (Handschrift groß) · Eintrag (Handschrift) · Detail (Mono klein). Abstände 8/16/24/32.
-import { rng, hash, lineSig, scrib, ring, wav } from './sigil.js';
+import { rng, hash, lineSig, wav, dornknoten } from './sigil.js';
 import { esc, haptic, reducedMotion } from './dom.js';
 
 const ACC = '#ff3b2f';
@@ -114,14 +114,10 @@ export function zeichne(root) {
         const g = lineSig(LX, KY + 5, LX, h - 4, rng(hash(`t${key}`)), 1, 'dornen', true);
         out += `<path class="zr-tz" pathLength="1000" d="${g.spine}" fill="none" stroke="${ACC}" stroke-width="1.1" stroke-linecap="round" style="animation-duration:${dauer}s;animation-delay:-${verg.toFixed(1)}s"/>`;
       }
-      // Knoten: gekritzelt (erledigt), roter Ring (jetzt / Timer), sonst leiser Ring
+      // Knoten: Dornknoten (erledigt, mit rotem Kern), rote Raute (jetzt / Timer), sonst feine Raute
       const anim = done && !rm && (fr || cov > vor);
-      if (done) {
-        const k = scrib(LX, KY, 7, 40, rng(hash(`K${key}`)));
-        out += `<path${anim ? ` class="zr-seg" pathLength="1000" style="animation-duration:450ms;animation-delay:${ank.toFixed(0)}ms"` : ''} d="${k.d}" fill="none" stroke="#e6e6e6" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>`;
-      } else if (now || tm) {
-        out += `<circle class="zr-now" cx="${LX}" cy="${KY}" r="4.5" fill="none" stroke="${ACC}" stroke-width="1.2"/><circle cx="${LX}" cy="${KY}" r="1.4" fill="${ACC}"/>`;
-      } else out += `<path d="${ring(LX, KY, 3.6)}" fill="#000" stroke="${cov ? '#9a9a9a' : '#6a6a6a'}" stroke-width="0.9"/>`;
+      if (done) out += dornknoten(LX, KY, 'zu', { anim, del: ank });
+      else out += dornknoten(LX, KY, now || tm ? 'jetzt' : 'offen');
       svg.innerHTML = out;
       // Durchstreichen, sobald der Knoten gekritzelt ist
       const alt = l && l.querySelector('.hb-strike');

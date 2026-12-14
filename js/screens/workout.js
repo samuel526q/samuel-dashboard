@@ -4,7 +4,7 @@
 import * as W from '../features/workout.js';
 import { esc, haptic, $, reducedMotion } from '../ui/dom.js';
 import { hhmm, lastDays } from '../core/day.js';
-import { sunSvg } from '../ui/sigil.js';
+import { sunSvg, tabSonne } from '../ui/sigil.js';
 import { zeile, markiere, sekAus, starteTimer, stoppeTimer, timerLaeuft } from '../ui/zeile.js';
 import { naechstes } from '../features/routine.js';
 
@@ -54,7 +54,7 @@ export function render(A) {
 
 function headHtml(h1, sub, unter = '', wechselbar = false) {
   const t = wechselbar ? `<button class="wo-titel" data-act="wo-queue" aria-expanded="${!!wechselbar}">${h1}</button>` : h1;
-  return `<div class="head small wo-head"><span class="head-orb sun-head">${sunSvg()}</span><div><h1>${t}</h1><div class="h-sub">${sub}</div>${unter ? `<div class="h-ort">${unter}</div>` : ''}</div></div>`;
+  return `<div class="head small wo-head"><button class="head-orb sun-head" data-act="home" aria-label="Zurück zum Sternbild">${tabSonne('workout')}</button><div><h1>${t}</h1><div class="h-sub">${sub}</div>${unter ? `<div class="h-ort">${unter}</div>` : ''}</div></div>`;
 }
 function ortHtml(wkt, saved) {
   if (saved && W.satzSumme(wkt) > 0) return '';

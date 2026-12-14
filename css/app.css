@@ -815,3 +815,85 @@ html { min-height: 100lvh; }
 .sg-uhr span { position: absolute; top: 0; transform: translateX(-50%); font-size: var(--t3); letter-spacing: .06em; color: #6a6a6a; }
 .sg-uhr span:first-child { transform: none; }
 .sg-uhr span:last-child { transform: translateX(-100%); }
+
+/* ═══ Runde 4b (14.12.2026): eine Schrift, Dornknoten, Sternbild ═══════════════════════════════
+   Schrift: Martian Mono. Titel breit und leicht (wdth 112.5), Einträge mittel (87.5), Details schmal (75).
+   Alles klein geschrieben außer eigenen Eingaben. Keine schrägen Handschrift-Drehungen mehr. */
+:root { --hand: "Martian Mono", ui-monospace, "SF Mono", Menlo, monospace; --mono: "Martian Mono", ui-monospace, "SF Mono", Menlo, monospace; --nav-h: 30px; --t1: 30px; --t-sek: 18px; --t2: 15px; --t3: 10px; }
+body { font-family: var(--mono); font-weight: 400; font-variation-settings: "wdth" 75; }
+#app *:not(input):not(textarea), .notes * { text-transform: lowercase !important; }
+#app ::placeholder { text-transform: lowercase; }
+.hb-title h1, .head h1, .wo-head h1, .sek-t, .zr-l, .sg-zustand, .hb-rest, .st-satz { transform: none !important; }
+/* Titel */
+.hb-title h1, .head h1, .wo-head h1 { font: 200 30px/1.08 var(--hand) !important; font-variation-settings: "wdth" 112.5; letter-spacing: 0 !important; color: #f2f2f2; }
+/* Abschnitte */
+.sek-t, .hb .hb-blk > span:first-child, .hb .hb-blk.zu > span:first-child { font: 300 18px/1.1 var(--hand) !important; font-variation-settings: "wdth" 112.5; letter-spacing: 0 !important; }
+.sek .sek .sek-t { font-size: 16px !important; }
+/* Einträge */
+.zr-l, .nd-t, .hb .nd-t, .sub-nd, .wo-qn, .rh-tn, .supp-r .nm, .set-n, .wo-rows .main-act, .main-act, .todo-t, .act.go {
+  font-family: var(--hand) !important; font-weight: 300 !important; font-size: 15px !important; line-height: 1.35 !important; letter-spacing: 0 !important; font-variation-settings: "wdth" 87.5; }
+.zr-l { line-height: 22px !important; }
+.hb .nd-t { line-height: 22px !important; min-height: 22px; padding-top: 4px; }
+.is-active .nd-t, .hb .is-active .nd-t, #ln-todos .is-active .nd-t, .nd.ex.is-active .nd-t { font-size: 16px !important; font-weight: 400 !important; color: #fff; }
+textarea.field, .in3, textarea.field.small { font: 300 14px/1.45 var(--hand); font-variation-settings: "wdth" 87.5; }
+/* Zahlen */
+.sg-zustand { font: 200 30px/1 var(--hand) !important; font-variation-settings: "wdth" 112.5; letter-spacing: 0; }
+.big-t, .stepper b, .ready b, .stat b, .rank b, .vals b { font-weight: 200 !important; font-variation-settings: "wdth" 112.5; }
+.st-satz { font: 300 19px/1.3 var(--hand) !important; font-variation-settings: "wdth" 100; letter-spacing: 0 !important; }
+/* Durchstreichen über die etwas niedrigere Zeile */
+.zr-l .hb-strike, .hb-l .hb-strike { top: -4px !important; }
+
+/* Tab-Leiste weg: Navigation über das Sternbild + Wischen; Seitenpunkte unten */
+.nav { display: none !important; }
+.punkte { position: fixed; left: 0; right: 0; bottom: calc(max(var(--sab), 10px) + 8px); z-index: 40; display: flex; justify-content: center; gap: 10px; pointer-events: none; }
+.punkte i { width: 5px; height: 5px; border-radius: 50%; border: 1px solid #6a6a6a; background: #000; }
+.punkte i.on { background: #e6e6e6; border-color: #e6e6e6; }
+.screen.sw { pointer-events: none; }
+.head-orb.sun-head { padding: 0; cursor: pointer; }
+
+/* Dornknoten */
+.dk-in { transform-box: fill-box; transform-origin: center; animation: dk-in .45s cubic-bezier(.2,.8,.2,1.2) both; }
+@keyframes dk-in { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+.dk-dorn { stroke-dasharray: 100; stroke-dashoffset: 100; animation: dk-dorn .4s ease-out forwards; }
+@keyframes dk-dorn { to { stroke-dashoffset: 0; } }
+.dk-glut { animation: dk-glut 1.4s ease-out both; }
+@keyframes dk-glut { 0% { opacity: 0; } 25% { opacity: .6; } 100% { opacity: .16; } }
+.dk-puls { animation: dk-puls 3.4s ease-in-out infinite; }
+@keyframes dk-puls { 0%, 100% { opacity: .2; } 50% { opacity: .05; } }
+@media (prefers-reduced-motion: reduce) { .dk-in, .dk-dorn, .dk-glut, .dk-puls { animation: none; stroke-dashoffset: 0; } }
+
+/* Start: Sonne → Sternbild */
+.start-in.stern { display: block; padding: 0; transform-origin: 0 0; }
+.stern .st-date { position: absolute; left: 0; right: 0; top: calc(var(--sat) + 22px); text-align: center; }
+.st-set { position: absolute; left: 50%; top: calc(var(--sat) + 40px); transform: translateX(-50%); min-height: 44px; padding: 0 12px; font-size: 10px; letter-spacing: .16em; color: #6a6a6a; opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.stern.auf .st-set { opacity: 1; pointer-events: auto; transition-delay: .9s; }
+.st-sonne { position: absolute; transition: transform .8s cubic-bezier(.6,0,.2,1); }
+.stern.auf .st-sonne { transform: scale(var(--k)); }
+.st-ranken { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.st-ranke { fill: none; stroke: #8a8a8a; stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1000 1020; stroke-dashoffset: 1010; transition: stroke-dashoffset .8s cubic-bezier(.5,.1,.5,.9); }
+.stern.auf .st-ranke { stroke-dashoffset: 0; transition-delay: calc(.35s + var(--j) * .12s); }
+.st-sat { position: absolute; padding: 0; border-radius: 50%; opacity: 0; transform: scale(.4); pointer-events: none; transition: opacity .4s ease, transform .5s cubic-bezier(.6,0,.2,1); touch-action: manipulation; }
+.stern.auf .st-sat { opacity: 1; transform: none; pointer-events: auto; transition-delay: calc(.8s + var(--j) * .08s); }
+.st-sat svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.st-sat::before { content: ""; position: absolute; inset: -10px; }
+.st-lab { position: absolute; transform: translateX(-50%); text-align: center; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
+.stern.auf .st-lab { opacity: 1; transition-delay: calc(.9s + var(--j, 0) * .08s); }
+.st-lab b { display: block; font: 300 18px/1.15 var(--hand); font-variation-settings: "wdth" 112.5; color: #fff; }
+.st-lab span { display: block; margin-top: 3px; font-size: 10px; letter-spacing: .1em; color: #9a9a9a; }
+.st-unter { position: absolute; left: 24px; right: 24px; display: flex; flex-direction: column; align-items: center; transition: opacity .35s ease; }
+.stern.auf .st-unter { opacity: 0; pointer-events: none; }
+.st-unter .st-satz { margin-top: 12px; }
+.glueht .sun-glow, .st-sat.glueht .sun-glow { opacity: 1 !important; animation: none; }
+.glueht .sun-kern { fill: var(--acc) !important; }
+.st-sat.glueht { transform: scale(1.14) !important; transition: transform .25s ease !important; }
+.fly-orb.sun-orb svg { display: block; width: 100%; height: 100%; overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .st-sonne, .st-ranke, .st-sat, .st-lab, .st-unter, .st-set { transition: none !important; } }
+
+/* Alte Kreise → kleine Rauten (passend zum Dornknoten). Erledigt = gefüllt, als Nächstes = rot. */
+.sub-nd i, .sub-nd .bd-k i, .set-k, .supp-r .st i, .rir-r button i, .wo-rows .dot i, .hist-d i, .notes button i {
+  width: 7px !important; height: 7px !important; border-radius: 1px !important; transform: rotate(45deg); border: .9px solid #8a8a8a !important; background: #000; box-sizing: border-box; }
+.sub-nd.on i, .sub-nd.on .bd-k i, .wo-rows .dot.on i, .hist-d.on i, .rir-r button.on i { background: #e6e6e6 !important; border-color: #e6e6e6 !important; }
+.wo-rows .dot.next i { border-color: var(--acc) !important; width: 9px !important; height: 9px !important; }
+.set-row::before { border-radius: 1px; transform: rotate(45deg); width: 7px; height: 7px; border-width: .9px; }
+.pick button.on::after, .pick button:not(.on)::after { width: 4px; height: 4px; border-radius: 0; transform: rotate(45deg); }
+.hist-d.heute i { outline: none; box-shadow: 0 0 0 2px #000, 0 0 0 3px var(--acc); }

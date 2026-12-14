@@ -5,8 +5,8 @@ import { loadContent, resolveContent, problems, CACHE_PREFIX } from './core/cont
 import { createStore } from './core/store.js';
 import { logicalDay, phaseOf, shift, lastDays, mondayOf, range } from './core/day.js';
 import * as R from './features/routine.js';
-import { $, haptic, reducedMotion, glowRun } from './ui/dom.js';
-import { rahmen, wechsel, navDivider, welle } from './ui/rahmen.js';
+import { $, haptic, reducedMotion, glowRun, animate } from './ui/dom.js';
+import { rahmen } from './ui/rahmen.js';
 import { initZeilen, zeichne } from './ui/zeile.js';
 import * as Start from './screens/start.js';
 import * as Heute from './screens/heute.js';
@@ -28,8 +28,9 @@ if (q.get('gray') === '1') document.documentElement.style.filter = 'grayscale(1)
 
 export const getCfg = () => ({ url: (localStorage.getItem('sb_url') || '').trim().replace(/\/+$/, ''), key: (localStorage.getItem('sb_key') || '').trim() });
 
-const SCREENS = { start: Start, heute: Heute, workout: Workout, koerper: Koerper, settings: Settings };
-const NAV = [['heute', 'Heute'], ['workout', 'Workout'], ['koerper', 'Körper'], ['settings', 'Einstellungen']];
+const SCREENS = { start: Start, heute: Heute, todos: Heute.Todos, workout: Workout, koerper: Koerper, settings: Settings };
+/** Reihenfolge beim Wischen (Runde 4: keine Tab-Leiste mehr, Navigation über das Sternbild). */
+const ORDER = ['heute', 'workout', 'koerper', 'todos'];
 
 export const A = {
   version: VERSION, tag: logicalDay(), screen: null, content: {}, res: null, store: null, loadError: null,
@@ -84,18 +85,17 @@ A.render = (force = false) => {
   A.dirty = false;
   try { SCREENS[A.screen].render(A); zeichne($(`#s-${A.screen}`)); }
   catch (e) { console.error('render', A.screen, e); const el = $(`#s-${A.screen}`); if (el) el.insertAdjacentHTML('beforeend', `<p class="empty">Anzeige-Fehler: ${String(e.message).replace(/</g, '&lt;')}</p>`); }
-  renderNav(); renderNotes();
+  renderNotes();
 };
 let soon = null;
 A.renderSoon = () => { clearTimeout(soon); soon = setTimeout(() => A.render(), 30); };
 document.addEventListener('focusout', () => setTimeout(() => { if (A.dirty && !typing()) A.render(); }, 0));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (A.screen) zeichne($(`#s-${A.screen}`)); });
 
-function renderNav() {
-  const cur = A.screen === 'start' ? 'heute' : A.screen;
-  $('#nav').innerHTML = navDivider() + NAV.map(([id, label]) => id === cur
-    ? `<button data-act="nav" data-to="${id}" class="on" aria-current="page"><i class="glut" aria-hidden="true"></i>${label}${welle}</button>`
-    : `<button data-act="nav" data-to="${id}">${label}</button>`).join('');
+/** Seitenpunkte unten: zeigen, wo man beim Wischen ist. */
+function renderPunkte() {
+  const i = ORDER.indexOf(A.screen), el = $('#punkte'); if (!el) return;
+  el.innerHTML = i < 0 ? '' : ORDER.map(o => `<i class="${o === A.screen ? 'on' : ''}"></i>`).join('');
 }
 function renderNotes() {
   if (!A.store) return;
@@ -113,43 +113,79 @@ function renderNotes() {
 A.renderNotes = renderNotes;
 
 // ── Navigation ──────────────────────────────────────────────────────────────────────
-A.go = async (name, { anim = null } = {}) => {
+// anim: 'zoom' (aus dem Sternbild in einen Tab) · 'home' (Kopf-Orb → zurück ins Sternbild) · 'swipe' (Nachbar-Tab)
+//       'fade' (z. B. Einstellungen) · 'bend' (Heute → Workout über den Workout-Knoten)
+A.go = async (name, { anim = null, dir = 0 } = {}) => {
   if (!SCREENS[name]) name = 'start';
   const prev = A.screen;
-  if (anim && SCREENS[prev] && SCREENS[prev].leave && !reducedMotion()) await SCREENS[prev].leave(A, name, anim);
-  const tabWechsel = !anim && prev && prev !== name && prev !== 'start' && name !== 'start';
-  for (const s of Object.keys(SCREENS)) $(`#s-${s}`).classList.toggle('on', s === name);
+  if (prev === name && prev) return;
+  const rm = reducedMotion();
+  if (anim && SCREENS[prev] && SCREENS[prev].leave && !rm) await SCREENS[prev].leave(A, name, anim);
+  else if (anim === 'home' && prev && prev !== 'start' && !rm) await animate($(`#s-${prev}`), [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+  const schieben = anim === 'swipe' && prev && prev !== 'start' && name !== 'start' && !rm;
+  if (laufend) laufend();
+  for (const s of Object.keys(SCREENS)) { const el = $(`#s-${s}`); el.classList.toggle('on', s === name || (schieben && s === prev)); el.getAnimations().forEach(a => a.cancel()); }
   A.screen = name;
   if (history.replaceState) history.replaceState(null, '', name === 'start' ? location.pathname + location.search : `#${name}`);
   // Neuer Tab: Ecken breiten sich einmal aus (Motiv aus Datum + Tab), Screen bereitet sein Einzeichnen vor
   if (prev !== name) { rahmen(A.tag, name); if (SCREENS[name].prepare) SCREENS[name].prepare(A, prev, anim); }
   A.render(true);
-  // Tab-Wechsel: eine Sigil-Ranke zieht quer über den Screen, hinter ihr wechselt der Tab
-  if (tabWechsel) { const o = NAV.map(([id]) => id); wechsel($(`#s-${prev}`), $(`#s-${name}`), o.indexOf(name) < o.indexOf(prev) ? -1 : 1); }
+  renderPunkte();
+  if (schieben) schiebe($(`#s-${prev}`), $(`#s-${name}`), dir || (ORDER.indexOf(name) < ORDER.indexOf(prev) ? -1 : 1));
+  if ((anim === 'zoom' || anim === 'fade') && name !== 'start') landen(name);
   if (SCREENS[name].enter) SCREENS[name].enter(A, prev, anim);
-  if (tabWechsel && name !== 'heute') setTimeout(() => glowRun(document.querySelector(`#s-${name} .scroll`)), 640);
+  if (schieben && name !== 'heute') setTimeout(() => glowRun(document.querySelector(`#s-${name} .scroll`)), 520);
 };
+
+/** Nach dem Hineinzoomen: der fliegende Orb landet am Kopf des Tabs, der Inhalt kommt aus der Tiefe. */
+function landen(name) {
+  const scr = $(`#s-${name}`), fly = A.ui.fly; A.ui.fly = null;
+  if (reducedMotion()) { if (fly) fly.remove(); return; }
+  scr.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 60, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+  if (!fly) return;
+  const ho = scr.querySelector('.head-orb'), r = fly.getBoundingClientRect();
+  if (!ho || !r.width) { animate(fly, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).then(() => fly.remove()); return; }
+  const t = ho.getBoundingClientRect(), sc = (t.width || 56) / r.width;
+  const tx = t.left + t.width / 2 - (r.left + r.width / 2 * sc), ty = t.top + t.height / 2 - (r.top + r.height / 2 * sc);
+  ho.style.visibility = 'hidden';
+  animate(fly, [{ transform: 'none' }, { transform: `translate(${tx}px,${ty}px) scale(${sc})` }], { duration: 480, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' })
+    .then(() => { ho.style.visibility = ''; return animate(fly, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }); })
+    .then(() => fly.remove());
+}
+
+/** Wischen: alter Tab gleitet weg und verblasst, der neue kommt von der Seite. */
+let laufend = null;
+function schiebe(alt, neu, dir) {
+  const W = innerWidth, e = 'cubic-bezier(.6,0,.2,1)';
+  alt.classList.add('sw'); neu.classList.add('sw');
+  const a = alt.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * W * 0.3}px)`, opacity: 0 }], { duration: 440, easing: e, fill: 'forwards' });
+  neu.animate([{ transform: `translateX(${dir * W * 0.3}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: e, fill: 'backwards' });
+  const fertig = () => {
+    if (laufend !== fertig) return; laufend = null; clearTimeout(t);
+    a.cancel(); alt.classList.remove('sw'); neu.classList.remove('sw');
+    if (alt.id !== `s-${A.screen}`) alt.classList.remove('on');
+  };
+  const t = setTimeout(fertig, 520);
+  laufend = fertig;
+}
 
 // ── Wischen links/rechts zwischen den Tabs ────────────────────────────────────────────────
 // Touch-Events statt Pointer: Pointer brechen ab, sobald der Browser scrollt. Nicht auf Schiebern, Eingaben, beim Ziehen.
-// Im Heute-Pager (Heute ↔ To-Dos) erst am Rand: bei den To-Dos weiter nach links → Workout.
 let wisch = null;
 document.addEventListener('touchstart', ev => {
   const t = ev.touches[0];
-  if (A.screen === 'start' || ev.touches.length > 1 || ev.target.closest('.slide, input, textarea, select, .stepper, .nav, [data-noswipe]')) { wisch = null; return; }
-  const pager = ev.target.closest('.pager');
-  wisch = { x: t.clientX, y: t.clientY, t: Date.now(), pager, sl: pager ? pager.scrollLeft : 0 };
+  if (ORDER.indexOf(A.screen) < 0 || ev.touches.length > 1 || ev.target.closest('.slide, input, textarea, select, .stepper, [data-noswipe]')) { wisch = null; return; }
+  wisch = { x: t.clientX, y: t.clientY, t: Date.now() };
 }, { passive: true });
 document.addEventListener('touchend', ev => {
   const s = wisch; wisch = null; const t = ev.changedTouches[0];
-  if (!s || !t || A.screen === 'start' || document.querySelector('.dragging')) return;
+  if (!s || !t || ORDER.indexOf(A.screen) < 0 || document.querySelector('.dragging')) return;
   const dx = t.clientX - s.x, dy = t.clientY - s.y;
   if (Date.now() - s.t > 650 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
   const dir = dx < 0 ? 1 : -1; // nach links wischen = Tab rechts daneben
-  if (s.pager) { const max = s.pager.scrollWidth - s.pager.clientWidth; if (dir > 0 ? s.sl < max - 2 : s.sl > 2) return; }
-  const o = NAV.map(([id]) => id), to = o[o.indexOf(A.screen) + dir];
-  if (!to || o.indexOf(A.screen) < 0) return;
-  haptic(10); A.go(to);
+  const to = ORDER[ORDER.indexOf(A.screen) + dir];
+  if (!to) return;
+  haptic(10); A.go(to, { anim: 'swipe', dir });
 }, { passive: true });
 
 // Ein Klick-Handler für die ganze App (data-act → A.actions)
@@ -168,9 +204,10 @@ document.addEventListener('input', ev => {
 A.actions.nav = el => {
   const to = el.dataset.to;
   haptic(8);
-  if (to === 'heute' && A.screen === 'heute') return A.go('start', { anim: 'home' });
-  A.go(to, { anim: A.screen === 'start' && to === 'heute' ? 'open' : null });
+  A.go(to, { anim: ORDER.includes(to) && ORDER.includes(A.screen) ? 'swipe' : 'fade' });
 };
+/** Kopf-Orb in jedem Tab: zurück ins Sternbild. */
+A.actions.home = () => { haptic(8); A.go('start', { anim: 'home' }); };
 
 // ── Start ───────────────────────────────────────────────────────────────────────────
 async function refresh() {

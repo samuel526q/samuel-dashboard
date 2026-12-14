@@ -97,8 +97,7 @@ test('Einstellungen: Stand je Inhalt, Laptop-Sync ohne Heartbeat → Warnung; Ve
 
 test('To-Dos: Gruppen, HTML als Text (B24); Haken → todo_haken; nochmal = zurück; von Claude abgehakt → verschwindet', async ({ page }) => {
   const app = await openApp(page, { time: '10:00' });
-  await app.go('heute');
-  await page.locator('[data-act="to-todos"]').click();
+  await app.go('todos');
   const ln = page.locator('#ln-todos');
   await expect(ln.locator('.sek-t').first()).toHaveText('heute');
   await ln.locator('[data-act="sek"][data-id="youtube"]').click();
