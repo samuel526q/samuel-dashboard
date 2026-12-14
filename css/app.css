@@ -691,3 +691,24 @@ textarea.field.small { font-size: 20px; }
 .hb .panel .zr { margin-left: -4px; }
 .hb .panel .zr-more { margin-left: 44px; }
 .zr .pick { margin: 0 0 8px -8px; }
+
+/* ── Workout: Kopf entschlackt, Warteschlange, Zeilen wie Heute ── */
+.wo-head h1 { font-size: 38px; }
+.wo-titel { font: inherit; color: inherit; text-align: left; text-transform: lowercase; }
+.wo-head .h-sub { margin-top: 8px; font-size: 10px; letter-spacing: .16em; color: #9a9a9a; text-transform: lowercase; }
+.h-ort { gap: 0; margin: 0; align-items: center; }
+.h-ort .h-tab { min-height: 40px; min-width: 0; padding: 0 8px 0 0; font-size: 10px; letter-spacing: .16em; color: #858585; text-transform: lowercase; }
+.h-ort .h-tab.on { color: #e6e6e6; }
+.h-ort .h-sep { font-size: 10px; color: #4a4a4a; padding-right: 8px; }
+.head:has(.wo-titel)::after, .head.wo-head::after { display: none; }
+.wo-queue { padding: 0 24px 16px var(--gut); }
+.wo-q { display: block; width: 100%; min-height: 48px; padding: 8px 0; text-align: left; border-bottom: 1px solid #1c1c1c; }
+.wo-qn { display: block; font: 22px/1.1 var(--hand); color: #c4c4c4; text-transform: lowercase; }
+.wo-qd { display: block; margin-top: 4px; font-size: 10px; letter-spacing: .14em; color: #9a9a9a; }
+.wo-q.on .wo-qn { color: #f2f2f2; }
+.wo-q.on .wo-qd { color: var(--acc); }
+.wo-rows { padding: 8px 24px 0 28px; }
+.wo-rows > .zr-more { margin-left: 48px; }
+.wo-rows .zr.skipped .zr-l { color: #6e6e6e; }
+.wo-rows .zr-p .dots-row { margin-left: -11px; }
+.wo-rows .zr.ex.now .zr-l { font-size: 28px; }

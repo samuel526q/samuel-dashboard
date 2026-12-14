@@ -2,9 +2,11 @@
 // Name (Tipp = tauschen), Gewicht, Wiederholungen, Sätze als Punkte, − Satz / + Satz, RIR, Rekord, Notiz, letztes Mal.
 // Änderungen im Gym gelten nur heute (wkt_<tag>); der Plan bleibt unverändert und kommt über Claude.
 import * as W from '../features/workout.js';
-import { esc, haptic, pulse, $, reducedMotion } from '../ui/dom.js';
-import { hhmm } from '../core/day.js';
-import { sunSvg, echo } from '../ui/sigil.js';
+import { esc, haptic, $, reducedMotion } from '../ui/dom.js';
+import { hhmm, lastDays } from '../core/day.js';
+import { sunSvg } from '../ui/sigil.js';
+import { zeile, markiere, sekAus, starteTimer, stoppeTimer, timerLaeuft } from '../ui/zeile.js';
+import { naechstes } from '../features/routine.js';
 
 function skeleton() {
   const el = $('#s-workout');
@@ -17,7 +19,7 @@ function current(A) {
   const saved = W.normWkt(A.store.get(W.KEY(A.tag)));
   const wos = (c.workouts && c.workouts.workouts) || [];
   const m = A.model();
-  const id = (saved && saved.workout) || A.ui.woPick || (m.wod && m.wod.due ? m.wod.id : null);
+  const id = (saved && saved.workout) || (m.wod && m.wod.due ? m.wod.id : null);
   const workout = wos.find(w => w.id === id) || null;
   const ort = (saved && saved.ort) || A.ui.woOrt || (c.plan && c.plan.ort) || 'gym';
   const wkt = saved || (workout ? W.planSession(workout, { ort, state: A.store.get(W.STATE) }) : null);
@@ -30,48 +32,56 @@ export function render(A) {
   const { workout, wkt, saved, wos } = current(A);
   const c = A.content;
   const el = $('#ln-workout');
-  if (!c.workouts || !c.exercises) { el.innerHTML = headHtml('Workout', 'Inhalte fehlen') + '<p class="empty">Workouts oder Übungen sind nicht geladen. Unter Einstellungen steht, warum.</p>'; return; }
+  if (!c.workouts || !c.exercises) { el.innerHTML = headHtml('Workout', 'inhalte fehlen') + '<p class="empty">Workouts oder Übungen sind nicht geladen. Unter Einstellungen steht, warum.</p>'; return; }
   if (!workout || !wkt) { el.innerHTML = freiHtml(A, wos); return; }
-  const entwurf = c.plan && c.plan.entwurf;
   const n = wkt.uebungen.length;
-  const sub = `${n} Übungen · ca. ${workout.minuten || 60} Min${entwurf ? ' · Entwurf' : ''}`;
-  let html = headHtml(esc(workout.name), esc(sub), '', wkt.fertig ? '' : ortHtml(wkt, saved));
-  let prevDone = false; // Kopf zählt nicht als erledigt: Linie bis zum ersten erledigten Knoten gestrichelt
-  // Warm-up
-  // Solange das Warm-up offen ist und noch kein Satz steht, ist das Warm-up „dran“ (danach die erste Übung)
+  const wechselbar = !wkt.fertig && W.satzSumme(wkt) === 0;
+  let html = headHtml(esc(workout.name), `${n} übungen · ~${workout.minuten || 60} min`, wkt.fertig ? '' : ortHtml(wkt, saved), wechselbar);
+  if (wechselbar && A.ui.woQueue) html += queueHtml(A, workout.id);
+  html += '<div class="wo-rows">';
+  // Warm-up: solange es offen ist und noch kein Satz steht, ist es „dran“ (danach die erste Übung)
   const wu = warmupOf(A, workout, wkt);
   const warmAktiv = !!wu && !wkt.fertig && !warmupDone(wkt, wu) && W.satzSumme(wkt) === 0;
-  if (wu) { html += warmupHtml(A, wkt, wu, prevDone, warmAktiv); prevDone = warmupDone(wkt, wu); }
+  if (wu) html += warmupHtml(A, wkt, wu, warmAktiv);
   const act = wkt.fertig || warmAktiv ? -1 : W.activeIdx(wkt);
-  wkt.uebungen.forEach((u, i) => { html += exHtml(A, wkt, u, i, i === act, prevDone); prevDone = W.logged(u) >= u.zielSaetze; });
+  wkt.uebungen.forEach((u, i) => { html += exHtml(A, wkt, u, i, i === act); });
   if (!wkt.fertig) {
-    html += `<div class="nd add-nd${prevDone ? ' prev-done' : ''}"><button class="knot" data-act="wo-ins-open" data-at="${n}" aria-label="Übung einfügen"><i></i></button>
-      <div class="nd-b"><button class="nd-t" data-act="wo-ins-open" data-at="${n}">+ Übung einfügen</button>${A.ui.woIns === n ? insertHtml(A, wkt, n) : ''}</div></div>`;
-    html += finishHtml(A, wkt, prevDone);
+    html += `<button class="zr-more" data-act="wo-ins-open" data-at="${n}"><u>+ übung einfügen</u></button>${A.ui.woIns === n ? insertHtml(A, wkt, n) : ''}`;
+    html += finishHtml(A, wkt);
   } else html += doneHtml(A, wkt);
-  html += `<div class="tail${wkt.fertig ? ' lit' : ''}"></div>`;
-  el.innerHTML = html;
+  el.innerHTML = html + '</div>';
 }
 
-function headHtml(h1, sub, side = '', unter = '') {
-  return `<div class="head small wo-head"><span class="head-orb sun-head">${sunSvg()}</span><div><h1>${h1}</h1>${echo(h1)}<div class="h-sub">${sub}</div>${unter ? `<div class="h-ort">${unter}</div>` : ''}</div>${side ? `<div class="h-side">${side}</div>` : ''}</div>`;
+function headHtml(h1, sub, unter = '', wechselbar = false) {
+  const t = wechselbar ? `<button class="wo-titel" data-act="wo-queue" aria-expanded="${!!wechselbar}">${h1}</button>` : h1;
+  return `<div class="head small wo-head"><span class="head-orb sun-head">${sunSvg()}</span><div><h1>${t}</h1><div class="h-sub">${sub}</div>${unter ? `<div class="h-ort">${unter}</div>` : ''}</div></div>`;
 }
 function ortHtml(wkt, saved) {
   if (saved && W.satzSumme(wkt) > 0) return '';
-  return ['gym', 'zuhause'].map(o => `<button class="h-tab${wkt.ort === o ? ' on' : ''}" data-act="wo-ort" data-o="${o}" aria-pressed="${wkt.ort === o}">${o === 'gym' ? 'Gym' : 'Zuhause'}</button>`).join('');
+  return ['gym', 'zuhause'].map(o => `<button class="h-tab${wkt.ort === o ? ' on' : ''}" data-act="wo-ort" data-o="${o}" aria-pressed="${wkt.ort === o}">${o}</button>`).join('<span class="h-sep" aria-hidden="true">/</span>');
+}
+
+/** Warteschlange: alle Workout-Typen, am längsten her zuerst. Ein Tap übernimmt die Wahl für heute. */
+function reihe(A) {
+  const c = A.content, wos = (c.workouts && c.workouts.workouts) || [];
+  const plan = (c.plan && c.plan.reihenfolge) || [];
+  const ids = [...plan, ...wos.map(w => w.id).filter(id => !plan.includes(id))];
+  const done = {}; for (const d of lastDays(A.tag, 14)) done[d] = A.workoutsDone(d);
+  const zuletzt = id => Object.keys(done).filter(t => t < A.tag && done[t].includes(id)).sort().pop() || null;
+  const out = []; let rest = [...ids];
+  while (rest.length) { const id = naechstes(rest, done, A.tag); out.push({ id, w: wos.find(w => w.id === id), zuletzt: zuletzt(id) }); rest = rest.filter(x => x !== id); }
+  return out.filter(x => x.w);
+}
+function queueHtml(A, aktuell) {
+  const vor = t => { if (!t) return 'länger her'; const d = Math.round((new Date(`${A.tag}T12:00:00`) - new Date(`${t}T12:00:00`)) / 864e5); return d === 1 ? 'gestern' : `vor ${d} tagen`; };
+  return `<div class="wo-queue">${reihe(A).map((x, i) => `<button class="wo-q${x.id === aktuell ? ' on' : ''}" data-act="wo-wahl" data-id="${esc(x.id)}" aria-pressed="${x.id === aktuell}">
+    <span class="wo-qn">${esc(x.w.name)}</span><span class="wo-qd">${i === 0 ? 'vorschlag · ' : ''}${vor(x.zuletzt)}</span></button>`).join('')}</div>`;
 }
 
 function freiHtml(A, wos) {
   const m = A.model();
-  const grund = m.wod.grund === 'wochenziel' ? 'Wochenziel erreicht.' : m.wod.grund === 'pause' ? 'Heute ist Pause vom Training.' : 'Heute ist kein Workout dran.';
-  let html = headHtml('Workout', esc(grund));
-  html += `<div class="para on-line dash">Wenn du trotzdem trainieren willst, such dir eins aus:</div>`;
-  wos.forEach(w => {
-    const ex = (w.bloecke || []).filter(b => b.id !== 'warmup').reduce((a, b) => a + (b.slots || []).length, 0);
-    html += `<div class="nd"><button class="knot" data-act="wo-pick" data-id="${esc(w.id)}" aria-label="${esc(w.name)} starten"><i></i></button>
-      <div class="nd-b"><button class="nd-t" data-act="wo-pick" data-id="${esc(w.id)}">${esc(w.name)}</button><div class="nd-s quiet">${esc(w.fokus || '')}${ex ? ` · ${ex} Übungen` : ''}</div></div></div>`;
-  });
-  return html + '<div class="tail"></div>';
+  const grund = m.wod.grund === 'wochenziel' ? 'wochenziel erreicht' : m.wod.grund === 'pause' ? 'heute pause' : 'heute kein workout';
+  return headHtml('Workout', grund) + queueHtml(A, null);
 }
 
 // ── Warm-up ─────────────────────────────────────────────────────────────────────────
@@ -80,65 +90,47 @@ const warmupDone = (wkt, wu) => wu.schritte.every(s => wkt.warmup.done[s.id]);
 function stepName(A, s) { return s.name || W.exName(A.content.exercises, s.ex); }
 const dosisKurz = s => String(s.dosis || (s.sek ? `${s.sek} s` : '')).split(', ')[0];
 const dosisRest = s => [String(s.dosis || '').split(', ').slice(1).join(', '), s.notiz || ''].filter(Boolean).join(' · ');
-function warmupHtml(A, wkt, wu, prevDone, aktiv) {
+function warmupHtml(A, wkt, wu, aktiv) {
   const done = warmupDone(wkt, wu);
   const open = A.ui.woWarm ?? aktiv;
-  const k = Object.keys(wkt.warmup.done).filter(id => wkt.warmup.done[id]).length;
-  const steps = wu.schritte.map(s => `<button class="sub-nd wo-step${wkt.warmup.done[s.id] ? ' on' : ''}" data-act="wo-step" data-id="${esc(s.id)}" aria-pressed="${!!wkt.warmup.done[s.id]}"><i></i><span class="nm">${esc(stepName(A, s))}${dosisRest(s) ? `<small>${esc(dosisRest(s))}</small>` : ''}</span><span class="r">${esc(dosisKurz(s))}</span></button>`).join('');
-  return `<div class="nd${done ? ' is-done' : ''}${aktiv ? ' is-active' : ''}${prevDone ? ' prev-done' : ''}${open ? ' open' : ''}" data-id="warmup">
-    <button class="knot" data-act="wo-warm-all" aria-label="Warm-up ${done ? 'zurücknehmen' : 'erledigt'}"><i></i></button>
-    <div class="nd-b"><button class="nd-t" data-act="wo-warm" aria-expanded="${open}">Warm-up <span class="dur">· ${esc(wu.titel)} · ${wu.minuten}&nbsp;Min</span></button>
-    ${!done && k ? `<div class="nd-s quiet">${k} von ${wu.schritte.length}</div>` : ''}
-    ${aktiv ? '<div class="nd-s quiet tipp">Schritte einzeln abhaken · Kreis\u00a0=\u00a0alles\u00a0erledigt</div>' : ''}
-    <div class="panel">${open ? `${wu.entwurf ? '<div class="quiet">Entwurf' + (wu.notiz ? ' · ' + esc(wu.notiz) : '') + '</div>' : ''}<div class="steps">${steps}</div>` : ''}</div></div></div>`;
+  const k = wu.schritte.filter(x => wkt.warmup.done[x.id]).length;
+  let body = '';
+  if (open) {
+    const info = [wu.titel, wu.entwurf ? 'entwurf' : '', wu.notiz].filter(Boolean).join(' · ');
+    body = (A.ui.woWarmInfo ? `<p class="zr-info">${esc(info)}</p>` : `<button class="zr-more" data-act="wo-warm-info"><u>notiz</u></button>`)
+      + wu.schritte.map(x => {
+        const d = !!wkt.warmup.done[x.id], sek = sekAus(x.dosis, x.sek);
+        const det = [dosisKurz(x), dosisRest(x)].filter(Boolean).join(' · ');
+        return zeile({ key: `wu|${x.id}`, act: 'wo-step', hold: sek && !d ? 'wo-step-sofort' : null, data: { id: x.id }, label: stepName(A, x), detail: esc(det), done: d, timer: sek });
+      }).join('');
+  }
+  return zeile({ key: 'wu', act: 'wo-warm-all', tap: 'wo-warm', label: 'Warm-up', detail: esc(`${wu.minuten} min · ${k}/${wu.schritte.length}`), done, now: aktiv, open, body });
 }
 
 // ── Übung ───────────────────────────────────────────────────────────────────────────
-function exHtml(A, wkt, u, i, active, prevDone) {
+function exHtml(A, wkt, u, i, active) {
   const ex = W.exById(A.content.exercises, u.ex) || { name: u.ex };
   const n = W.logged(u), done = n >= u.zielSaetze;
   const open = A.ui.woOpen === i || (A.ui.woOpen == null && active);
-  const ziel = `${u.zielSaetze} × ${W.repsText(u.reps, u.sek)}${u.proSeite ? '/Seite' : ''}${u.kg ? ` · ${fmtKg(u.kg)} kg` : ''}`;
+  const ziel = `${u.zielSaetze} × ${W.repsText(u.reps, u.sek)}${u.proSeite ? '/seite' : ''}${u.kg ? ` · ${fmtKg(u.kg)} kg` : ''}`;
   const tags = [u.getauscht ? `statt ${W.exName(A.content.exercises, u.getauscht)}` : '', u.eingefuegt ? 'eingefügt' : ''].filter(Boolean).join(' · ');
   const pr = u.saetze.some(s => s && s.pr);
   const aus = wkt.fertig && n === 0;
-  const cls = ['nd', 'ex', done && 'is-done keep-s', active && 'is-active', prevDone && 'prev-done', open && 'open', aus && 'skipped'].filter(Boolean).join(' ');
-  return `<div class="${cls}" data-i="${i}">
-    <button class="knot" data-act="wo-open" data-i="${i}" aria-label="${esc(ex.name)} ${open ? 'zuklappen' : 'öffnen'}"><i></i></button>
-    <div class="nd-b">
-      <button class="nd-t" data-act="${open ? 'wo-swap-open' : 'wo-open'}" data-i="${i}">${esc(ex.name)}${open && !wkt.fertig ? ' <span class="dur swap-i" aria-hidden="true">⇄</span>' : ''}${pr ? ' <span class="pr">Rekord</span>' : ''}</button>
-      <div class="nd-s${open ? '' : ' quiet'}">${aus ? 'ausgelassen · ' : n && !open && !done ? `${n} von ${u.zielSaetze} Sätzen · ` : ''}${esc(ziel)}${tags ? ` · ${esc(tags)}` : ''}</div>
-      <div class="panel">${open ? `${u.hinweis ? `<p class="how">${esc(u.hinweis)}</p>` : ''}${panelHtml(A, wkt, u, i)}` : ''}</div>
-    </div></div>`;
+  const det = `${aus ? 'ausgelassen · ' : n && !done ? `${n}/${u.zielSaetze} · ` : ''}${ziel}${tags ? ` · ${tags}` : ''}${pr ? ' · rekord' : ''}`;
+  let body = '';
+  if (open) body = `${u.hinweis ? (A.ui.woInfo === i ? `<p class="zr-info">${esc(u.hinweis)}</p>` : `<button class="zr-more" data-act="wo-info" data-i="${i}"><u>notiz</u></button>`) : ''}${panelHtml(A, wkt, u, i)}`;
+  // Zeit-Übung: Knoten startet den Timer; lang drücken trägt den Satz sofort ein
+  const zeit = !!u.sek && !done && !wkt.fertig;
+  return zeile({ key: `ex|${i}|${u.ex}`, act: zeit ? 'wo-timer' : 'wo-open', tap: 'wo-open', hold: !done && !wkt.fertig ? 'wo-log' : null, data: { i }, label: ex.name, detail: esc(det), done, now: active, open, body, timer: zeit ? u.sek : null, cls: `ex${aus ? ' skipped' : ''}` });
 }
 const saetze = n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`;
 const fmtKg = kg => String(Math.round(kg * 100) / 100).replace('.', ',');
 
-// ── Timer für Zeit-Übungen (Sekunden): nach Wanduhr, damit er auch nach Sperrbildschirm stimmt.
-// Läuft er ab, wird der Satz mit dieser Dauer eingetragen.
-const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const restOf = t => Math.max(0, t.dauer - Math.floor((Date.now() - t.start) / 1000));
-let woTicker = null;
-function woTick(A) {
-  const t = A.ui.woTimer;
-  if (!t) { clearInterval(woTicker); woTicker = null; return; }
-  const rest = restOf(t);
-  if (rest <= 0) {
-    clearInterval(woTicker); woTicker = null; A.ui.woTimer = null;
-    haptic([60, 40, 60]);
-    A.actions['wo-log']({ dataset: { i: String(t.i) } }, { sek: t.dauer });
-    return;
-  }
-  const el = document.querySelector(`[data-wo-timer="${t.i}"]`);
-  if (el) el.textContent = mmss(rest);
-  if (!woTicker) woTicker = setInterval(() => woTick(A), 1000);
-}
+// ── Timer für Zeit-Übungen: läuft über zeile.js (Wanduhr); läuft er ab, wird der Satz mit dieser Dauer eingetragen.
 function timerHtml(A, u, i, v) {
   if (!u.sek) return '';
-  const tm = A.ui.woTimer && A.ui.woTimer.i === i ? A.ui.woTimer : null;
-  return `<div class="big-t" data-wo-timer="${i}">${mmss(tm ? restOf(tm) : v.reps)}</div><div class="acts">${tm
-    ? `<button class="act" data-act="wo-timer-stop" data-i="${i}"><u>abbrechen</u></button>`
-    : `<button class="act" data-act="wo-timer" data-i="${i}"><u>Timer starten</u></button>`}</div>`;
+  const an = timerLaeuft(`ex|${i}|${u.ex}`);
+  return `<div class="acts"><button class="act" data-act="wo-timer" data-i="${i}"><u>${an ? 'timer abbrechen' : `timer ${v.reps} s`}</u></button></div>`;
 }
 
 function panelHtml(A, wkt, u, i) {
@@ -202,28 +194,40 @@ function insertHtml(A, wkt, at) {
     <div class="acts"><button class="act q" data-act="wo-ins-close">abbrechen</button></div></div>`;
 }
 
-function finishHtml(A, wkt, prevDone) {
+function finishHtml(A, wkt) {
   const n = W.satzSumme(wkt);
-  const ask = A.ui.woFinish;
-  return `<div class="nd fin${prevDone ? ' prev-done' : ''}${ask ? ' open' : ''}">
-    <button class="knot" data-act="wo-finish" aria-label="Workout abschließen"><i></i></button>
-    <div class="nd-b"><button class="nd-t" data-act="wo-finish">Workout abschließen</button>
-    <div class="nd-s quiet">${n ? `${saetze(n)} eingetragen` : 'noch keine Sätze'}</div>
-    <div class="panel">${ask ? (n ? `<p>Abschließen? ${saetze(n)}. Danach steht das Training fest und die Ziele für nächstes Mal werden berechnet.</p>
+  const ask = !!A.ui.woFinish;
+  const body = n ? `<p class="zr-info">${saetze(n)}. Danach steht das Training fest und die Ziele für nächstes Mal werden berechnet.</p>
       <div class="acts"><button class="act" data-act="wo-finish-ja"><u>ja, abschließen</u></button><button class="act q" data-act="wo-finish-nein">noch nicht</button></div>`
-      : '<p class="quiet">Noch keine Sätze – nichts abzuschließen.</p>') : ''}</div></div></div>`;
+    : '<p class="zr-info">Noch keine Sätze, nichts abzuschließen.</p>';
+  return zeile({ key: 'fin', act: 'wo-finish', label: 'Workout abschließen', detail: esc(n ? `${saetze(n)} eingetragen` : 'noch keine sätze'), open: ask, body, cls: 'fin' });
 }
 function doneHtml(A, wkt) {
   const ch = (wkt.progression || []).filter(c => c.type === 'up');
-  return `<div class="nd is-done keep-s prev-done fin"><span class="knot"><i></i></span><div class="nd-b"><div class="nd-t">Abgeschlossen${wkt.fertigAt ? ` · ${hhmm(new Date(wkt.fertigAt))}` : ''}</div>
-    <div class="nd-s">${saetze(W.satzSumme(wkt))}</div>${ch.length ? `<div class="lbl">Nächstes Mal mehr</div>${ch.map(c => `<div class="set-l">${esc(W.exName(A.content.exercises, c.ex))} → ${fmtKg(c.kg)}&nbsp;kg</div>`).join('')}` : ''}</div></div>`;
+  const body = ch.length ? ch.map(c => `<div class="set-l">${esc(W.exName(A.content.exercises, c.ex))} → ${fmtKg(c.kg)}&nbsp;kg</div>`).join('') : '';
+  return zeile({ key: 'fertig', act: 'wo-noop', label: `Abgeschlossen${wkt.fertigAt ? ` · ${hhmm(new Date(wkt.fertigAt))}` : ''}`, detail: esc(`${saetze(W.satzSumme(wkt))}${ch.length ? ' · nächstes mal mehr:' : ''}`), done: true, open: !!ch.length, body, cls: 'fin' });
 }
 
 // ── Aktionen ────────────────────────────────────────────────────────────────────────
 export function init(A) {
   const get = () => current(A);
   const upd = (fn, opts) => { const { wkt } = get(); if (!wkt) return; save(A, fn(wkt), opts); A.render(true); };
-  A.actions['wo-pick'] = el => { A.ui.woPick = el.dataset.id; A.ui.woOpen = null; A.render(true); };
+  // Warteschlange: Titel antippen → Liste; Tap übernimmt die Wahl für heute (der Plan bleibt, nur die Reihenfolge ändert sich)
+  A.actions['wo-queue'] = () => { A.ui.woQueue = !A.ui.woQueue; haptic(6); A.render(true); };
+  A.actions['wo-wahl'] = el => {
+    const id = el.dataset.id, { saved, wkt } = get();
+    if (saved && wkt && W.satzSumme(wkt) > 0) return;
+    const vorschlag = A.setWoWahl(null) || A.model().wod; // ohne Wahl: was die Rotation vorschlägt
+    A.setWoWahl(vorschlag && vorschlag.id === id ? null : id);
+    if (saved && wkt && wkt.workout !== id) {
+      const w = ((A.content.workouts && A.content.workouts.workouts) || []).find(x => x.id === id);
+      if (w) save(A, W.planSession(w, { ort: wkt.ort, state: A.store.get(W.STATE) }));
+    }
+    A.ui.woQueue = false; A.ui.woOpen = null; A.ui.woWarm = null; haptic(12); A.render(true);
+  };
+  A.actions['wo-noop'] = () => {};
+  A.actions['wo-info'] = el => { A.ui.woInfo = +el.dataset.i; A.render(true); };
+  A.actions['wo-warm-info'] = () => { A.ui.woWarmInfo = true; A.render(true); };
   A.actions['wo-ort'] = el => {
     const { workout, saved } = get(); const o = el.dataset.o;
     A.ui.woOrt = o;
@@ -232,11 +236,21 @@ export function init(A) {
   };
   A.actions['wo-open'] = el => { const i = +el.dataset.i; A.ui.woOpen = A.ui.woOpen === i ? -1 : i; A.ui.woSwap = null; A.ui.woIns = null; A.ui.woVal = null; A.ui.woMehr = null; A.render(true); };
   A.actions['wo-warm'] = () => { const { wkt, workout } = get(); const wu = warmupOf(A, workout, wkt); const open = A.ui.woWarm ?? (wu && !warmupDone(wkt, wu) && W.satzSumme(wkt) === 0); A.ui.woWarm = !open; A.render(true); };
-  A.actions['wo-step'] = el => upd(w => { const x = structuredClone(w); x.warmup.done[el.dataset.id] = !x.warmup.done[el.dataset.id]; return x; });
+  // Warm-up-Schritt: Tippen hakt ab (Zeit-Schritt: startet den Timer, nach Ablauf abgehakt), lang drücken = sofort
+  const stepSet = (id, an) => { if (an) markiere(`wu|${id}`); upd(w => { const x = structuredClone(w); if (an) x.warmup.done[id] = true; else delete x.warmup.done[id]; return x; }); if (an) haptic(14); };
+  A.actions['wo-step'] = el => {
+    const id = el.dataset.id, { wkt, workout } = get(); if (!wkt) return;
+    if (wkt.warmup.done[id]) return stepSet(id, false);
+    const wu = warmupOf(A, workout, wkt), x = wu && wu.schritte.find(s => s.id === id), sek = x && sekAus(x.dosis, x.sek);
+    if (!sek) return stepSet(id, true);
+    if (timerLaeuft(`wu|${id}`)) return stoppeTimer(A);
+    starteTimer(A, `wu|${id}`, sek, () => stepSet(id, true));
+  };
+  A.actions['wo-step-sofort'] = el => { if (timerLaeuft(`wu|${el.dataset.id}`)) stoppeTimer(); stepSet(el.dataset.id, true); };
   A.actions['wo-warm-all'] = () => upd(w => {
     const wu = warmupOf(A, get().workout, w); const x = structuredClone(w); if (!wu) return x;
     const all = warmupDone(x, wu); wu.schritte.forEach(s => { x.warmup.done[s.id] = !all; });
-    if (!all) { A.ui.woWarm = false; A.ui.woOpen = null; haptic(14); setTimeout(() => pulse($('#sc-workout'), document.querySelector('#ln-workout .nd[data-id="warmup"]'), document.querySelector('#ln-workout .nd.ex.is-active')), 0); }
+    if (!all) { A.ui.woWarm = false; A.ui.woOpen = null; haptic(14); markiere('wu'); }
     return x;
   });
   A.actions['wo-val'] = el => {
@@ -248,26 +262,26 @@ export function init(A) {
     A.ui.woVal = { ...v, i }; haptic(4); A.render(true);
   };
   A.actions['wo-timer'] = el => {
-    const i = +el.dataset.i; const { wkt } = get(); const u = wkt.uebungen[i];
+    const i = +el.dataset.i; const { wkt } = get(); const u = wkt && wkt.uebungen[i]; if (!u) return;
+    const key = `ex|${i}|${u.ex}`;
+    if (timerLaeuft(key)) return stoppeTimer(A);
     const v = A.ui.woVal && A.ui.woVal.i === i ? A.ui.woVal : W.vorschlag(u);
-    A.ui.woTimer = { i, start: Date.now(), dauer: v.reps }; haptic(12); A.render(true); woTick(A);
+    A.ui.woOpen = i;
+    starteTimer(A, key, v.reps, () => A.actions['wo-log']({ dataset: { i: String(i) } }, { sek: v.reps }));
   };
-  A.actions['wo-timer-stop'] = () => { A.ui.woTimer = null; woTick(A); A.render(true); };
   A.actions['wo-log'] = (el, ev) => {
     const i = +el.dataset.i; const { wkt } = get(); const u = wkt.uebungen[i];
-    if (A.ui.woTimer && A.ui.woTimer.i === i) { A.ui.woTimer = null; woTick(A); }
+    if (timerLaeuft(`ex|${i}|${u.ex}`)) stoppeTimer();
     let v = A.ui.woVal && A.ui.woVal.i === i ? A.ui.woVal : W.vorschlag(u);
     if (ev && ev.sek) v = { ...v, reps: ev.sek };
     const w = W.logSet(wkt, i, v, A.store.get(W.STATE));
     save(A, w); A.ui.woVal = null; haptic(18);
     const fertig = W.logged(w.uebungen[i]) >= w.uebungen[i].zielSaetze;
-    if (fertig) A.ui.woOpen = null;
+    if (fertig) { A.ui.woOpen = null; markiere(`ex|${i}|${u.ex}`); }
     A.render(true);
     if (fertig) {
-      const from = document.querySelector(`#ln-workout .nd.ex[data-i="${i}"]`);
-      const to = document.querySelector('#ln-workout .nd.ex.is-active') || document.querySelector('#ln-workout .nd.fin');
-      pulse($('#sc-workout'), from, to);
-      if (to) setTimeout(() => to.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }), 350);
+      const to = document.querySelector('#ln-workout .zr.ex.now') || document.querySelector('#ln-workout .zr.fin');
+      if (to) setTimeout(() => to.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }), 900);
     }
   };
   A.actions['wo-mehr'] = el => { const i = +el.dataset.i; A.ui.woMehr = A.ui.woMehr === i ? null : i; A.render(true); };
@@ -301,43 +315,11 @@ export function init(A) {
     A.render(true);
   };
 
-  // Halten & ziehen: Übung lang drücken, dann an die neue Stelle ziehen (nur heute)
-  const root = $('#s-workout');
-  let hold = null, drag = null;
-  const nodes = () => [...root.querySelectorAll('#ln-workout .nd.ex')];
-  root.addEventListener('pointerdown', ev => {
-    const t = ev.target.closest('.nd.ex > .nd-b > .nd-t, .nd.ex > .knot'); if (!t || get().wkt?.fertig) return;
-    const nd = t.closest('.nd.ex');
-    clearTimeout(hold);
-    hold = setTimeout(() => {
-      drag = { nd, from: +nd.dataset.i, y0: ev.clientY, to: +nd.dataset.i };
-      nd.classList.add('dragging'); haptic(20);
-    }, 420);
-  });
-  const stopHold = () => clearTimeout(hold);
-  root.addEventListener('pointermove', ev => {
-    if (!drag) { if (hold && Math.abs(ev.movementY) > 6) stopHold(); return; }
-    const dy = ev.clientY - drag.y0;
-    drag.nd.style.transform = `translateY(${dy}px)`;
-    let to = 0;
-    for (const n of nodes()) { if (n === drag.nd) continue; const r = n.getBoundingClientRect(); if (ev.clientY > r.top + r.height / 2) to++; }
-    drag.to = to;
-  });
-  root.addEventListener('touchmove', ev => { if (drag) ev.preventDefault(); }, { passive: false });
-  const end = () => {
-    stopHold(); if (!drag) return;
-    const { from, to, nd } = drag; drag = null;
-    nd.classList.remove('dragging'); nd.style.transform = '';
-    A.ui.suppressClick = true; setTimeout(() => { A.ui.suppressClick = false; }, 50);
-    if (from !== to) { A.ui.woOpen = null; upd(w => W.move(w, from, to)); haptic(14); } else A.render(true);
-  };
-  root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
-  root.addEventListener('click', ev => { if (A.ui.suppressClick) { ev.stopPropagation(); ev.preventDefault(); } }, true);
 }
 
 export function enter(A, prev, anim) {
   const l = $('#ln-workout');
   if (anim === 'bend' && l && !reducedMotion()) { l.classList.remove('reveal'); void l.offsetWidth; l.classList.add('reveal'); setTimeout(() => l.classList.remove('reveal'), 900); }
-  const a = $('#ln-workout .nd.ex.is-active');
+  const a = $('#ln-workout .zr.ex.now');
   if (a) { const r = a.getBoundingClientRect(); if (r.bottom > innerHeight - 140) $('#sc-workout').scrollTop += r.top - innerHeight * 0.3; }
 }

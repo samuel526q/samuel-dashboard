@@ -49,13 +49,16 @@ A.keys = new Set();
 A.phase = () => phaseOf(new Date(), A.content.settings && A.content.settings.phasen);
 A.log = (tag = A.tag) => R.normLog(A.store.get(`log_${tag}`));
 A.setLog = (fn, opts) => A.store.set(`log_${A.tag}`, fn(A.log()), opts);
+/** Für heute gewähltes Workout (Warteschlange): nur dieses Gerät, nur heute. */
+A.woWahl = () => { try { const w = JSON.parse(localStorage.getItem('v4_wowahl') || 'null'); return w && w.tag === A.tag ? w.id : null; } catch { return null; } };
+A.setWoWahl = id => { if (id) localStorage.setItem('v4_wowahl', JSON.stringify({ tag: A.tag, id })); else localStorage.removeItem('v4_wowahl'); };
 A.workoutsDone = d => R.workoutsDoneOn(A.store.get(`wkt_${d}`), A.store.get(`wo_session_${d}`), A.content.workouts);
 A.model = () => {
   const c = A.content, done = {};
-  for (const d of range(mondayOf(A.tag), A.tag)) done[d] = A.workoutsDone(d);
+  for (const d of new Set([...lastDays(A.tag, 14), ...range(mondayOf(A.tag), A.tag)])) done[d] = A.workoutsDone(d);
   return R.dayModel({ routines: c.routines, supplements: c.supplements, settings: c.settings, plan: c.plan, workouts: c.workouts,
     log: A.store.get(`log_${A.tag}`), reha: A.store.get(`reha_${A.tag}`), top3Next: A.store.get(`top3_${shift(A.tag, 1)}`),
-    workoutsDone: done, tag: A.tag, phase: A.phase() });
+    workoutsDone: done, tag: A.tag, phase: A.phase(), woWahl: A.woWahl() });
 };
 A.streak = () => {
   const cons = A.store.get('consistency') || {};

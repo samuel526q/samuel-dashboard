@@ -31,11 +31,13 @@ export function workoutsDoneOn(wkt, woSession, workouts) {
  * reichen sonst nicht). Welches: das erste aus plan.reihenfolge, das diese Woche noch fehlt.
  * done = { tag: [ids] } für Mo..heute.
  */
-export function workoutOfDay({ plan, workouts, tag, done = {} }) {
+export function workoutOfDay({ plan, workouts, tag, done = {}, wahl = null }) {
   const list = (plan && plan.reihenfolge) || [];
   const byId = id => ((workouts && workouts.workouts) || []).find(w => w.id === id) || null;
   const heute = done[tag] || [];
   if (heute.length) { const w = byId(heute[0]); return { due: true, done: true, id: heute[0], workout: w }; }
+  // Für heute selbst gewählt (Warteschlange im Workout-Tab): gilt nur heute, der Plan bleibt unverändert
+  if (wahl && byId(wahl)) return { due: true, done: false, id: wahl, workout: byId(wahl), gewaehlt: true };
   if (!list.length) return { due: false };
   const woche = range(mondayOf(tag), shift(tag, -1));
   const dieseWoche = woche.flatMap(t => done[t] || []);
@@ -45,8 +47,13 @@ export function workoutOfDay({ plan, workouts, tag, done = {} }) {
   const restWorkouts = ziel - dieseWoche.length;
   const gestern = (done[shift(tag, -1)] || []).length > 0;
   if (gestern && restTage > restWorkouts) return { due: false, grund: 'pause' };
-  const id = list.find(x => !dieseWoche.includes(x)) || list[dieseWoche.length % list.length];
-  return { due: true, done: false, id, workout: byId(id) };
+  return { due: true, done: false, id: naechstes(list, done, tag), workout: byId(list.length ? naechstes(list, done, tag) : null) };
+}
+/** Warteschlange: das Workout, dessen Typ am längsten her ist (nie gemacht = zuerst, Gleichstand = Plan-Reihenfolge).
+ *  Wer heute etwas anderes macht, verschiebt damit nur die Reihenfolge – als Nächstes kommt, was jetzt am längsten her ist. */
+export function naechstes(list, done, tag) {
+  const zuletzt = id => Object.keys(done).filter(t => t < tag && (done[t] || []).includes(id)).sort().pop() || '';
+  return [...list].sort((a, b) => zuletzt(a).localeCompare(zuletzt(b)) || list.indexOf(a) - list.indexOf(b))[0];
 }
 
 // ── Knoten ───────────────────────────────────────────────────────────────────────────
@@ -93,7 +100,7 @@ export function aufstehZeit(log, settings) {
  */
 export function dayModel(inp) {
   const log = normLog(inp.log);
-  const wod = workoutOfDay({ plan: inp.plan, workouts: inp.workouts, tag: inp.tag, done: inp.workoutsDone || {} });
+  const wod = workoutOfDay({ plan: inp.plan, workouts: inp.workouts, tag: inp.tag, done: inp.workoutsDone || {}, wahl: inp.woWahl || null });
   const ctx = { ...inp, log, wod };
   const cur = phaseIdx(inp.phase || 'morgen');
   const blocks = [], nodes = [];
