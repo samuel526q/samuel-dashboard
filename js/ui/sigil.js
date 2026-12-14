@@ -29,8 +29,10 @@ export function scrib(cx, cy, r, N, R) {
 /** Sigil-Ranke von (x1,y1) nach (x2,y2). Stile: dornen (Standard), sichel, perlen, doppelt. */
 export function lineSig(x1, y1, x2, y2, R, sc, style = 'dornen') {
   const ang = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
-  const dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx, N = 16, ph = R() * 6;
-  const P = (t, amp, phase) => { const w = Math.sin(t * Math.PI * 2 + phase) * amp * sc * Math.sin(Math.PI * t); return [x1 + t * L * dx + w * px, y1 + t * L * dy + w * py]; };
+  // Feste Dichte statt fester Anzahl: etwa ein Dorn alle 18 px (Punkt alle 9 px), Wellen und Amplitude wachsen mit der Strecke
+  const N = Math.max(16, 2 * Math.round(L / 18)), waves = Math.max(1, Math.round(L / 140)), ampK = Math.min(2, Math.max(1, Math.sqrt(L / 110)));
+  const dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx, ph = R() * 6;
+  const P = (t, amp, phase) => { const w = Math.sin(t * Math.PI * 2 * waves + phase) * amp * ampK * sc * Math.pow(Math.sin(Math.PI * t), waves > 1 ? 0.35 : 1); return [x1 + t * L * dx + w * px, y1 + t * L * dy + w * py]; };
   const pathOf = (amp, phase) => { let d = ''; for (let i = 0; i <= N; i++) { const q = P(i / N, amp, phase); d += (i ? 'L' : 'M') + f(q[0]) + ' ' + f(q[1]) + ' '; } return d; };
   const spine = pathOf(3.5, ph);
   let th = '', red = '';
@@ -40,7 +42,7 @@ export function lineSig(x1, y1, x2, y2, R, sc, style = 'dornen') {
     th += 'M' + f(bx - dx * 2) + ' ' + f(by - dy * 2) + ' Q' + f(b[0] + px * s * w * 0.35) + ' ' + f(b[1] + py * s * w * 0.35) + ' ' + f(tx) + ' ' + f(ty) + ' Q' + f(b[0] + px * s * w * 0.5 + dx * w * 0.3) + ' ' + f(b[1] + py * s * w * 0.5 + dy * w * 0.3) + ' ' + f(bx + dx * 2.5) + ' ' + f(by + dy * 2.5) + ' ';
   };
   for (let i = 2; i <= N - 2; i += 2) {
-    const t = i / N, env = Math.pow(Math.sin(Math.PI * t), 0.7), w = (4 + R() * 6) * env * sc;
+    const t = i / N, env = Math.pow(Math.sin(Math.PI * t), N > 16 ? 0.25 : 0.7), w = (4 + R() * 6) * env * sc;
     if (w < 1.2) continue;
     const b = P(t, 3.5, ph), s = (i / 2) % 2 ? 1 : -1;
     if (style === 'dornen') { thorn(b, 1, w); thorn(b, -1, w); }
@@ -266,8 +268,4 @@ export function sunSvg(cls = '', style = 'dornen') {
     `<path d="${s.curls}" style="stroke:var(--acc)" stroke-width="0.8"/><path d="${s.red}" style="stroke:var(--acc)" stroke-width="0.8"/></g>` +
     `<circle cx="50" cy="50" r="2.4" style="fill:var(--acc)"/><circle cx="50" cy="50" r="0.9" fill="#ffe8e0"/></svg>`;
 }
-/** Echo unter einer Überschrift wie auf Heute: erstes Wort klein, dann gesperrt zerfallend (rein dekorativ). */
-export function echo(t) {
-  const w = String(t).replace(/<[^>]*>/g, '').trim().split(/\s+/)[0].toLowerCase();
-  return `<span class="e1" aria-hidden="true">${w}</span><span class="e2" aria-hidden="true">${[...w].slice(0, 4).join(' ')}</span>`;
-}
+export function echo() { return ''; } // Verfeinerung 14.12.: ein Titel pro Tab, kein Echo mehr

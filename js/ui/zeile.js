@@ -1,0 +1,139 @@
+// Gemeinsame Bausteine „Notizbuch um Mitternacht“, Teil 2 (14.12.2026): in jedem Tab gleich.
+// - zeile(): die Abhak-Zeile vom Heute-Tab. Knoten an einer Sigil-Linie; antippen → der Stift kritzelt den Punkt,
+//   dann wird dünn durchgestrichen; nochmal antippen = zurücknehmen. Optional Timer (Tap startet, lang drücken = sofort).
+// - sektion(): Akkordeon. Pro Tab ist höchstens ein Abschnitt offen, eingeklappt bleibt eine Statuszeile.
+// Drei Ebenen: Abschnittstitel (Handschrift groß) · Eintrag (Handschrift) · Detail (Mono klein). Abstände 8/16/24/32.
+import { rng, hash, lineSig, scrib, ring, wav } from './sigil.js';
+import { esc, haptic, reducedMotion } from './dom.js';
+
+const ACC = '#ff3b2f';
+const f = n => n.toFixed(1);
+
+// ── Frisch abgehakt → Kritzeln + Durchstreichen animiert ─────────────────────────────
+const frisch = new Map();
+/** Vor dem Neuzeichnen aufrufen, wenn `key` gerade abgehakt wurde. */
+export const markiere = key => frisch.set(String(key), performance.now());
+const istFrisch = key => { const t = frisch.get(key); return t != null && performance.now() - t < 1600; };
+
+// ── Timer (nach Wanduhr) ─────────────────────────────────────────────────────────────
+const T = { cur: null, iv: null, A: null };
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+/** Dauer in Sekunden aus einer Dosis wie „2× 45 s“, „30 s“, „2 Min“. null = kein Timer. */
+export function sekAus(dosis, sek) {
+  if (Number.isFinite(+sek) && +sek > 0) return +sek;
+  const t = String(dosis || '');
+  const m = t.match(/(\d+)\s*(?:s|sek)\b/i); if (m) return +m[1];
+  const n = t.match(/(\d+)\s*min\b/i); if (n) return +n[1] * 60;
+  return null;
+}
+export const timerRest = key => (T.cur && T.cur.key === key ? Math.max(0, T.cur.dauer - Math.floor((Date.now() - T.cur.start) / 1000)) : null);
+export const timerLaeuft = key => !!(T.cur && T.cur.key === key);
+export function starteTimer(A, key, sek, fertig) {
+  T.cur = { key, start: Date.now(), dauer: sek, fertig }; T.A = A;
+  haptic(12); A.render(true); tick();
+}
+export function stoppeTimer(A) { T.cur = null; clearInterval(T.iv); T.iv = null; if (A) A.render(true); }
+function tick() {
+  if (!T.cur) { clearInterval(T.iv); T.iv = null; return; }
+  const rest = timerRest(T.cur.key);
+  if (rest <= 0) {
+    const fertig = T.cur.fertig; T.cur = null; clearInterval(T.iv); T.iv = null;
+    haptic([60, 40, 60]); fertig(); return;
+  }
+  for (const el of document.querySelectorAll(`[data-zt="${CSS.escape(T.cur.key)}"]`)) el.textContent = mmss(rest);
+  if (!T.iv) T.iv = setInterval(tick, 1000);
+}
+
+// ── Zeile ───────────────────────────────────────────────────────────────────────────
+const attrs = data => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+/**
+ * key: stabil + eindeutig · act: Aktion beim Antippen (Knoten und Name) · tap: eigene Aktion für den Namen (z. B. aufklappen)
+ * hold: Aktion bei langem Drücken · label: Name (Text) · detail: Mono-Zeile (HTML, vom Aufrufer escaped) · body: aufgeklappt
+ * timer: Dauer in s → während er läuft, zeichnet sich die Linie und die Detailzeile zeigt den Countdown
+ */
+export function zeile({ key, act, tap = null, hold = null, data = {}, label, detail = '', done = false, now = false, open = false, body = '', timer = null, cls = '' }) {
+  const d = attrs(data), lauf = timerLaeuft(key), rest = lauf ? timerRest(key) : null;
+  const det = lauf ? `<span class="zr-tm" data-zt="${esc(key)}">${mmss(rest)}</span> · halten = sofort` : detail;
+  const hd = hold ? ` data-hold="${hold}"` : '';
+  return `<div class="zr${done ? ' done' : ''}${now ? ' now' : ''}${open ? ' open' : ''}${lauf ? ' tm' : ''}${cls ? ` ${cls}` : ''}" data-z="${esc(key)}"${lauf ? ` data-tdur="${T.cur.dauer}" data-tstart="${T.cur.start}"` : ''}>
+    <svg class="zr-ln" aria-hidden="true"></svg>
+    <button class="zr-k" data-act="${act}"${d}${hd} aria-label="${esc(label)} ${done ? 'zurücknehmen' : timer ? 'Timer starten' : 'abhaken'}" aria-pressed="${done}"></button>
+    <div class="zr-b"><button class="zr-t" data-act="${tap || act}"${d}${hd}${tap ? ` aria-expanded="${open}"` : ''}><span class="zr-l">${esc(label)}</span></button>
+      ${det ? `<div class="zr-d">${det}</div>` : ''}${open && body ? `<div class="zr-p">${body}</div>` : ''}</div></div>`;
+}
+
+/** Linie, Knoten und Durchstreichen aller Zeilen in `root` zeichnen (nur was sich geändert hat). */
+export function zeichne(root) {
+  if (!root) return;
+  for (const el of root.querySelectorAll('.zr')) {
+    const svg = el.querySelector(':scope > .zr-ln'), l = el.querySelector(':scope > .zr-b .zr-l');
+    if (!svg || !el.offsetParent) continue;
+    const key = el.dataset.z, h = el.offsetHeight, done = el.classList.contains('done'), now = el.classList.contains('now');
+    const tm = el.dataset.tdur ? `${el.dataset.tstart}` : '';
+    const sig = `${h}|${+done}|${+now}|${tm}`;
+    if (svg.dataset.sig === sig) continue;
+    svg.dataset.sig = sig;
+    const anim = done && istFrisch(key) && !reducedMotion();
+    const R = rng(hash(key)), x = 20 + (R() - 0.5) * 4, ky = 20;
+    svg.setAttribute('width', 40); svg.setAttribute('height', h); svg.setAttribute('viewBox', `0 0 40 ${h}`);
+    // Linie: dornige Ranke durch die ganze Zeile (oben rein, unten raus). Erledigt = hell, offen = leise.
+    const g = lineSig(x, -2, x + (R() - 0.5) * 3, h + 2, R, 0.55, 'dornen');
+    let out = `<path d="${g.d}" fill="none" stroke="${done ? '#e6e6e6' : '#4c4c4c'}" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (tm) {
+      const dauer = +el.dataset.tdur, verg = (Date.now() - +el.dataset.tstart) / 1000;
+      out += `<path class="zr-tz" pathLength="1000" d="${g.spine}" fill="none" stroke="${ACC}" stroke-width="1.1" stroke-linecap="round" style="animation-duration:${dauer}s;animation-delay:-${verg.toFixed(1)}s"/>`;
+    }
+    if (done) {
+      const k = scrib(x, ky, 7, 40, rng(hash(`K${key}`)));
+      out += `<path${anim ? ' class="zr-seg" pathLength="1000"' : ''} d="${k.d}" fill="none" stroke="#e6e6e6" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    } else if (now || tm) {
+      out += `<circle class="zr-now" cx="${f(x)}" cy="${ky}" r="4.5" fill="none" stroke="${ACC}" stroke-width="1.2"/><circle cx="${f(x)}" cy="${ky}" r="1.4" fill="${ACC}"/>`;
+    } else out += `<path d="${ring(x, ky, 3.6)}" fill="#000" stroke="#8a8a8a" stroke-width="0.9"/>`;
+    svg.innerHTML = out;
+    // Durchstreichen, sobald der Knoten gekritzelt ist
+    const alt = l && l.querySelector('.hb-strike');
+    if (alt) alt.remove();
+    if (done && l) {
+      const sw = Math.round(l.offsetWidth + 8), Ri = rng(hash(key) + 5);
+      const d = `M2 ${f(16 + Ri() * 2)} C${f(sw * 0.3)} ${f(13 + Ri() * 3)} ${f(sw * 0.6)} ${f(18 + Ri() * 3)} ${sw - 2} ${f(15 + Ri() * 2)}`;
+      l.insertAdjacentHTML('beforeend', `<svg class="hb-strike${anim ? ' anim' : ''}" aria-hidden="true" width="${sw}" height="30" viewBox="0 0 ${sw} 30"${anim ? ' style="--d:.85s"' : ''}><path pathLength="100" d="${d}"/></svg>`);
+    }
+  }
+}
+
+// ── Akkordeon ───────────────────────────────────────────────────────────────────────
+/** Ist Abschnitt `id` im Tab offen? def = standardmäßig offener Abschnitt. */
+export const offen = (A, tab, id, def = null) => ((A.ui.sek || {})[tab] ?? def) === id;
+/** fest = immer offen (z. B. Habits), zählt nicht zum Akkordeon. */
+export function sektion(A, tab, { id, titel, status = '', body = '', def = null, fest = false, cls = '' }) {
+  const o = fest || offen(A, tab, id, def);
+  const R = rng(hash(`${tab}|${id}`));
+  return `<section class="sek${o ? ' open' : ''}${cls ? ` ${cls}` : ''}" data-sek="${esc(id)}">
+    <button class="sek-k"${fest ? ' tabindex="-1"' : ` data-act="sek" data-tab="${esc(tab)}" data-id="${esc(id)}" aria-expanded="${o}"`}>
+      <span class="sek-t">${esc(titel)}</span>${status ? `<span class="sek-s">${status}</span>` : ''}
+      <svg class="sek-w" aria-hidden="true" viewBox="0 0 200 8" preserveAspectRatio="none"><path d="${wav(0, 200, 4, 1.1, R)}"/></svg>
+    </button>${o ? `<div class="sek-b">${body}</div>` : ''}</section>`;
+}
+
+// ── Einmal beim Start: Akkordeon-Aktion und langes Drücken ───────────────────────────
+export function initZeilen(A) {
+  A.ui.sek = A.ui.sek || {};
+  A.actions.sek = el => {
+    const tab = el.dataset.tab, id = el.dataset.id;
+    const def = A.ui.sekDef && A.ui.sekDef[tab];
+    A.ui.sek[tab] = offen(A, tab, id, def) ? '' : id;
+    haptic(6); A.render(true);
+  };
+  // Langes Drücken (Timer überspringen): nach 480 ms die hold-Aktion, der folgende Klick wird geschluckt
+  let t = null, sx = 0, sy = 0, schluck = false;
+  document.addEventListener('pointerdown', ev => {
+    const el = ev.target.closest('[data-hold]'); if (!el) return;
+    sx = ev.clientX; sy = ev.clientY; clearTimeout(t);
+    t = setTimeout(() => { t = null; const fn = A.actions[el.dataset.hold]; if (fn) { schluck = true; haptic(24); fn(el); } }, 480);
+  });
+  const ab = () => { clearTimeout(t); t = null; };
+  document.addEventListener('pointermove', ev => { if (t && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) ab(); });
+  document.addEventListener('pointerup', ab); document.addEventListener('pointercancel', ab);
+  document.addEventListener('click', ev => { if (schluck) { schluck = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+  document.addEventListener('contextmenu', ev => { if (ev.target.closest('[data-hold]')) ev.preventDefault(); });
+}

@@ -632,3 +632,50 @@ textarea.field.small { font-size: 20px; }
 .head.small::after { top: calc(50% + 23px); }
 .head .e1 { display: block; margin: 2px 0 0 4px; font: 18px/1 var(--hand); letter-spacing: 3px; color: #e6e6e6; opacity: .42; }
 .head .e2 { display: block; margin: 2px 0 0 9px; font: 12px/1 var(--hand); letter-spacing: 7px; color: #e6e6e6; opacity: .2; }
+
+/* ═══ Verfeinerung 14.12.2026: ordentlich, ruhig, lesbar ═══════════════════════════════════
+   Drei Ebenen in jedem Tab: Abschnittstitel (Handschrift groß) · Eintrag (Handschrift) · Detail (Mono klein).
+   Abstände nur 8 / 16 / 24 / 32. Ein offener Abschnitt pro Tab (Akkordeon). */
+/* Motive bis an die physischen Ränder; die Tab-Leiste dunkelt nur hinter den Wörtern ab (kein toter Streifen) */
+.rahmen { top: 0; bottom: auto; }
+.nav { background: linear-gradient(to top, rgba(0,0,0,.5), rgba(0,0,0,.35) 55%, rgba(0,0,0,0)); }
+.nav button { text-shadow: 0 0 6px #000, 0 0 14px #000, 0 0 22px #000; }
+.head .e1, .head .e2, .hb-title .e1, .hb-title .e2 { display: none; }
+.head.small { min-height: 64px; margin-bottom: 8px; }
+
+/* ── Akkordeon ── */
+.sek { position: relative; padding: 0 24px 0 var(--gut); margin-top: 8px; }
+.sek-k { position: relative; display: flex; align-items: baseline; gap: 16px; width: 100%; min-height: 48px; padding: 8px 0; }
+.sek-t { font: 30px/1 var(--hand); letter-spacing: .6px; color: #d8d8d8; text-transform: lowercase; transform: rotate(-.8deg); transform-origin: left center; }
+.sek-s { margin-left: auto; font-size: 10px; letter-spacing: .16em; color: #9a9a9a; text-transform: lowercase; white-space: nowrap; }
+.sek-w { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 8px; overflow: visible; }
+.sek-w path { fill: none; stroke: #2e2e2e; stroke-width: .8; vector-effect: non-scaling-stroke; }
+.sek.open > .sek-k .sek-w path { stroke: #4a4a4a; }
+.sek.open > .sek-k .sek-s { color: #c4c4c4; }
+.sek-b { padding: 16px 0 24px; animation: aufklappen .28s var(--ease); }
+.sek-b > .zr:first-child { margin-top: 0; }
+.sek .sek { padding: 0; margin-top: 0; }
+.sek .sek .sek-t { font-size: 24px; color: #c4c4c4; }
+.sek .sek .sek-b { padding: 8px 0 16px; }
+
+/* ── Abhak-Zeile (wie Routinen-Zeile Heute) ── */
+.zr { position: relative; padding: 0 0 16px 48px; min-height: 48px; }
+.zr-ln { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.zr-k { position: absolute; left: -2px; top: -2px; width: 44px; height: 44px; z-index: 2; touch-action: manipulation; }
+.zr-b { min-width: 0; }
+.zr-t { display: block; width: 100%; min-height: 32px; padding-top: 2px; text-align: left; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.zr-l { position: relative; display: inline-block; font: 24px/30px var(--hand); letter-spacing: .5px; color: #cfcfcf; text-transform: lowercase; transform: rotate(1deg); transform-origin: left center; overflow-wrap: anywhere; }
+.zr-d { margin-top: 0; font-size: 10px; line-height: 16px; letter-spacing: .12em; color: #9a9a9a; text-transform: lowercase; }
+.zr.now .zr-l, .zr.tm .zr-l { color: #f2f2f2; }
+.zr.now .zr-d, .zr.tm .zr-d { color: var(--acc); }
+.zr.done .zr-l { color: #8e8e8e; }
+.zr.done .zr-d { color: #858585; }
+.zr-p { padding: 8px 0 8px; }
+.zr-tm { font-size: 12px; letter-spacing: .08em; color: var(--acc); }
+.zr-seg { stroke-dasharray: 1000 1020; stroke-dashoffset: 1010; animation: hb-draw .85s cubic-bezier(.5,.1,.5,.9) forwards; }
+.zr-tz { stroke-dasharray: 1000 1020; stroke-dashoffset: 1010; animation-name: hb-draw; animation-timing-function: linear; animation-fill-mode: forwards; }
+.zr-now { animation: hb-pulse 3.4s ease-in-out infinite; }
+.zr-more { display: block; min-height: 44px; margin: 0 0 0 48px; font-size: 10px; letter-spacing: .16em; color: #9a9a9a; text-transform: lowercase; }
+.zr-more u { text-decoration: none; border-bottom: 1px solid #3a3a3a; padding-bottom: 2px; }
+.zr-info { font-size: 11px; line-height: 16px; letter-spacing: .04em; color: #a8a8a8; text-transform: none; margin: 0 0 8px; }
+@media (prefers-reduced-motion: reduce) { .zr-seg, .zr-tz, .zr-now { animation: none; stroke-dashoffset: 0; } }

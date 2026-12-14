@@ -46,7 +46,7 @@ function topHtml(A, m) {
   const datum = `${WT[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
   const tk = ticks(m.total, m.done, rng(4711), m.total > 8 ? 7 : 9);
   return `<div class="hb-head">
-    <div class="hb-title"><h1>heute</h1><span class="e1" aria-hidden="true">heute</span><span class="e2" aria-hidden="true">h e u t</span></div>
+    <div class="hb-title"><h1>heute</h1></div>
     <div class="hb-meta"><span class="hb-date">${datum}</span><span class="h-sub">${m.total ? `${m.done} / ${m.total}` : 'nichts geplant'}</span>
       ${m.total ? `<svg class="hb-ticks" aria-hidden="true" width="${tk.w}" height="12" viewBox="0 0 ${tk.w} 12"><path d="${tk.open}" stroke="#3e3e3e"/><path d="${tk.done}" stroke="#d8d8d8"/></svg>` : ''}
       <button class="hb-ghost" data-act="to-todos">to-dos →</button></div>

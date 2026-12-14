@@ -7,6 +7,12 @@ import { reducedMotion } from './dom.js';
 export const ACC = '#ff3b2f';
 const NS = 'http://www.w3.org/2000/svg';
 let seq = 0, frame = null, last = null;
+/** Volle physische Höhe: iOS meldet in der Home-Bildschirm-App innerHeight manchmal ohne den Streifen unter dem Home-Indikator.
+ *  Die Motive sollen bis an den echten Displayrand reichen, also im Hochformat die Bildschirmhöhe nehmen. */
+export const fullH = () => {
+  const sa = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  return Math.max(innerHeight, document.documentElement.clientHeight, sa && innerWidth < innerHeight ? screen.height : 0);
+};
 
 /** Drei Tiefenschichten eines Motivs (Tunnel-Effekt). red = rote Ader nur in der vordersten Schicht. */
 function layers(m, op, red) {
@@ -44,7 +50,7 @@ function markup(tag, tab, W, H, still) {
 
 /** Ecken für Tab `tab` zeigen; breitet sich einmal aus (außer still / reduzierte Bewegung). Das alte Motiv blendet aus. */
 export function rahmen(tag, tab, { still = false } = {}) {
-  const W = innerWidth, H = innerHeight;
+  const W = innerWidth, H = fullH();
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'rahmen'); svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -67,7 +73,7 @@ export function wechsel(oldEl, newEl, dir = 1) {
   curEl = newEl;
   if (running) running();
   if (reducedMotion() || !oldEl || !newEl || oldEl === newEl || !newEl.animate) return;
-  const W = innerWidth, H = innerHeight, ms = 720, e = 'cubic-bezier(.45,0,.2,1)';
+  const W = innerWidth, ms = 700, e = 'cubic-bezier(.45,0,.2,1)';
   oldEl.classList.add('on', 'sw'); newEl.classList.add('sw');
   const x0 = dir > 0 ? W : 0, x1 = dir > 0 ? 0 : W;
   const anims = [];
@@ -77,14 +83,19 @@ export function wechsel(oldEl, newEl, dir = 1) {
     for (const c of box.children) anims.push(c.animate([{ transform: `translateX(${-a}px)` }, { transform: `translateX(${-b}px)` }], { duration: ms, easing: e, fill: 'both' }));
   };
   if (dir > 0) { win(newEl, x0, x1); win(oldEl, x0 - W, x1 - W); } else { win(newEl, x0 - W, x1 - W); win(oldEl, x0, x1); }
-  const R = rng(hash(`wechsel|${Date.now() >> 12}`));
-  const g = lineSig(0, -40, 0, H + 40, R, 1.9, 'dornen'), g2 = lineSig(0, -40, 0, H + 40, R, 1.1, 'sichel');
+  const R = rng(hash(`wechsel|${Date.now() >> 12}`)), HH = fullH();
+  // Volle Sigil-Ranke: dichte Dornen (Dichte nach Länge), dazu eine Sichel-Schiene, zwei Ringe, glühende Spitze unten
+  const yE = Math.round(HH * 0.86), g = lineSig(0, -40, 0, yE, R, 1.6, 'dornen'), g2 = lineSig(5, -20, -4, HH - 30, R, 1.25, 'sichel');
+  const yR = [0.28, 0.63].map(q => Math.round(HH * q)), yG = Math.round(HH * 0.46);
   const v = document.createElementNS(NS, 'svg');
   v.setAttribute('class', 'wechsel'); v.setAttribute('aria-hidden', 'true');
-  v.setAttribute('width', 80); v.setAttribute('height', H); v.setAttribute('viewBox', `-40 0 80 ${H}`);
-  v.innerHTML = `<defs><radialGradient id="wg${seq}"><stop offset="0" stop-color="${ACC}" stop-opacity=".55"/><stop offset="1" stop-color="${ACC}" stop-opacity="0"/></radialGradient></defs>
-    <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${g2.d}" stroke="#8a8a8a" stroke-width="0.6" opacity=".55"/><path d="${g.d}" stroke="#e6e6e6" stroke-width="0.9"/></g>
-    <circle cx="0" cy="${(H * 0.46).toFixed(0)}" r="9" fill="url(#wg${seq})"/><circle cx="0" cy="${(H * 0.46).toFixed(0)}" r="1.6" fill="${ACC}"/>`;
+  v.setAttribute('width', 80); v.setAttribute('height', HH + 40); v.setAttribute('viewBox', `-40 0 80 ${HH + 40}`);
+  v.innerHTML = `<defs><radialGradient id="wg${seq}"><stop offset="0" stop-color="${ACC}" stop-opacity=".6"/><stop offset=".45" stop-color="${ACC}" stop-opacity=".2"/><stop offset="1" stop-color="${ACC}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="wt${seq}"><stop offset="0" stop-color="#fff4e8" stop-opacity=".9"/><stop offset=".5" stop-color="#fff4e8" stop-opacity=".25"/><stop offset="1" stop-color="#fff4e8" stop-opacity="0"/></radialGradient></defs>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${g2.d}" stroke="#9a9a9a" stroke-width="0.7" opacity=".6"/><path d="${g.d}" stroke="#ececec" stroke-width="0.95"/>
+    ${yR.map(y => `<path d="${ring(0, y, 4)}" stroke="#e6e6e6" stroke-width="0.8"/>`).join('')}</g>
+    <circle cx="0" cy="${yG}" r="16" fill="url(#wg${seq})"/><circle cx="0" cy="${yG}" r="1.8" fill="${ACC}"/>
+    <circle cx="0" cy="${yE + 10}" r="15" fill="url(#wt${seq})"/><circle cx="0" cy="${yE + 10}" r="1.7" fill="#fff"/>`;
   document.body.appendChild(v);
   anims.push(v.animate([{ transform: `translateX(${x0 - 40}px)` }, { transform: `translateX(${x1 - 40}px)` }], { duration: ms, easing: e, fill: 'both' }));
   anims.push(v.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.66 }, { opacity: 0 }], { duration: ms + 320, easing: 'ease-out', fill: 'both' }));

@@ -7,6 +7,7 @@ import { logicalDay, phaseOf, shift, lastDays, mondayOf, range } from './core/da
 import * as R from './features/routine.js';
 import { $, haptic, reducedMotion, glowRun } from './ui/dom.js';
 import { rahmen, wechsel, navDivider, welle } from './ui/rahmen.js';
+import { initZeilen, zeichne } from './ui/zeile.js';
 import * as Start from './screens/start.js';
 import * as Heute from './screens/heute.js';
 import * as Workout from './screens/workout.js';
@@ -78,13 +79,14 @@ A.render = (force = false) => {
   if (!A.screen) return;
   if (!force && typing()) { A.dirty = true; return; }
   A.dirty = false;
-  try { SCREENS[A.screen].render(A); }
+  try { SCREENS[A.screen].render(A); zeichne($(`#s-${A.screen}`)); }
   catch (e) { console.error('render', A.screen, e); const el = $(`#s-${A.screen}`); if (el) el.insertAdjacentHTML('beforeend', `<p class="empty">Anzeige-Fehler: ${String(e.message).replace(/</g, '&lt;')}</p>`); }
   renderNav(); renderNotes();
 };
 let soon = null;
 A.renderSoon = () => { clearTimeout(soon); soon = setTimeout(() => A.render(), 30); };
 document.addEventListener('focusout', () => setTimeout(() => { if (A.dirty && !typing()) A.render(); }, 0));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (A.screen) zeichne($(`#s-${A.screen}`)); });
 
 function renderNav() {
   const cur = A.screen === 'start' ? 'heute' : A.screen;
@@ -211,6 +213,7 @@ async function boot() {
   else { A.res = await loadContent(getCfg()); A.content = A.res.content; A.store.fromCache(keys); }
   keys.forEach(k => A.keys.add(k));
   if (!lokal) A.store.pruneCache(keys);
+  initZeilen(A);
   for (const s of Object.values(SCREENS)) if (s.init) s.init(A);
   const start = (location.hash || '').slice(1);
   A.ready = true;
