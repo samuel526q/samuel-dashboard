@@ -51,7 +51,7 @@ test('B10: HTTP 401 → sichtbarer Hinweis (keine stillen Fehler)', async ({ pag
 
 test('B25: kaputtes JSON in localStorage blockiert den Start nicht', async ({ page }) => {
   const app = await openApp(page, { local: { v4_queue: '{kaputt', v4_cache: '[[', v4_timer: 'x', cfg_cache_routines: '{' } });
-  await expect(page.locator('#st-satz')).toBeVisible();
+  await expect(page.locator('#atlas #orb')).toBeVisible();
   expect(app.errors).toEqual([]);
 });
 
@@ -70,7 +70,7 @@ test('Ungültige Routinen in Supabase → letzter gültiger Stand + Hinweis; neu
   app.fake.set('cfg_routines', kaputt);
   await app.reload();
   await expect(page.locator('#notes')).toContainText('Inhalt prüfen');
-  await expect(page.locator('#st-satz')).toHaveText('Aufstehen ist dran.'); // Cache greift
+  await expect(page.locator('#atlas .next3 span')).toHaveText('Aufstehen'); // Cache greift
   app.fake.set('cfg_routines', { ...clone(CONTENT.routines), _schema: 99 });
   await app.reload();
   await expect(page.locator('#notes')).toContainText('App-Update nötig');

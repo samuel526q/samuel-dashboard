@@ -22,7 +22,7 @@ test('Wischen: Reihenfolge heute → workout → körper → to-dos; nach links 
   await expect(page.locator('#s-koerper')).toHaveClass(/on/);
   await wisch(page, '#s-koerper .scroll', -160);
   await expect(page.locator('#s-todos')).toHaveClass(/on/);
-  await expect(page.locator('#punkte i.on')).toHaveCount(1);
+  await expect(page.locator('#dock [aria-current=page]')).toHaveText('aufgaben');
   await wisch(page, '#sc-todos', -160);                 // letzter Tab: bleibt
   await expect(page.locator('#s-todos')).toHaveClass(/on/);
   await page.clock.runFor(800);
