@@ -1,0 +1,13 @@
+{
+  "stand": "2026-12-09 08:00",
+  "kanaele": [
+    { "id": "alpha", "name": "Testkanal Alpha", "tiktok": "alpha.test", "youtube": "AlphaTest", "naechster": "Folge 2 hochladen (10 Min)" },
+    { "id": "alpha_de", "name": "Testkanal Deutsch", "youtube": "AlphaDeutsch", "offen": ["TikTok-Name"] }
+  ],
+  "beitraege": [
+    { "id": "k_aaaaaaaaa1", "kanal": "alpha", "plattform": "TikTok", "titel": "Folge 1", "status": "online", "tag": "2026-12-08", "zeit": "18:00", "link": "https://www.tiktok.com/@alpha.test/video/1" },
+    { "id": "k_aaaaaaaaa2", "kanal": "alpha", "plattform": "YouTube", "titel": "Folge 2", "status": "fertig", "tag": "2026-12-09", "zeit": "19:00", "vorschlag": true, "hinweis": "Testhinweis", "texte": { "Titel 1": "Ein Test Titel", "Kommentar": "Und du?" } },
+    { "id": "k_aaaaaaaaa3", "kanal": "alpha_de", "plattform": "YouTube", "titel": "Folge 3", "status": "idee", "tag": "2026-12-11", "zeit": "19:00", "vorschlag": true, "braucht": "eine Entscheidung" },
+    { "id": "k_aaaaaaaaa4", "kanal": "alpha", "plattform": "TikTok", "titel": "Folge 4", "status": "urteil" }
+  ]
+}

@@ -11,6 +11,7 @@ import { acquireLock, probeBanner } from './lock.mjs';
 import { loadSecrets, assertWorkspace, DIENST } from './config.mjs';
 import { createContentRunner } from './content.mjs';
 import { todoLauf, HAKEN_KEY } from './todos.mjs';
+import { kanalLauf, KANAL_HAKEN_KEY } from './kanaele.mjs';
 import { logicalDay } from './day.mjs';
 
 export const OWN_KEYS = new Set(['sync_heartbeat', 'sync_notice']); // schreibt der Dienst selbst → kein Grund zum Nachladen
@@ -240,6 +241,18 @@ export async function startWatch(cfg, { now = () => new Date(), onTick = null } 
           if (r.inhaltGeaendert) { status.log(`To-Dos: todos.json neu (${r.offen} offen)`, t); cfgGeaendert = true; }
         }
       } catch (e) { status.error('todos', `To-Do-Abgleich: ${e.message}`, t); }
+    }
+    // Kanäle: „ist oben“ aus der App übernehmen, app-inhalte/kanaele.json aus der Quelle erzeugen
+    if (abgleichOk && cfg.todos !== false) {
+      try {
+        const r = await kanalLauf(cfg, engine.data[KANAL_HAKEN_KEY]);
+        if (r.fehler) status.error('kanaele', r.fehler, t);
+        else if (!r.keineDatei) {
+          status.ok('kanaele', t);
+          if (r.uebernommen.length) status.log(`Kanäle: aus der App übernommen: ${kurz(r.uebernommen)}`, t);
+          if (r.inhaltGeaendert) { status.log('Kanäle: kanaele.json neu', t); cfgGeaendert = true; }
+        }
+      } catch (e) { status.error('kanaele', `Kanal-Abgleich: ${e.message}`, t); }
     }
     // Inhalte nur nach plausiblem Abgleich (B1: leere Antwort ≠ „alles gelöscht“). lauf() wirft nie.
     if (abgleichOk && (cfgGeaendert || inhalt.offen)) await inhalt.lauf(cfgGeaendert ? 'Supabase' : 'Wiederholung');

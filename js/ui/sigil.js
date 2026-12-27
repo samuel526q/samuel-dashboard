@@ -270,7 +270,7 @@ export function sunSvg(cls = '', style = 'dornen', { rot = true, seed = 77 } = {
 }
 
 /** Orb je Tab (Stil + Seed wie im Muster). rot = roter Kern mit Glut (ausgewählt / Kopf im Tab). */
-export const TAB_SONNE = { heute: ['dornen', 77], workout: ['sichel', 31], koerper: ['blitz', 12], todos: ['ranke', 58], settings: ['dornen', 41] };
+export const TAB_SONNE = { heute: ['dornen', 77], workout: ['sichel', 31], koerper: ['blitz', 12], todos: ['ranke', 58], kanaele: ['sichel', 64], settings: ['dornen', 41] };
 export const tabSonne = (tab, rot = true, cls = '') => { const [st, seed] = TAB_SONNE[tab] || TAB_SONNE.heute; return sunSvg(cls, st, { rot, seed }); };
 
 /** Abhak-Zeichen „Dornknoten“ (Runde 4): Raute an der Ranke.

@@ -12,6 +12,7 @@ import * as Start from './screens/start.js';
 import * as Heute from './screens/heute.js';
 import * as Workout from './screens/workout.js';
 import * as Koerper from './screens/koerper.js';
+import * as Kanaele from './screens/kanaele.js';
 import * as Settings from './screens/settings.js';
 
 const VERSION = 'v4.1';
@@ -28,9 +29,9 @@ if (q.get('gray') === '1') document.documentElement.style.filter = 'grayscale(1)
 
 export const getCfg = () => ({ url: (localStorage.getItem('sb_url') || '').trim().replace(/\/+$/, ''), key: (localStorage.getItem('sb_key') || '').trim() });
 
-const SCREENS = { start: Start, heute: Heute, todos: Heute.Todos, workout: Workout, koerper: Koerper, settings: Settings };
+const SCREENS = { start: Start, heute: Heute, todos: Heute.Todos, workout: Workout, koerper: Koerper, kanaele: Kanaele, settings: Settings };
 /** Reihenfolge beim Wischen (Runde 4: keine Tab-Leiste mehr, Navigation über das Sternbild). */
-const ORDER = ['heute', 'workout', 'koerper', 'todos'];
+const ORDER = ['heute', 'workout', 'koerper', 'todos', 'kanaele'];
 
 export const A = {
   version: VERSION, tag: logicalDay(), screen: null, content: {}, res: null, store: null, loadError: null,
@@ -42,7 +43,7 @@ window.__app = { ready: false, A, version: VERSION };
 // ── Tagesdaten ──────────────────────────────────────────────────────────────────────
 /** Alle Keys, die Start/Heute brauchen: Tageslog, Reha, Woche (Workout des Tages), 14 Tage (Streak). */
 export function dayKeys(tag) {
-  const ks = new Set([`log_${tag}`, `reha_${tag}`, 'reha_tracks', 'reha_xp', `top3_${shift(tag, 1)}`, 'todo_haken', 'consistency', 'wo_state', 'wo_records']);
+  const ks = new Set([`log_${tag}`, `reha_${tag}`, 'reha_tracks', 'reha_xp', `top3_${shift(tag, 1)}`, 'todo_haken', 'kanal_haken', 'consistency', 'wo_state', 'wo_records']);
   for (const d of new Set([...range(mondayOf(tag), tag), ...lastDays(tag, 14)])) { ks.add(`wkt_${d}`); ks.add(`wo_session_${d}`); ks.add(`log_${d}`); }
   return [...ks];
 }

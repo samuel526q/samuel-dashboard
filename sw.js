@@ -6,12 +6,12 @@
 // - CACHE hochzählen bei JEDER Änderung an js/, css/ oder index.html (npm run gate prüft das).
 // - Supabase und alle POST/PATCH gehen unverändert ans Netz (B2, B18): offline schlagen sie echt fehl
 //   und landen in der Warteschlange der App.
-const CACHE = 'samuel-v26';
+const CACHE = 'samuel-v28';
 const P = '/samuel-dashboard/';
-const ASSETS = ['', 'index.html', 'manifest.json', 'icon.svg', 'css/app.css', 'js/app.js',
+const ASSETS = ['', 'index.html', 'manifest.json', 'icon.svg', 'css/app.css', 'css/kanaele.css', 'js/app.js',
   'js/core/content.js', 'js/core/validate.js', 'js/core/day.js', 'js/core/merge.js', 'js/core/store.js',
   'js/features/routine.js', 'js/features/reha.js', 'js/features/workout.js', 'js/ui/dom.js', 'js/ui/sigil.js', 'js/ui/rahmen.js', 'js/ui/zeile.js',
-  'js/screens/start.js', 'js/screens/heute.js', 'js/screens/workout.js', 'js/screens/koerper.js', 'js/screens/settings.js'].map(a => P + a);
+  'js/screens/start.js', 'js/screens/heute.js', 'js/screens/workout.js', 'js/screens/koerper.js', 'js/screens/kanaele.js', 'js/screens/settings.js'].map(a => P + a);
 
 self.addEventListener('install', e => {
   // cache: 'reload' → am HTTP-Cache vorbei, damit wirklich die neue Version im Precache landet

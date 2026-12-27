@@ -190,7 +190,7 @@ export function listAll(dir) {
 
 // ── Inhalte (I2) ─────────────────────────────────────────────────
 export const CONTENT_FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'content');
-export const CONTENT_NAMES = ['settings', 'supplements', 'exercises', 'warmups', 'workouts', 'plan', 'routines', 'reha', 'todos'];
+export const CONTENT_NAMES = ['settings', 'supplements', 'exercises', 'warmups', 'workouts', 'plan', 'routines', 'reha', 'todos', 'kanaele'];
 
 /** Synthetische Test-Inhalte (tests/fixtures/content), frisch geparst. */
 export function fixture(name) {

@@ -12,7 +12,7 @@ async function wisch(page, sel, dx, dy = 0) {
   }, { sel, dx, dy });
 }
 
-test('Wischen: Reihenfolge heute → workout → körper → to-dos; nach links = rechts daneben; senkrecht und kurz zählt nicht', async ({ page }) => {
+test('Wischen: Reihenfolge heute → workout → körper → to-dos → kanäle; nach links = rechts daneben; senkrecht und kurz zählt nicht', async ({ page }) => {
   const app = await openApp(page, { time: '10:00' });
   await app.go('workout');
   await wisch(page, '#s-workout .scroll', -160);
@@ -23,7 +23,12 @@ test('Wischen: Reihenfolge heute → workout → körper → to-dos; nach links 
   await wisch(page, '#s-koerper .scroll', -160);
   await expect(page.locator('#s-todos')).toHaveClass(/on/);
   await expect(page.locator('#punkte i.on')).toHaveCount(1);
-  await wisch(page, '#sc-todos', -160);                 // letzter Tab: bleibt
+  await wisch(page, '#sc-todos', -160);
+  await expect(page.locator('#s-kanaele')).toHaveClass(/on/);
+  await wisch(page, '#sc-kanaele', -160);               // letzter Tab: bleibt
+  await expect(page.locator('#s-kanaele')).toHaveClass(/on/);
+  await page.clock.runFor(800);
+  await wisch(page, '#sc-kanaele', 160);
   await expect(page.locator('#s-todos')).toHaveClass(/on/);
   await page.clock.runFor(800);
   await wisch(page, '#sc-todos', 160);

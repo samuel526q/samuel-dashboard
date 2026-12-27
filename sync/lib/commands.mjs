@@ -214,6 +214,7 @@ export const COMMANDS = {
   diff: { run: cmdDiff, needsWorkspace: false },        // liest nur
   rollback: { run: cmdRollback, needsWorkspace: true },
   todos: { run: (...a) => cmdTodos(...a), needsWorkspace: true }, // v4.1: To-Do-Liste ↔ App
+  kanaele: { run: (...a) => cmdKanaele(...a), needsWorkspace: true }, // Kanäle und Posting-Plan ↔ App
 };
 
 export { assertWorkspace, ConfigError };
@@ -239,5 +240,25 @@ export async function cmdTodos(cfg, io) {
   await status.save(new Date()).catch(() => {});
   const rev = c?.namen?.todos?.rev;
   io.out(`To-Dos: ${r.uebertragen.length} Haken übertragen${r.fehlt.length ? ` (${r.fehlt.length} schon erledigt)` : ''} · ${r.offen} offen · App-Stand ${rev != null ? 'rev ' + rev : 'unverändert'}`);
+  return 0;
+}
+
+/** `kanaele`: einmal „ist oben“ aus der App holen, kanaele.json prüfen, für die App erzeugen und hochladen. */
+export async function cmdKanaele(cfg, io) {
+  assertWorkspace(cfg);
+  const { kanalLauf, KANAL_HAKEN_KEY } = await import('./kanaele.mjs');
+  const { syncContent } = await import('./content.mjs');
+  const { Status } = await import('./status.mjs');
+  const client = createClient({ ...loadSecrets(cfg), timeoutMs: Math.min(cfg.timeoutMs, 8000) });
+  const row = await client.getKey(KANAL_HAKEN_KEY);
+  const r = await kanalLauf(cfg, row?.value);
+  if (r.fehler) { io.err(r.fehler); return 1; }
+  if (r.keineDatei) { io.err('Nicht gefunden: Code/kanal-werkzeug/kanaele.json'); return 1; }
+  if (r.spaeter) { io.out('Kanäle: Datei wird gerade bearbeitet – später erneut.'); return 0; }
+  const status = await Status.load(cfg);
+  const c = await syncContent(cfg, { client, status, mode: 'push' });
+  await status.save(new Date()).catch(() => {});
+  const e = c?.namen?.kanaele;
+  io.out(`Kanäle: ${r.kanaele} Kanäle, ${r.beitraege} Uploads${r.uebernommen.length ? ` · aus der App übernommen: ${r.uebernommen.join(', ')}` : ''} · App-Stand ${e?.rev != null ? `rev ${e.rev} (${e.ergebnis})` : 'unverändert'}`);
   return 0;
 }

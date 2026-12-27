@@ -4,10 +4,10 @@
 // Fehlertexte sind deutsch und nennen den Pfad, z. B. „workouts[0:lower].bloecke[1].slots[2:squat].ex: Übung „xy“ gibt es nicht“.
 
 /** Reihenfolge beim Hochladen: Ziele von Verweisen zuerst (Übungen vor Workouts, Supplements vor Routinen). */
-export const NAMES = ['settings', 'supplements', 'exercises', 'warmups', 'workouts', 'plan', 'routines', 'reha', 'todos'];
+export const NAMES = ['settings', 'supplements', 'exercises', 'warmups', 'workouts', 'plan', 'routines', 'reha', 'todos', 'kanaele'];
 export const LABELS = {
   settings: 'Einstellungen', supplements: 'Supplements', exercises: 'Übungen', workouts: 'Workouts',
-  plan: 'Wochenplan', routines: 'Routinen', reha: 'Reha', warmups: 'Warm-ups', todos: 'To-Dos',
+  plan: 'Wochenplan', routines: 'Routinen', reha: 'Reha', warmups: 'Warm-ups', todos: 'To-Dos', kanaele: 'Kanäle',
 };
 /**
  * Schema-Version, die dieser Code versteht. Inhalte tragen `_schema`. Ist `_schema` größer, stammt der Inhalt von einem
@@ -117,6 +117,9 @@ const ZUHAUSE = custom(v => {
 });
 const VARIANTEN = map(obj({ minuten: int({ min: 1, max: 120 }), schritte: SCHRITTE }), { keyRe: ID, min: 1 });
 
+const KONTO = () => str({ re: /^[\p{L}\p{N}._-]+$/u, hint: 'Kontoname ohne @' });
+const TAG = custom(v => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v) ? null : `${show(v)} ist kein Datum (JJJJ-MM-TT)`));
+
 const SCHEMAS = {
   settings: obj({
     aufstehen: hhmm(), tagesgrenze: int({ min: 0, max: 12 }), zeitzone: text(), schlafZiel: opt(hhmm()),
@@ -196,6 +199,20 @@ const SCHEMAS = {
     items: arr(obj({ id: str({ re: /^t_[a-z0-9]{6,16}$/, hint: 't_ + Kurz-Hash' }), text: text(), gruppe: opt(str()), heute: opt(bool()) })),
   }, { meta: true }),
 
+  // Kanäle und Posting-Plan aus „Code/kanal-werkzeug/kanaele.json“ (schreibt nur der Sync-Dienst). „ist oben“ der App steht in kanal_haken.
+  kanaele: obj({
+    stand: opt(str()),
+    kanaele: arr(obj({
+      id: id(), name: text(), sprache: opt(str()), tiktok: opt(KONTO()), youtube: opt(KONTO()), naechster: opt(str()), offen: opt(arr(text())),
+      bild: opt(str({ re: /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/, hint: 'data:image/…' })),
+    }), { min: 1 }),
+    beitraege: arr(obj({
+      id: str({ re: /^k_[a-z0-9]{6,16}$/, hint: 'k_ + Kurz-Hash' }), kanal: id(), plattform: str({ enum: ['TikTok', 'YouTube', 'Instagram'] }), titel: text(),
+      status: str({ enum: ['idee', 'bau', 'urteil', 'fertig', 'online'] }), tag: opt(TAG), zeit: opt(hhmm()), vorschlag: opt(bool()),
+      link: opt(str({ re: /^https:\/\/\S+$/, hint: 'https://…' })), braucht: opt(str()), hinweis: opt(str()), haken_t: opt(str()), texte: opt(map(text())),
+    })),
+  }, { meta: true }),
+
   reha: obj({
     schmerzBremse: int({ min: 1, max: 4 }), // Leitplanke 7: ab 4/10 bremsen – Inhalt darf nur strenger machen
     tracks: arr(obj({
@@ -231,6 +248,15 @@ function unique(list, path, errs, what) {
 }
 
 const RULES = {
+  kanaele(d, ctx, errs) {
+    unique(d.kanaele, 'kanaele', errs, 'Kanal'); unique(d.beitraege, 'beitraege', errs, 'Upload');
+    const ids = idsOf(d.kanaele);
+    d.beitraege.forEach((b, i) => {
+      if (!ids.has(b.kanal)) errs.push(`beitraege[${i}].kanal: Kanal „${b.kanal}“ gibt es nicht (${b.titel})`);
+      if (b.status === 'online' && !b.tag) errs.push(`beitraege[${i}].tag: fehlt (online, ${b.titel})`);
+    });
+  },
+
   supplements(d, ctx, errs) { unique(d.items, 'items', errs, 'Supplement'); },
 
   exercises(d, ctx, errs) {
@@ -399,6 +425,7 @@ export function describe(name, d) {
     case 'reha': return `${n(d.tracks, 'Track', 'Tracks')} · Schmerzbremse ab ${d.schmerzBremse}/10`;
     case 'warmups': return n(d.kategorien, 'Kategorie', 'Kategorien');
     case 'todos': return `${(d.items || []).length} offen`;
+    case 'kanaele': return `${n(d.kanaele, 'Kanal', 'Kanäle')} · ${(d.beitraege || []).filter(b => b.status === 'online').length} online`;
     default: return '';
   }
 }

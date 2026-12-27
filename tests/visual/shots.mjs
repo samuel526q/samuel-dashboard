@@ -19,6 +19,7 @@ const NURNORMAL = process.argv.includes('--ohne-grau');
 const PORT = 8794;
 const BASE = `http://127.0.0.1:${PORT}/samuel-dashboard/`;
 const DAY = '2026-12-10'; // Donnerstag
+const TAG = arg('tag', DAY); // --tag JJJJ-MM-TT: Tag für den Kanäle-Tab mit echten Inhalten
 const at = (hhmm, day = DAY) => new Date(`${day}T${hhmm}:00+01:00`);
 mkdirSync(OUT, { recursive: true });
 
@@ -64,6 +65,10 @@ const SZENEN = [
   { name: '06-heute-abend', time: '21:15', hash: 'heute', scroll: true, rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07') }, med_mittag: { done: true, t: iso('12:30') } } } } },
   { name: '07-heute-knie-offen', time: '21:40', hash: 'heute', scroll: true, rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), mood: { stimmung: 7, energie: 5, t: iso('21:20') }, items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07') }, med_mittag: { done: true, t: iso('12:30') } } } } },
   { name: '08-todos', time: '10:00', hash: 'todos' },
+  { name: '08b-kanaele', time: '10:00', hash: 'kanaele' },
+  { name: '08c-kanaele-offen', time: '10:00', hash: 'kanaele', act: async p => { const d = p.locator('.kn-zelle .kn-m.dran'); await (await d.count() ? d.first() : p.locator('.kn-zelle .kn-m').last()).click(); await p.waitForTimeout(300); } },
+  { name: '08d-kanaele-liste', time: '10:00', hash: 'kanaele', act: async p => { await p.locator('.kn-wer').first().click(); await p.waitForTimeout(300); } },
+  { name: '08e-kanaele-vorrat', time: '10:00', hash: 'kanaele', act: async p => { await p.locator('[data-act="kn-tab"][data-id="vorrat"]').click(); await p.waitForTimeout(300); } },
   { name: '09-start-schlechter-tag', time: '10:00', rows: { [`log_${DAY}`]: { _rev: 1, items: {}, schlechterTag: true } } },
   { name: '10-einstellungen', time: '10:00', hash: 'settings' },
   { name: '11-start-alles-durch', time: '22:30', rows: { [`log_${DAY}`]: { ...log(...MORGEN_FERTIG), mood: { stimmung: 7, energie: 6, t: iso('21:20') }, journal: 'Guter Tag.', items: { ...log(...MORGEN_FERTIG).items, einnahme_morgen: { done: true, t: iso('06:07') }, med_mittag: { done: true, t: iso('12:30') } } }, [`reha_${DAY}`]: { logged: true, log: {}, items: {} }, [`top3_2026-12-11`]: [{ t: 'Video schneiden', done: false }], [`wkt_${DAY}`]: { _rev: 1, workout: 'x', fertig: true } } },
@@ -117,7 +122,7 @@ try {
       const rows = { ...extra, ...(s.rows || {}) };
       const fake = new FakeSupabase({ rows: baseRows(rows), tables: s.tables || {} });
       await installFakeSupabase(page, fake);
-      await page.clock.install({ time: at(s.time) });
+      await page.clock.install({ time: at(s.time, s.hash === 'kanaele' ? TAG : DAY) });
       await page.goto(`${BASE}?sa=59,34${gray ? '&gray=1' : ''}${s.hash ? `#${s.hash}` : ''}`);
       await page.waitForFunction(() => window.__app && window.__app.ready, null, { timeout: 15000 });
       await page.waitForTimeout(900);

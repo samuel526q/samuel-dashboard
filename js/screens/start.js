@@ -1,14 +1,15 @@
 // Start (Runde 4): zuerst nur die Sonne mit Fortschrittsring und einem Satz („Licht ist dran.“).
-// Tipp auf die Sonne → sie wird kleiner, Dornen-Ranken wachsen zu drei Orbs (Workout, Körper, To-Dos): das Sternbild.
+// Tipp auf die Sonne → sie wird kleiner, Dornen-Ranken wachsen zu vier Orbs (Workout, Körper, To-Dos, Kanäle): das Sternbild.
 // Tipp auf die Sonne im Sternbild → Heute, Tipp auf einen Orb → sein Tab. Der Orb glüht rot auf, die Ansicht zoomt hinein.
 // Langes Drücken → Schlechter-Tag-Modus (nur 1 Mini-Aufgabe + 1 Körper-Ding).
 import { kurz, PHASE_LABEL, WT } from '../core/day.js';
 import { esc, haptic, ringSvg, animate, $, reducedMotion } from '../ui/dom.js';
 import { sunSvg, tabSonne, lineSig, rng, hash, f } from '../ui/sigil.js';
 import { readiness } from './koerper.js';
+import { kurzstand } from './kanaele.js';
 
 /** Sternbild-Lage relativ zum Screen (Bruchteile von Breite/Höhe), Größe in px. */
-const LAGE = { workout: [0.21, 0.70, 78], koerper: [0.79, 0.70, 78], todos: [0.5, 0.87, 62] };
+const LAGE = { workout: [0.18, 0.655, 78], koerper: [0.82, 0.655, 78], todos: [0.34, 0.87, 62], kanaele: [0.66, 0.87, 62] };
 const SONNE_Y = 0.40, SONNE_ZU = 0.62, SONNE_AUF = 150; // Mitte, Größe zu (Anteil Breite, max 260), Größe im Sternbild
 export const sonneGroesse = W => Math.min(W * SONNE_ZU, 260);
 
@@ -81,7 +82,7 @@ function sterninfo(A, m) {
   const kp = rd.score != null ? `${rd.score} · ${rd.title.toLowerCase()}` : 'gesundheit · reha';
   const td = A.content.todos, haken = (A.store.get('todo_haken') || {}).items || {};
   const offen = td ? (td.items || []).filter(x => !(haken[x.id] && !haken[x.id].rueckgaengig)).length : null;
-  return { workout: ['workout', wo], koerper: ['körper', kp], todos: ['to-dos', offen == null ? '' : `${offen} offen`] };
+  return { workout: ['workout', wo], koerper: ['körper', kp], todos: ['to-dos', offen == null ? '' : `${offen} offen`], kanaele: ['kanäle', kurzstand(A)] };
 }
 
 function subFor(n) {

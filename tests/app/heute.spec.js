@@ -11,7 +11,7 @@ test('Start: Orb mit Satz; Tipp auf den Orb öffnet die Tageslinie; Kopf-Orb fü
   await expect(page.locator('#s-start .st-date')).toHaveText('Mi 09.12. · Morgen');
   await page.locator('#orb').click();                       // 1. Tipp: Sternbild klappt auf
   await expect(page.locator('#stern')).toHaveClass(/auf/);
-  await expect(page.locator('.st-sat')).toHaveCount(3);
+  await expect(page.locator('.st-sat')).toHaveCount(4);
   await page.clock.runFor(1500);
   await page.locator('#orb').click();                       // 2. Tipp auf die Sonne: hinein in Heute
   await expect(page.locator('#s-heute')).toHaveClass(/on/);
