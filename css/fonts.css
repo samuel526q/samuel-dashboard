@@ -1,0 +1,3 @@
+/* Schriften liegen im Repo (OFL, siehe fonts/): kein Umweg über Google, auch offline da. */
+@font-face{font-family:"Martian Mono";font-weight:100 800;font-display:swap;src:url(../fonts/MartianMono.woff2) format("woff2")}
+@font-face{font-family:"Reenie Beanie";font-weight:400;font-display:swap;src:url(../fonts/ReenieBeanie.woff2) format("woff2")}

@@ -3,7 +3,7 @@
 //   dann wird dünn durchgestrichen; nochmal antippen = zurücknehmen. Optional Timer (Tap startet, lang drücken = sofort).
 // - sektion(): Akkordeon. Pro Tab ist höchstens ein Abschnitt offen, eingeklappt bleibt eine Statuszeile.
 // Drei Ebenen: Abschnittstitel (Handschrift groß) · Eintrag (Handschrift) · Detail (Mono klein). Abstände 8/16/24/32.
-import { rng, hash, lineSig, wav, dornknoten } from './sigil.js';
+import { rng, hash, lineSig, wav } from './sigil.js';
 import { esc, haptic, reducedMotion } from './dom.js';
 
 const ACC = '#ff3b2f';
@@ -77,16 +77,20 @@ export function zeichne(root) {
   const gruppen = new Set();
   for (const el of root.querySelectorAll('.zr')) gruppen.add(el.parentElement);
   const rm = reducedMotion();
-  for (const par of gruppen) {
-    const rows = [...par.children].filter(e => e.classList.contains('zr') && e.offsetParent);
+  // Erst alles messen, dann zeichnen: sonst rechnet der Browser das Layout für jede Zeile neu
+  const listen = [...gruppen].map(par => [...par.children].filter(el => el.classList.contains('zr') && el.offsetParent).map(el => {
+    const l = el.querySelector(':scope > .zr-b .zr-l'), done = el.classList.contains('done');
+    return { el, l, done, top: el.offsetTop, h: el.offsetHeight, breite: done && l ? l.offsetWidth : 0 };
+  }));
+  for (const rows of listen) {
     let last = -1;
-    rows.forEach((el, i) => { if (el.classList.contains('done') || el.classList.contains('teil')) last = i; });
+    rows.forEach(({ el, done }, i) => { if (done || el.classList.contains('teil')) last = i; });
     let t = 0; // laufende Verzögerung in ms innerhalb der Liste
-    rows.forEach((el, i) => {
-      const svg = el.querySelector(':scope > .zr-ln'), l = el.querySelector(':scope > .zr-b .zr-l');
+    rows.forEach(({ el, l, done, top, h, breite }, i) => {
+      const svg = el.querySelector(':scope > .zr-ln');
       if (!svg) return;
-      const key = el.dataset.z, h = el.offsetHeight, done = el.classList.contains('done'), now = el.classList.contains('now');
-      const nx = rows[i + 1], yN = nx ? nx.offsetTop - el.offsetTop : h;
+      const key = el.dataset.z, now = el.classList.contains('now');
+      const nx = rows[i + 1], yN = nx ? nx.top - top : h;
       const cov = i < last ? 2 : i === last ? 1 : 0;
       const vor = stand.has(key) ? stand.get(key) : cov; stand.set(key, cov);
       const tm = el.dataset.tdur ? `${el.dataset.tstart}` : '';
@@ -97,33 +101,36 @@ export function zeichne(root) {
       svg.setAttribute('width', 40); svg.setAttribute('height', Math.max(h, yN)); svg.setAttribute('viewBox', `0 0 40 ${Math.max(h, yN)}`);
       let out = '';
       // Ranke: oberes Stück (Zeilenanfang → Knoten) nur wenn nicht erste Zeile, unteres Stück (Knoten → nächste Zeile)
-      const stueck = (y0, y1, neu, seed) => {
+      const stueck = (y0, y1, neu) => {
         if (y1 - y0 < 2) return '';
-        const g = lineSig(LX, y0, LX, y1, rng(hash(seed)), 1, 'dornen', true);
         const dur = Math.max(90, (y1 - y0) / SPEED);
         const an = neu && !rm ? ` class="zr-seg" pathLength="1000" style="animation-duration:${dur.toFixed(0)}ms;animation-delay:${t.toFixed(0)}ms"` : '';
         if (neu && !rm) t += dur;
-        return `<path${an} d="${g.d}" fill="none" stroke="#e6e6e6" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>`;
+        const len = y1 - y0, mid = (y0 + y1) / 2;
+        return `<path${an} d="M20 ${y0} C${len > 20 ? 11 : 16} ${mid} 26 ${mid} 20 ${y1}" fill="none" stroke="#e6e6e6" stroke-width="1.1"/><path${an} d="M19 ${mid} q-7 -1 -11 -8 q2 7 11 8 M20 ${mid} q9 0 11 -9 q-4 6 -9 6" fill="none" stroke="#d5d0c8" stroke-width=".8"/>`;
       };
-      if (cov >= 1 && i > 0) out += stueck(0, KY - 5, vor < 1, `o${key}`);
+      if (cov >= 1 && i > 0) out += stueck(0, KY - 5, vor < 1);
+      if (done && i === 0 && el.closest('#ln-todos')) out += `<g class="first-ink">${stueck(0, KY - 5, vor < 1 || fr)}</g>`;
       const ank = t; // Ankunft am Knoten
       if (cov >= 1 && vor < 1 && !rm && i > 0) out += `<circle class="zr-glut" cx="${LX}" cy="${KY - 5}" r="2.2" fill="${ACC}" style="animation-delay:${ank.toFixed(0)}ms"/>`;
-      if (cov === 2) out += stueck(KY + 5, yN, vor < 2, `u${key}`);
+      if (cov === 2) out += stueck(KY + 5, yN, vor < 2);
       if (tm) {
         const dauer = +el.dataset.tdur, verg = (Date.now() - +el.dataset.tstart) / 1000;
         const g = lineSig(LX, KY + 5, LX, h - 4, rng(hash(`t${key}`)), 1, 'dornen', true);
         out += `<path class="zr-tz" pathLength="1000" d="${g.spine}" fill="none" stroke="${ACC}" stroke-width="1.1" stroke-linecap="round" style="animation-duration:${dauer}s;animation-delay:-${verg.toFixed(1)}s"/>`;
       }
-      // Knoten: Dornknoten (erledigt, mit rotem Kern), rote Raute (jetzt / Timer), sonst feine Raute
+      // Knoten: Haken (erledigt), Stern mit rotem Kern (jetzt / Timer), sonst kleiner Ring
       const anim = done && !rm && (fr || cov > vor);
-      if (done) out += dornknoten(LX, KY, 'zu', { anim, del: ank });
-      else out += dornknoten(LX, KY, now || tm ? 'jetzt' : 'offen');
+      const aktiv = now || !!tm;
+      const zeichen = done ? '<path class="seal3" fill="none" pathLength="1" d="M14 20L19 25Q25 16 31 12" stroke-width="1.7"/>'
+        : aktiv ? '<path d="M20 3Q20 19 36 20Q20 20 20 37Q19 21 4 20Q19 19 20 3" fill="#faf2e7"/><circle cx="20" cy="20" r="3" stroke="none" fill="#ff493b"/>' : '';
+      out += `<g class="seed-knot3${anim ? ' fresh3' : ''}" style="--arrival:${ank}ms" stroke="${done || aktiv ? '#e7e1d7' : '#9d9993'}" fill="#050506" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="20" r="${done || aktiv ? 10 : 5.5}" pathLength="1"/>${zeichen}</g>`;
       svg.innerHTML = out;
       // Durchstreichen, sobald der Knoten gekritzelt ist
       const alt = l && l.querySelector('.hb-strike');
       if (alt) alt.remove();
       if (done && l) {
-        const sw = Math.round(l.offsetWidth + 8), Ri = rng(hash(key) + 5);
+        const sw = Math.round(breite + 8), Ri = rng(hash(key) + 5);
         const d = `M2 ${f(16 + Ri() * 2)} C${f(sw * 0.3)} ${f(13 + Ri() * 3)} ${f(sw * 0.6)} ${f(18 + Ri() * 3)} ${sw - 2} ${f(15 + Ri() * 2)}`;
         l.insertAdjacentHTML('beforeend', `<svg class="hb-strike${anim ? ' anim' : ''}" aria-hidden="true" width="${sw}" height="30" viewBox="0 0 ${sw} 30"${anim ? ` style="--d:${((ank + 400) / 1000).toFixed(2)}s"` : ''}><path pathLength="100" d="${d}"/></svg>`);
       }

@@ -55,7 +55,6 @@ const TRACKS2 = { _rev: 3, _v: 1, gates: { physio: false, arzt: false }, lastPro
 
 const SZENEN = [
   { name: '01-start-morgen', time: '06:10', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02']) } },
-  { name: '01b-start-sternbild', time: '06:10', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02']) }, act: async p => { await p.locator('#orb').click(); await p.waitForTimeout(1600); } },
   { name: '02-heute-morgen', time: '06:40', hash: 'heute', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02'], ['wasser_salz', '06:05']) } },
   { name: '03-heute-nach-haken', time: '06:40', hash: 'heute', rows: { [`log_${DAY}`]: log(['aufstehen', '06:02'], ['wasser_salz', '06:05']) },
     act: async p => { await p.locator('#ln-heute .is-active .knot').click(); await p.waitForTimeout(500); } },
@@ -118,7 +117,7 @@ try {
       const page = await ctx.newPage();
       page.on('pageerror', e => fehler.push(`${s.name}: ${e.message}`));
       page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fehler.push(`${s.name}: ${m.text()}`); });
-      // Schrift echt laden (Space Grotesk von Google Fonts), damit Umbrüche wie am Handy sind
+      // Schrift echt laden (liegt im Repo), damit Umbrüche wie am Handy sind
       const rows = { ...extra, ...(s.rows || {}) };
       const fake = new FakeSupabase({ rows: baseRows(rows), tables: s.tables || {} });
       await installFakeSupabase(page, fake);

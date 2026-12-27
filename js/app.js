@@ -6,6 +6,8 @@ import { createStore } from './core/store.js';
 import { logicalDay, phaseOf, shift, lastDays, mondayOf, range } from './core/day.js';
 import * as R from './features/routine.js';
 import { $, haptic, reducedMotion, glowRun, animate } from './ui/dom.js';
+import { crown, take, arrive } from './ui/atlas.js';
+import { dock, cross, finish, touch, measure } from './ui/nacht.js';
 import { rahmen } from './ui/rahmen.js';
 import { initZeilen, zeichne } from './ui/zeile.js';
 import * as Start from './screens/start.js';
@@ -15,7 +17,7 @@ import * as Koerper from './screens/koerper.js';
 import * as Kanaele from './screens/kanaele.js';
 import * as Settings from './screens/settings.js';
 
-const VERSION = 'v4.1';
+const VERSION = 'v4.2';
 const q = new URLSearchParams(location.search);
 
 // Testmodus: simulierte Safe Areas (?sa=59,34 → Dynamic Island + Home-Leiste) und Graustufen (?gray=1)
@@ -30,11 +32,11 @@ if (q.get('gray') === '1') document.documentElement.style.filter = 'grayscale(1)
 export const getCfg = () => ({ url: (localStorage.getItem('sb_url') || '').trim().replace(/\/+$/, ''), key: (localStorage.getItem('sb_key') || '').trim() });
 
 const SCREENS = { start: Start, heute: Heute, todos: Heute.Todos, workout: Workout, koerper: Koerper, kanaele: Kanaele, settings: Settings };
-/** Reihenfolge beim Wischen (Runde 4: keine Tab-Leiste mehr, Navigation über das Sternbild). */
+/** Reihenfolge beim Wischen und in der Leiste unten. */
 const ORDER = ['heute', 'workout', 'koerper', 'todos', 'kanaele'];
 
 export const A = {
-  version: VERSION, tag: logicalDay(), screen: null, content: {}, res: null, store: null, loadError: null,
+  atlas: true, version: VERSION, tag: logicalDay(), screen: null, content: {}, res: null, store: null, loadError: null,
   ui: { open: {}, closed: {}, hist: false }, actions: {}, inputs: {}, ready: false, dirty: false,
   getCfg,
 };
@@ -84,7 +86,11 @@ A.render = (force = false) => {
   if (!A.screen) return;
   if (!force && typing()) { A.dirty = true; return; }
   A.dirty = false;
-  try { SCREENS[A.screen].render(A); zeichne($(`#s-${A.screen}`)); }
+  try {
+    const setzen = measure($(`#s-${A.screen}`));
+    SCREENS[A.screen].render(A); crown(A.screen); zeichne($(`#s-${A.screen}`));
+    if (setzen) setzen();
+  }
   catch (e) { console.error('render', A.screen, e); const el = $(`#s-${A.screen}`); if (el) el.insertAdjacentHTML('beforeend', `<p class="empty">Anzeige-Fehler: ${String(e.message).replace(/</g, '&lt;')}</p>`); }
   renderNotes();
 };
@@ -93,11 +99,6 @@ A.renderSoon = () => { clearTimeout(soon); soon = setTimeout(() => A.render(), 3
 document.addEventListener('focusout', () => setTimeout(() => { if (A.dirty && !typing()) A.render(); }, 0));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (A.screen) zeichne($(`#s-${A.screen}`)); });
 
-/** Seitenpunkte unten: zeigen, wo man beim Wischen ist. */
-function renderPunkte() {
-  const i = ORDER.indexOf(A.screen), el = $('#punkte'); if (!el) return;
-  el.innerHTML = i < 0 ? '' : ORDER.map(o => `<i class="${o === A.screen ? 'on' : ''}"></i>`).join('');
-}
 function renderNotes() {
   if (!A.store) return;
   const out = [];
@@ -116,23 +117,30 @@ A.renderNotes = renderNotes;
 // ── Navigation ──────────────────────────────────────────────────────────────────────
 // anim: 'zoom' (aus dem Sternbild in einen Tab) · 'home' (Kopf-Orb → zurück ins Sternbild) · 'swipe' (Nachbar-Tab)
 //       'fade' (z. B. Einstellungen) · 'bend' (Heute → Workout über den Workout-Knoten)
+let lauf = 0;
 A.go = async (name, { anim = null, dir = 0 } = {}) => {
   if (!SCREENS[name]) name = 'start';
-  const prev = A.screen;
+  const prev = A.screen, job = ++lauf;
   if (prev === name && prev) return;
   const rm = reducedMotion();
+  // Sternkarte ↔ Tab: Die Sonne (oder der Mond) fliegt an ihren neuen Platz statt der alten Zoom-Übergänge
+  const orbit = (prev === 'start' || name === 'start') && name !== 'settings' && prev !== 'settings';
+  const flug = orbit ? take(prev, name) : null;
+  if (orbit) { if (name === 'start' && prev) A.ui.chartVisited = true; anim = null; }
   if (anim && SCREENS[prev] && SCREENS[prev].leave && !rm) await SCREENS[prev].leave(A, name, anim);
   else if (anim === 'home' && prev && prev !== 'start' && !rm) await animate($(`#s-${prev}`), [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
   const schieben = anim === 'swipe' && prev && prev !== 'start' && name !== 'start' && !rm;
-  if (laufend) laufend();
+  if (job !== lauf) return; // inzwischen woanders hin getippt
+  finish();
   for (const s of Object.keys(SCREENS)) { const el = $(`#s-${s}`); el.classList.toggle('on', s === name || (schieben && s === prev)); el.getAnimations().forEach(a => a.cancel()); }
   A.screen = name;
   if (history.replaceState) history.replaceState(null, '', name === 'start' ? location.pathname + location.search : `#${name}`);
   // Neuer Tab: Ecken breiten sich einmal aus (Motiv aus Datum + Tab), Screen bereitet sein Einzeichnen vor
   if (prev !== name) { rahmen(A.tag, name); if (SCREENS[name].prepare) SCREENS[name].prepare(A, prev, anim); }
   A.render(true);
-  renderPunkte();
-  if (schieben) schiebe($(`#s-${prev}`), $(`#s-${name}`), dir || (ORDER.indexOf(name) < ORDER.indexOf(prev) ? -1 : 1));
+  dock(A);
+  if (orbit) { const sc = $(`#s-${name} .scroll`); if (sc) sc.scrollTop = 0; arrive(flug, name); }
+  if (schieben) cross($(`#s-${prev}`), $(`#s-${name}`), dir || (ORDER.indexOf(name) < ORDER.indexOf(prev) ? -1 : 1));
   if ((anim === 'zoom' || anim === 'fade') && name !== 'start') landen(name);
   if (SCREENS[name].enter) SCREENS[name].enter(A, prev, anim);
   if (schieben && name !== 'heute') setTimeout(() => glowRun(document.querySelector(`#s-${name} .scroll`)), 520);
@@ -154,40 +162,7 @@ function landen(name) {
     .then(() => fly.remove());
 }
 
-/** Wischen: alter Tab gleitet weg und verblasst, der neue kommt von der Seite. */
-let laufend = null;
-function schiebe(alt, neu, dir) {
-  const W = innerWidth, e = 'cubic-bezier(.6,0,.2,1)';
-  alt.classList.add('sw'); neu.classList.add('sw');
-  const a = alt.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * W * 0.3}px)`, opacity: 0 }], { duration: 440, easing: e, fill: 'forwards' });
-  neu.animate([{ transform: `translateX(${dir * W * 0.3}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: e, fill: 'backwards' });
-  const fertig = () => {
-    if (laufend !== fertig) return; laufend = null; clearTimeout(t);
-    a.cancel(); alt.classList.remove('sw'); neu.classList.remove('sw');
-    if (alt.id !== `s-${A.screen}`) alt.classList.remove('on');
-  };
-  const t = setTimeout(fertig, 520);
-  laufend = fertig;
-}
-
-// ── Wischen links/rechts zwischen den Tabs ────────────────────────────────────────────────
-// Touch-Events statt Pointer: Pointer brechen ab, sobald der Browser scrollt. Nicht auf Schiebern, Eingaben, beim Ziehen.
-let wisch = null;
-document.addEventListener('touchstart', ev => {
-  const t = ev.touches[0];
-  if (ORDER.indexOf(A.screen) < 0 || ev.touches.length > 1 || ev.target.closest('.slide, input, textarea, select, .stepper, [data-noswipe]')) { wisch = null; return; }
-  wisch = { x: t.clientX, y: t.clientY, t: Date.now() };
-}, { passive: true });
-document.addEventListener('touchend', ev => {
-  const s = wisch; wisch = null; const t = ev.changedTouches[0];
-  if (!s || !t || ORDER.indexOf(A.screen) < 0 || document.querySelector('.dragging')) return;
-  const dx = t.clientX - s.x, dy = t.clientY - s.y;
-  if (Date.now() - s.t > 650 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
-  const dir = dx < 0 ? 1 : -1; // nach links wischen = Tab rechts daneben
-  const to = ORDER[ORDER.indexOf(A.screen) + dir];
-  if (!to) return;
-  haptic(10); A.go(to, { anim: 'swipe', dir });
-}, { passive: true });
+touch(A); // Wischen zwischen den Tabs, Knoten nach rechts ziehen = abhaken
 
 // Ein Klick-Handler für die ganze App (data-act → A.actions)
 document.addEventListener('click', ev => {
@@ -214,9 +189,14 @@ A.actions.home = () => { haptic(8); A.go('start', { anim: 'home' }); };
 async function refresh() {
   if (logicalDay() !== A.tag) { location.reload(); return; }
   if (!A.store.connected() || A.syncing) return;
-  await A.store.flush();
-  try { await A.store.load([...A.keys]); A.loadError = null; } catch (e) { A.loadError = e.message; }
-  A.res = await loadContent(getCfg()); A.content = A.res.content;
+  if (!wartet) wartet = nachFlush();
+  return wartet;
+}
+let wartet = null; // mehrere refresh() kurz hintereinander = einmal lesen, einmal zeichnen
+async function nachFlush() {
+  try { await A.store.flush(); } finally { wartet = null; }
+  const [err, res] = await Promise.all([A.store.load([...A.keys]).then(() => null, e => e.message), loadContent(getCfg())]);
+  A.loadError = err; A.res = res; A.content = res.content;
   A.render();
 }
 A.refresh = refresh;
@@ -288,6 +268,7 @@ if ('serviceWorker' in navigator && !q.has('nosw')) {
     });
   }).catch(() => {});
 }
+addEventListener('resize', () => { if (A.ready && A.screen === 'start') requestAnimationFrame(() => A.render()); });
 boot().catch(e => {
   console.error(e);
   document.body.insertAdjacentHTML('beforeend', `<p class="empty" style="position:fixed;top:80px">Start fehlgeschlagen: ${String(e.message).replace(/</g, '&lt;')}</p>`);

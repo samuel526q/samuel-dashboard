@@ -4,26 +4,24 @@ import { openApp, nd, DAY, shiftDay, at } from '../helpers.mjs';
 
 const LOG = `log_${DAY}`;
 
-test('Start: Orb mit Satz; Tipp auf den Orb öffnet die Tageslinie; Kopf-Orb führt zurück', async ({ page }) => {
+test('Start: Sternkarte mit nächstem Schritt; Tipp auf die Sonne öffnet Heute; Kopf-Sonne führt zurück; Einstellungen erreichbar', async ({ page }) => {
   const app = await openApp(page, { time: '06:30' });
   await expect(page.locator('#s-start')).toHaveClass(/on/);
-  await expect(page.locator('#st-satz')).toHaveText('Aufstehen ist dran.');
-  await expect(page.locator('#s-start .st-date')).toHaveText('Mi 09.12. · Morgen');
-  await page.locator('#orb').click();                       // 1. Tipp: Sternbild klappt auf
-  await expect(page.locator('#stern')).toHaveClass(/auf/);
-  await expect(page.locator('.st-sat')).toHaveCount(4);
-  await page.clock.runFor(1500);
-  await page.locator('#orb').click();                       // 2. Tipp auf die Sonne: hinein in Heute
+  await expect(page.locator('#atlas .next3 span')).toHaveText('Aufstehen');
+  await expect(page.locator('#atlas .date3')).toHaveText('Mi 09.12. · Morgen');
+  await expect(page.locator('#atlas .moon')).toHaveCount(4);
+  await page.locator('#orb').click();
   await expect(page.locator('#s-heute')).toHaveClass(/on/);
   await expect(nd(page, 'aufstehen')).toHaveClass(/is-active/);
   await expect(page.locator('#ln-heute .h-sub')).toHaveText('0 / 12');
   await page.locator('#ln-heute .head-orb').click();
   await expect(page.locator('#s-start')).toHaveClass(/on/);
-  await expect(page.locator('#stern')).toHaveClass(/auf/);   // zurück ins offene Sternbild
-  await page.locator('.st-sat[data-to="workout"]').click();  // Orb → Workout
+  await page.locator('#atlas .moon[data-to="workout"]').click();
   await expect(page.locator('#s-workout')).toHaveClass(/on/);
   await page.locator('#ln-workout .head-orb').click();
   await expect(page.locator('#s-start')).toHaveClass(/on/);
+  await page.locator('#atlas .set3').click();
+  await expect(page.locator('#s-settings')).toHaveClass(/on/);
   expect(app.errors).toEqual([]);
 });
 
@@ -87,7 +85,7 @@ test('B15: Meditation-Timer läuft nach Wanduhr – auch wenn JS pausiert war, i
 test('Workout ist „Als Nächstes“, sobald der Morgen durch ist; Tipp öffnet den Workout-Screen', async ({ page }) => {
   const items = Object.fromEntries(['aufstehen', 'wasser_salz', 'licht', 'stretching', 'meditation', 'einnahme_morgen'].map(i => [i, { done: true }]));
   const app = await openApp(page, { time: '07:30', rows: { [LOG]: { _rev: 1, items } } });
-  await expect(page.locator('#st-satz')).toHaveText('Workout · Test Lower ist dran.');
+  await expect(page.locator('#atlas .next3 span')).toContainText('Test Lower');
   await app.go('heute');
   await expect(nd(page, 'training')).toHaveClass(/is-active/);
   await expect(nd(page, 'training').locator('.nd-s').first()).toContainText('Übungen');
@@ -149,7 +147,7 @@ test('Knie-Check an der Linie → reha_<tag> (logged, log), +25 XP; Warnzeichen 
   await expect(nd(page, 'journal')).toHaveClass(/is-active/);
 });
 
-test('Alles erledigt → Linie zieht sich in den Orb zurück, Ring voll, „Alles durch.“', async ({ page }) => {
+test('Alles erledigt → Linie zieht sich in den Orb zurück, Ring voll', async ({ page }) => {
   const ids = ['aufstehen', 'wasser_salz', 'einnahme_morgen', 'licht', 'stretching', 'meditation', 'med_mittag'];
   const items = Object.fromEntries(ids.map(i => [i, { done: true }]));
   const app = await openApp(page, { time: '22:00', rows: {
@@ -161,8 +159,8 @@ test('Alles erledigt → Linie zieht sich in den Orb zurück, Ring voll, „Alle
   await nd(page, 'morgen3').locator('input').first().blur();
   await app.settle(4500); // erst zeichnen sich Linie + Knoten fertig, dann zieht sich alles in den Orb zurück
   await expect(page.locator('#s-start')).toHaveClass(/on/);
-  await expect(page.locator('#st-satz')).toHaveText('Alles durch.');
-  const off = await page.locator('.orb-ring .prg').getAttribute('stroke-dashoffset');
+  await expect(page.locator('#atlas .progress3')).toHaveText('12 / 12');
+  const off = await page.locator('#atlas #orb .orbit-score').getAttribute('stroke-dashoffset');
   expect(Number(off)).toBe(0);
 });
 

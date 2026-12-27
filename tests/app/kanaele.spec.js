@@ -4,11 +4,10 @@ import { openApp, CONTENT, clone } from '../helpers.mjs';
 
 const zeile = (page, id) => page.locator(`#kn-${id}`);
 
-test('Kanäle: Sternbild → Tab; Raster zeigt Formen; kein seitliches Überlaufen', async ({ page }) => {
+test('Kanäle: Sternkarte → Tab; Raster zeigt Formen; kein seitliches Überlaufen', async ({ page }) => {
   const app = await openApp(page, { time: '10:00' });
-  await page.locator('#orb').click();
-  await expect(page.locator('.st-lab', { hasText: 'kanäle' })).toContainText('1 heute dran');
-  await page.locator('.st-sat[data-to="kanaele"]').click();
+  await expect(page.locator('#atlas .moon[data-to="kanaele"]')).toContainText('1 heute dran');
+  await page.locator('#atlas .moon[data-to="kanaele"]').click();
   await expect(page.locator('#s-kanaele')).toHaveClass(/on/);
   await expect(page.locator('.kn-zelle .kn-m.on')).toHaveCount(1);
   await expect(page.locator('.kn-zelle .kn-m.dran')).toHaveCount(1);

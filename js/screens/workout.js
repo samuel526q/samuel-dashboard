@@ -38,6 +38,9 @@ export function render(A) {
   const wechselbar = !wkt.fertig && W.satzSumme(wkt) === 0;
   let html = headHtml(esc(workout.name), `${n} übungen · ~${workout.minuten || 60} min`, wkt.fertig ? '' : ortHtml(wkt, saved), wechselbar);
   if (wechselbar && A.ui.woQueue) html += queueHtml(A, workout.id);
+  const soll = wkt.uebungen.reduce((a, u) => a + u.zielSaetze, 0), ist = W.satzSumme(wkt);
+  if (soll) html += `<div class="training-progress"><span aria-live="polite">${ist} / ${soll} Sätze</span>
+    <progress aria-label="Trainingssätze" value="${ist}" max="${soll}"></progress></div>`;
   html += '<div class="wo-rows">';
   // Warm-up: solange es offen ist und noch kein Satz steht, ist es „dran“ (danach die erste Übung)
   const wu = warmupOf(A, workout, wkt);
@@ -147,17 +150,24 @@ function panelHtml(A, wkt, u, i) {
     : k === n ? `<button class="dot next" data-act="wo-log" data-i="${i}" aria-label="Satz ${k + 1} eintragen"><i></i></button>`
       : `<span class="dot" aria-hidden="true"><i></i></span>`).join('');
   const last = u.saetze.length ? u.saetze[u.saetze.length - 1] : null;
-  const rir = last ? `<div class="rir"><div class="lbl">Reserve nach Satz ${u.saetze.length} (RIR)</div><div class="rir-r">${['0', '1', '2', '3', '4+'].map(r => `<button class="${last.rir === r ? 'on' : ''}" data-act="wo-rir" data-i="${i}" data-k="${u.saetze.length - 1}" data-r="${r}" aria-pressed="${last.rir === r}"><b>${r}</b><i></i></button>`).join('')}</div></div>` : '';
+  const rir = last ? `<div class="rir"><div class="lbl">Satz ${u.saetze.length} · Reserve (RIR)</div><div class="rir-r">${['0', '1', '2', '3', '4+'].map(r => `<button class="${last.rir === r ? 'on' : ''}" data-act="wo-rir" data-i="${i}" data-k="${u.saetze.length - 1}" data-r="${r}" aria-pressed="${last.rir === r}" aria-label="${r} Wiederholungen in Reserve"><b>${r}</b><i></i></button>`).join('')}</div></div>` : '';
   const einheit = u.sek ? 's' : 'Wdh';
   const mehr = A.ui.woMehr === i;
   const notizOffen = mehr || (u.notiz || '').trim();
-  return `<div class="dots-row"><div class="dots">${dots}</div>
-      <div class="satz-pm"><button data-act="wo-minus" data-i="${i}" aria-label="Satz weniger">−</button><span>Satz</span><button data-act="wo-plus" data-i="${i}" aria-label="Satz mehr">+</button></div></div>
-    ${sets}${rir}
+  // Zuerst, was gerade dran ist (Satz, Gewicht, Wdh., Eintragen), darunter der Verlauf
+  return `<div class="training-focus">
+    <div class="training-current">${n < u.zielSaetze ? `Satz ${n + 1} von ${u.zielSaetze}` : 'Zusatzsatz'}</div>
+    <div class="training-values">
     <div class="stepper"><button data-act="wo-val" data-i="${i}" data-f="kg" data-d="-1" aria-label="Gewicht weniger">−</button><span><b>${fmtKg(v.kg)}</b> kg</span><button data-act="wo-val" data-i="${i}" data-f="kg" data-d="1" aria-label="Gewicht mehr">+</button></div>
     <div class="stepper"><button data-act="wo-val" data-i="${i}" data-f="reps" data-d="-1" aria-label="${einheit} weniger">−</button><span><b>${v.reps}</b> ${einheit}</span><button data-act="wo-val" data-i="${i}" data-f="reps" data-d="1" aria-label="${einheit} mehr">+</button></div>
+    </div>
     ${timerHtml(A, u, i, v)}
     <button class="main-act" data-act="wo-log" data-i="${i}">Satz ${n + 1} eintragen</button>
+    </div>
+    ${rir}
+    <div class="dots-row"><div class="dots">${dots}</div>
+      <div class="satz-pm"><button data-act="wo-minus" data-i="${i}" aria-label="Satz weniger">−</button><span>Satz</span><button data-act="wo-plus" data-i="${i}" aria-label="Satz mehr">+</button></div></div>
+    ${sets}
     ${letztes}
     <button class="act q mehr" data-act="wo-mehr" data-i="${i}" aria-expanded="${mehr}">${mehr ? 'weniger' : 'ändern …'}</button>
     ${mehr ? `<div class="mehr-l">

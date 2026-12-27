@@ -7,7 +7,7 @@ export const nb = v => String(v ?? '').replace(/\s×\s/g, '\u00a0×\u00a0').repl
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-export const reducedMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => document.documentElement.dataset.tempo === 'still' || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 // Haptik: Android über vibrate. iOS kennt kein vibrate, gibt aber beim Umschalten eines <input switch> einen Tick (ab iOS 18).
 let hx = null;
